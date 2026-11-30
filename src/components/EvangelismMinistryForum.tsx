@@ -5,6 +5,8 @@ import {
   X, Filter, ThumbsUp, HelpCircle
 } from "lucide-react";
 import { User } from "../types";
+import sermonMediaImg from "../assets/images/slide_sermon_media_1795421934360.jpg";
+import bibleSchoolImg from "../assets/images/slide_bible_school_1795421934851.jpg";
 
 interface EvangelismReport {
   id: string;
@@ -34,7 +36,7 @@ const DEFAULT_EVANGELISM_REPORTS: EvangelismReport[] = [
     title: "Open-Air Gospel Outreach in Bungoma: 48 Decisions for Christ",
     narrative: "Praise God! The Zion Digital leadership and ministry team held a powerful open-air Gospel proclamation in Kanduyi. Many youths gave their lives to Jesus Christ and were enrolled into the local discipleship cohort and Bible reading plans.",
     soulsWonCount: 48,
-    imageUrl: "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=1200&q=80",
+    imageUrl: sermonMediaImg,
     prayersCount: 34,
     comments: [
       {
@@ -56,7 +58,7 @@ const DEFAULT_EVANGELISM_REPORTS: EvangelismReport[] = [
     title: "Healing Testimony & Hospital Ward Ministry",
     narrative: "During our hospital ministry visitation, we prayed for 14 patients. Three mothers experiencing chronic pain testified of immediate peace and received Christ as their Lord and Savior. God is moving in Webuye!",
     soulsWonCount: 7,
-    imageUrl: "https://images.unsplash.com/photo-1543807535-eceef0bc6599?auto=format&fit=crop&w=1200&q=80",
+    imageUrl: bibleSchoolImg,
     prayersCount: 22,
     comments: [],
   },

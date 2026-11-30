@@ -4,10 +4,14 @@ import {
   Users, CheckCircle2, Calendar, Sparkles, Send, UploadCloud,
   X, Filter, ThumbsUp, HelpCircle, Video, Radio, Phone,
   CreditCard, ShieldCheck, ArrowRight, Clock, Award, FileText,
-  Check, ExternalLink, ChevronRight, BookOpen, Search, Bookmark, BookmarkCheck, Volume2, Play, Pause
+  Check, ExternalLink, ChevronRight, BookOpen, Search, Bookmark, BookmarkCheck, Volume2, Play, Pause, Download
 } from "lucide-react";
 import { User, Book } from "../types";
 import { secureApiFetch } from "../lib/aiClient";
+import { isManagerForSection } from "../lib/zionRbac";
+import sermonMediaImg from "../assets/images/slide_sermon_media_1795421934360.jpg";
+import bibleSchoolImg from "../assets/images/slide_bible_school_1795421934851.jpg";
+import leadershipImg from "../assets/images/slide_leadership_seminar_1795421934895.jpg";
 
 export interface CrusadeEvent {
   id: string;
@@ -185,8 +189,8 @@ const DEFAULT_MEDIA: MediaItem[] = [
     id: "med_1",
     title: "The Power of the Cross and Uncompromising Faith",
     type: "Video Sermon",
-    url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
-    thumbnailUrl: "https://images.unsplash.com/photo-1510936111840-65e151ad71bb?auto=format&fit=crop&w=600&q=80",
+    url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+    thumbnailUrl: sermonMediaImg,
     author: "Evangelist Kelvin Opara Wafula",
     date: "2026-05-01",
     description: "Anointed preaching on standing firm in the Gospel of Christ without shame."
@@ -195,8 +199,8 @@ const DEFAULT_MEDIA: MediaItem[] = [
     id: "med_2",
     title: "Worship Anthem: We Will Not Rest Until All Are Saved",
     type: "Worship Song",
-    url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
-    thumbnailUrl: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=600&q=80",
+    url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+    thumbnailUrl: bibleSchoolImg,
     author: "Zion Worship Team",
     date: "2026-05-05",
     description: "A passionate worship song dedicated to soul winning and global missions."
@@ -314,6 +318,126 @@ export default function EvangelismMissionsDashboard({
   const [linkCat, setLinkCat] = useState<SharedConnectionLink["category"]>("WhatsApp Group");
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const canManageMission = isManagerForSection(currentUser, "mission");
+
+  // Live synced Gospel Broadcasts (from /api/evangelism/posts)
+  const [gospelBroadcasts, setGospelBroadcasts] = useState<any[]>([]);
+  const [showBroadcastForm, setShowBroadcastForm] = useState(false);
+  const [gTitle, setGTitle] = useState("");
+  const [gSpeaker, setGSpeaker] = useState(currentUser?.name || "Kelvin Opara Wafula");
+  const [gScripture, setGScripture] = useState("");
+  const [gCategory, setGCategory] = useState<"Gospel Message" | "Sermon" | "Testimony" | "Outreach Photo" | "Worship & Mission">("Gospel Message");
+  const [gMessage, setGMessage] = useState("");
+  const [gImageUrl, setGImageUrl] = useState("");
+  const [gVideoUrl, setGVideoUrl] = useState("");
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [isPublishingGospel, setIsPublishingGospel] = useState(false);
+
+  const loadGospelBroadcasts = () => {
+    fetch("/api/evangelism/posts")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data?.posts)) {
+          setGospelBroadcasts(data.posts);
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadGospelBroadcasts();
+  }, []);
+
+  const readFileDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Could not read file."));
+      reader.readAsDataURL(file);
+    });
+
+  const handleBroadcastFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, kind: "image" | "video") => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 48 * 1024 * 1024) {
+      setErrorNotice("Media file must be under 48 MB.");
+      return;
+    }
+    setIsUploadingMedia(true);
+    setErrorNotice(null);
+    try {
+      const fileBase64 = await readFileDataUrl(file);
+      const res = await secureApiFetch("/api/evangelism/upload-media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, mimeType: file.type, fileBase64 }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Media upload failed.");
+      }
+      if (kind === "video" || json.mediaType === "video") {
+        setGVideoUrl(json.mediaUrl);
+      } else {
+        setGImageUrl(json.mediaUrl);
+      }
+      setNotice(`Uploaded ${kind} (${file.name}). Ready to publish to Evangelism & Zion Connect.`);
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err: any) {
+      setErrorNotice(err?.message || "Failed to upload media file.");
+    } finally {
+      setIsUploadingMedia(false);
+    }
+  };
+
+  const handlePublishBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageMission || !gTitle.trim() || !gMessage.trim()) return;
+    setIsPublishingGospel(true);
+    setErrorNotice(null);
+    try {
+      const res = await secureApiFetch("/api/evangelism/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: gTitle.trim(),
+          speaker: gSpeaker.trim() || currentUser?.name || "Mission Director",
+          scripture: gScripture.trim(),
+          category: gCategory,
+          message: gMessage.trim(),
+          imageUrl: gImageUrl.trim(),
+          videoUrl: gVideoUrl.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Could not publish Gospel broadcast.");
+      }
+      setGospelBroadcasts((prev) => [json.post, ...prev]);
+      setGTitle("");
+      setGScripture("");
+      setGMessage("");
+      setGImageUrl("");
+      setGVideoUrl("");
+      setShowBroadcastForm(false);
+      setNotice("Gospel broadcast published and synced live to Zion Connect.");
+      setTimeout(() => setNotice(null), 3500);
+    } catch (err: any) {
+      setErrorNotice(err?.message || "Failed to publish Gospel broadcast.");
+    } finally {
+      setIsPublishingGospel(false);
+    }
+  };
+
+  const getVideoDownloadHref = (url: string, explicitDownload?: string): string => {
+    if (explicitDownload) return explicitDownload;
+    if (!url) return "";
+    if (url.startsWith("/api/evangelism/media/")) {
+      return url.includes("?") ? `${url}&download=1` : `${url}?download=1`;
+    }
+    return url;
+  };
 
   const handleSaveBibleVerse = (verseRef: string) => {
     const updated = savedBibleVerses.includes(verseRef)
@@ -392,7 +516,7 @@ export default function EvangelismMissionsDashboard({
       title: mediaTitle,
       type: mediaType,
       url: mediaUrl,
-      thumbnailUrl: mediaThumb || "https://images.unsplash.com/photo-1510936111840-65e151ad71bb?auto=format&fit=crop&w=600&q=80",
+      thumbnailUrl: mediaThumb || leadershipImg,
       author: currentUser?.name || "Ministry Team",
       date: new Date().toISOString().split("T")[0],
       description: mediaDesc
@@ -483,6 +607,11 @@ export default function EvangelismMissionsDashboard({
       {notice && (
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 p-4 text-xs text-emerald-900 dark:text-emerald-300 font-medium shadow-xs">
           {notice}
+        </div>
+      )}
+      {errorNotice && (
+        <div className="rounded-2xl border border-red-300 bg-red-50 dark:bg-red-950/40 p-4 text-xs text-red-800 dark:text-red-300 font-medium shadow-xs">
+          {errorNotice}
         </div>
       )}
 
@@ -578,31 +707,235 @@ export default function EvangelismMissionsDashboard({
             </div>
           </div>
 
-          {/* Featured Media Showcase */}
+          {/* Live Gospel Messages, Sermons, Photos & Downloadable Videos (Synced to Zion Connect) */}
           <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-6 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 dark:border-stone-800 pb-4">
               <div>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#155EEF] font-bold block">
+                  Gospel Proclamation &amp; Zion Connect Feed
+                </span>
                 <h3 className="font-display text-lg font-bold text-[#0B254D] dark:text-white">
-                  Evangelism Videos, Songs &amp; Photos
+                  Gospel Messages, Sermons, Photos &amp; Downloadable Videos
                 </h3>
-                <p className="text-xs text-stone-500">Shared by believers and ministers everywhere.</p>
+                <p className="text-xs text-stone-500">
+                  Every message, sermon, photo, or video shared here is published to Evangelism and Zion Connect for all people.
+                </p>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("community")}
+                    className="rounded-xl border border-[#155EEF]/30 bg-blue-50 text-[#155EEF] px-3.5 py-2 text-xs font-bold hover:bg-blue-100 transition cursor-pointer"
+                  >
+                    Open in Zion Connect
+                  </button>
+                )}
+                {canManageMission && (
+                  <button
+                    type="button"
+                    onClick={() => setShowBroadcastForm(!showBroadcastForm)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B254D] hover:bg-[#155EEF] text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{showBroadcastForm ? "Close Broadcast Form" : "Post Sermon / Video / Photo"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showBroadcastForm && canManageMission && (
+              <form onSubmit={handlePublishBroadcast} className="rounded-2xl border border-blue-200 bg-blue-50/40 dark:bg-stone-950 p-4 space-y-3 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Title</label>
+                    <input
+                      type="text"
+                      required
+                      value={gTitle}
+                      onChange={(e) => setGTitle(e.target.value)}
+                      placeholder="e.g. Good News of Salvation"
+                      className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Speaker / Author</label>
+                    <input
+                      type="text"
+                      value={gSpeaker}
+                      onChange={(e) => setGSpeaker(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Broadcast Category</label>
+                    <select
+                      value={gCategory}
+                      onChange={(e) => setGCategory(e.target.value as any)}
+                      className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5 font-semibold"
+                    >
+                      <option value="Gospel Message">Gospel Message</option>
+                      <option value="Sermon">Sermon</option>
+                      <option value="Outreach Photo">Outreach Photo</option>
+                      <option value="Testimony">Testimony</option>
+                      <option value="Worship & Mission">Worship &amp; Mission</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Scripture Reference (Optional)</label>
+                  <input
+                    type="text"
+                    value={gScripture}
+                    onChange={(e) => setGScripture(e.target.value)}
+                    placeholder="e.g. John 3:16"
+                    className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Gospel Message &amp; Notes</label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={gMessage}
+                    onChange={(e) => setGMessage(e.target.value)}
+                    placeholder="Share the message of the Gospel to teach and encourage all visitors..."
+                    className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-dashed border-stone-300 bg-white dark:bg-stone-900 p-3 space-y-2">
+                    <label className="block font-bold">Upload Photo (PNG, JPG, WebP)</label>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleBroadcastFileUpload(e, "image")}
+                      className="block w-full text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={gImageUrl}
+                      onChange={(e) => setGImageUrl(e.target.value)}
+                      placeholder="Or paste photo URL..."
+                      className="w-full rounded-lg border border-stone-200 p-2 text-xs"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-dashed border-stone-300 bg-white dark:bg-stone-900 p-3 space-y-2">
+                    <label className="block font-bold">Upload Sermon Video (MP4, WebM, MOV)</label>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                      onChange={(e) => handleBroadcastFileUpload(e, "video")}
+                      className="block w-full text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={gVideoUrl}
+                      onChange={(e) => setGVideoUrl(e.target.value)}
+                      placeholder="Or paste MP4 video URL..."
+                      className="w-full rounded-lg border border-stone-200 p-2 text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowBroadcastForm(false)}
+                    className="rounded-lg border px-3 py-1.5 font-bold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUploadingMedia || isPublishingGospel}
+                    className="rounded-lg bg-[#0B254D] text-white px-4 py-1.5 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {isUploadingMedia ? "Uploading Media..." : isPublishingGospel ? "Publishing..." : "Publish & Sync to Zion Connect"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {gospelBroadcasts.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {gospelBroadcasts.map((post) => (
+                  <div key={post.id} className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 overflow-hidden flex flex-col">
+                    {post.videoUrl ? (
+                      <div className="aspect-video w-full bg-black">
+                        <video
+                          controls
+                          playsInline
+                          preload="metadata"
+                          poster={post.imageUrl || sermonMediaImg}
+                          src={post.videoUrl}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    ) : post.imageUrl ? (
+                      <div className="aspect-video w-full bg-slate-900">
+                        <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" />
+                      </div>
+                    ) : null}
+                    <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[9px] font-mono font-bold uppercase text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
+                            {post.category} - Synced to Zion Connect
+                          </span>
+                          {post.scripture && (
+                            <span className="text-[10px] font-mono font-semibold text-[#155EEF]">{post.scripture}</span>
+                          )}
+                        </div>
+                        <h4 className="font-bold text-sm text-[#0B254D] dark:text-white">{post.title}</h4>
+                        <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed whitespace-pre-wrap">{post.message}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200 dark:border-stone-800">
+                        <span className="text-[10px] text-stone-500 font-mono">
+                          {post.speaker || post.authorName} &middot; {String(post.createdAt || "").slice(0, 10)}
+                        </span>
+                        {post.videoUrl && (
+                          <a
+                            href={getVideoDownloadHref(post.videoUrl, post.downloadUrl)}
+                            download
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0B254D] hover:bg-[#155EEF] text-white font-bold text-[11px] px-3 py-1.5 transition"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Download Video</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-2">
+              <h4 className="font-display text-sm font-bold text-[#0B254D] dark:text-white">
+                Featured Evangelism Videos &amp; Outreach Library
+              </h4>
               <button
                 type="button"
                 onClick={() => setActiveTab("media")}
                 className="text-xs font-bold text-[#155EEF] hover:underline cursor-pointer"
               >
-                Explore Media Gallery &rarr;
+                Explore Full Media Gallery &rarr;
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {mediaItems.slice(0, 2).map((m) => (
                 <div key={m.id} className="rounded-xl border border-stone-200 dark:border-stone-800 overflow-hidden bg-stone-50 dark:bg-stone-950 flex flex-col">
-                  <div className="aspect-[16/9] w-full bg-slate-900 relative">
-                    <img src={m.thumbnailUrl} alt={m.title} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-4 space-y-1.5 flex-1 flex flex-col justify-between">
+                  {m.url && /\.(mp4|webm|mov)(\?|$)/i.test(m.url) ? (
+                    <div className="aspect-[16/9] w-full bg-black">
+                      <video controls playsInline preload="metadata" poster={m.thumbnailUrl} src={m.url} className="w-full h-full object-contain" />
+                    </div>
+                  ) : (
+                    <div className="aspect-[16/9] w-full bg-slate-900 relative">
+                      <img src={m.thumbnailUrl} alt={m.title} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
                     <div>
                       <span className="text-[9px] font-mono font-bold uppercase text-[#155EEF] bg-blue-50 px-2 py-0.5 rounded">
                         {m.type}
@@ -612,7 +945,19 @@ export default function EvangelismMissionsDashboard({
                       </h4>
                       <p className="text-xs text-stone-500 line-clamp-2 mt-0.5">{m.description}</p>
                     </div>
-                    <span className="text-[10px] text-stone-400 font-mono">By {m.author} &middot; {m.date}</span>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[10px] text-stone-400 font-mono">By {m.author} &middot; {m.date}</span>
+                      {m.url && /\.(mp4|webm|mov)(\?|$)/i.test(m.url) && (
+                        <a
+                          href={getVideoDownloadHref(m.url)}
+                          download
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#0B254D] text-white font-bold text-[10px] px-2.5 py-1 hover:bg-[#155EEF]"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span>Download Video</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -961,16 +1306,16 @@ export default function EvangelismMissionsDashboard({
                     className="w-full rounded-xl border border-stone-200 bg-white p-2.5"
                   />
                 </div>
-                <div>
-                  <label className="block font-semibold mb-1">Thumbnail / Photo Image URL</label>
-                  <input
-                    type="url"
-                    value={mediaThumb}
-                    onChange={(e) => setMediaThumb(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full rounded-xl border border-stone-200 bg-white p-2.5"
-                  />
-                </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Thumbnail / Photo Image URL</label>
+                    <input
+                      type="url"
+                      value={mediaThumb}
+                      onChange={(e) => setMediaThumb(e.target.value)}
+                      placeholder="https://... (optional, uses campus mission cover if empty)"
+                      className="w-full rounded-xl border border-stone-200 bg-white p-2.5"
+                    />
+                  </div>
                 <div>
                   <label className="block font-semibold mb-1">Description</label>
                   <textarea
@@ -989,12 +1334,55 @@ export default function EvangelismMissionsDashboard({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {gospelBroadcasts
+                .filter((p) => p.videoUrl || p.imageUrl)
+                .map((p) => (
+                  <div key={`gb-${p.id}`} className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 overflow-hidden flex flex-col">
+                    {p.videoUrl ? (
+                      <div className="aspect-[4/3] w-full relative bg-black">
+                        <video controls playsInline preload="metadata" poster={p.imageUrl || sermonMediaImg} src={p.videoUrl} className="w-full h-full object-contain" />
+                      </div>
+                    ) : (
+                      <div className="aspect-[4/3] w-full relative bg-slate-900">
+                        <img src={p.imageUrl || sermonMediaImg} alt={p.title} className="w-full h-full object-cover" />
+                      </div>
+                    )}
+                    <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between text-xs">
+                      <div>
+                        <span className="text-[9px] font-mono font-bold uppercase text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
+                          {p.category} - Zion Connect
+                        </span>
+                        <h5 className="font-bold text-[#0B254D] dark:text-white mt-1">{p.title}</h5>
+                        <p className="text-stone-500 line-clamp-2 mt-0.5">{p.message}</p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[10px] text-stone-400 font-mono">By {p.speaker || p.authorName}</span>
+                        {p.videoUrl && (
+                          <a
+                            href={getVideoDownloadHref(p.videoUrl, p.downloadUrl)}
+                            download
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0B254D] text-white font-bold text-[10px] px-2.5 py-1 hover:bg-[#155EEF]"
+                          >
+                            <Download className="h-3 w-3" />
+                            <span>Download</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               {mediaItems.map((m) => (
                 <div key={m.id} className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 overflow-hidden flex flex-col">
-                  <div className="aspect-[4/3] w-full relative bg-slate-900">
-                    <img src={m.thumbnailUrl} alt={m.title} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between text-xs">
+                  {m.url && /\.(mp4|webm|mov)(\?|$)/i.test(m.url) ? (
+                    <div className="aspect-[4/3] w-full relative bg-black">
+                      <video controls playsInline preload="metadata" poster={m.thumbnailUrl} src={m.url} className="w-full h-full object-contain" />
+                    </div>
+                  ) : (
+                    <div className="aspect-[4/3] w-full relative bg-slate-900">
+                      <img src={m.thumbnailUrl} alt={m.title} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between text-xs">
                     <div>
                       <span className="text-[9px] font-mono font-bold uppercase text-[#155EEF] bg-blue-50 px-2 py-0.5 rounded">
                         {m.type}
@@ -1002,7 +1390,19 @@ export default function EvangelismMissionsDashboard({
                       <h5 className="font-bold text-[#0B254D] dark:text-white mt-1">{m.title}</h5>
                       <p className="text-stone-500 line-clamp-2 mt-0.5">{m.description}</p>
                     </div>
-                    <span className="text-[10px] text-stone-400 font-mono">By {m.author}</span>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[10px] text-stone-400 font-mono">By {m.author}</span>
+                      {m.url && /\.(mp4|webm|mov)(\?|$)/i.test(m.url) && (
+                        <a
+                          href={getVideoDownloadHref(m.url)}
+                          download
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#0B254D] text-white font-bold text-[10px] px-2.5 py-1 hover:bg-[#155EEF]"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span>Download</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1089,7 +1489,7 @@ export default function EvangelismMissionsDashboard({
                     type="url"
                     value={testPhotoUrl}
                     onChange={(e) => setTestPhotoUrl(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
+                    placeholder="https://..."
                     className="w-full rounded-xl border border-stone-200 bg-white p-2.5"
                   />
                 </div>

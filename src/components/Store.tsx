@@ -3,11 +3,11 @@ import { Book, Review, Comment, User, SavedDocument, BookOrder } from "../types"
 import {
   Search, SlidersHorizontal, Star, ArrowLeft, ArrowRight, Bookmark, ShoppingBag,
   Plus, Eye, Globe, Sparkles, Crown, Cpu, BookOpen, Briefcase, Smile, GraduationCap,
-  Heart, Atom, Loader2, MoreVertical, Share2, Check, ChevronLeft, ChevronRight,
+  Heart, Atom, Loader2, MoreVertical, Check, ChevronLeft, ChevronRight,
   Compass, CreditCard, Cloud, HardDrive, ShieldCheck,
   ChevronDown, ChevronUp, HelpCircle, Scale, ListOrdered, Library, X,
   History, Download, UploadCloud, Calculator, TrendingUp, Award,
-  Calendar, MapPin, Users, Megaphone, Flame, MessageSquare, CheckCircle2
+  Calendar, MapPin, Users, Megaphone, Flame, MessageSquare, CheckCircle2, Clock
 } from "lucide-react";
 import SecureBookReader from "./SecureBookReader";
 import { motion } from "motion/react";
@@ -18,6 +18,7 @@ import {
   SiteShowcaseConfig,
 } from "../lib/showcase";
 import { secureApiFetch } from "../lib/aiClient";
+import { isManagerForSection } from "../lib/zionRbac";
 import VirtualTourCarousel from "./VirtualTourCarousel";
 import { getBuildingPhotoForCategory, getLocalCampusPhotos, CampusBuildingPhoto } from "../utils/campusPhotoManager";
 
@@ -75,6 +76,7 @@ export default function Store({
     currentUser?.role === "main_admin" ||
     currentUser?.role === "admin" ||
     (currentUser?.role === "sub_admin" && Boolean(currentUser?.permissions?.allowModeration));
+  const canManageBooks = isManagerForSection(currentUser, "bookstore");
 
   useEffect(() => {
     fetchShowcaseFromServer().then((cfg) => setShowcase(cfg));
@@ -642,27 +644,6 @@ export default function Store({
     setShowToast(msg);
   };
 
-  const handleShareBook = (b: Book) => {
-    const shareText = `Check out "${b.title}" by ${b.author} in Zion Academic Bookstore!`;
-    const shareUrl = `${window.location.origin}${window.location.pathname}?view=store&bookId=${b.id}`;
-    if (navigator.share) {
-      navigator.share({
-        title: b.title,
-        text: shareText,
-        url: shareUrl,
-      }).then(() => {
-        triggerToast("✨ Book shared successfully!");
-      }).catch((err) => {
-        if (err.name !== 'AbortError') {
-          console.error("Web Share failed:", err);
-        }
-      });
-    } else {
-      navigator.clipboard.writeText(`${shareText}\nLink: ${shareUrl}`);
-      triggerToast("📋 Share link copied to clipboard!");
-    }
-  };
-
   // Auto-dismiss toast timer
   useEffect(() => {
     if (showToast) {
@@ -740,26 +721,22 @@ export default function Store({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
                 <button
                   onClick={() => onToggleWishlist(selectedBook.id)}
-                  className={`flex items-center justify-center space-x-1.5 rounded-xl border py-2.5 text-xs font-bold transition duration-200 cursor-pointer ${
+                  className={`w-full flex items-center justify-center space-x-1.5 rounded-xl border py-2.5 text-xs font-bold transition duration-200 cursor-pointer ${
                     wishlistBookIds.includes(selectedBook.id)
                       ? "border-rose-500 bg-rose-50 text-rose-700"
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
                   <Bookmark className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{wishlistBookIds.includes(selectedBook.id) ? "Wishlisted" : "Add Wishlist"}</span>
+                  <span className="truncate">{wishlistBookIds.includes(selectedBook.id) ? "Wishlisted" : "Add to Wishlist"}</span>
                 </button>
-
-                <button
-                  onClick={() => handleShareBook(selectedBook)}
-                  className="flex items-center justify-center space-x-1.5 rounded-xl border border-slate-200 bg-amber-50 hover:bg-amber-100 text-amber-900 py-2.5 text-xs font-bold transition duration-200 cursor-pointer"
-                >
-                  <Share2 className="h-4 w-4 shrink-0 text-amber-700" />
-                  <span>Share Book</span>
-                </button>
+                <div className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-600">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#0B254D] shrink-0" />
+                  <span>Protected Online Edition (Sharing Restricted)</span>
+                </div>
               </div>
 
               {(() => {
@@ -768,13 +745,12 @@ export default function Store({
                   ? bookOrders.find(o => o.bookId === selectedBook.id && o.userId.toLowerCase().trim() === currentUserEmail)
                   : null;
 
-                if (purchasedBookIds.includes(selectedBook.id)) {
-                  const downloadPermitted = selectedBook.price === 0 || Boolean(selectedBook.pdfUrl && !selectedBook.pdfUrl.startsWith("Community Secure"));
+                if (purchasedBookIds.includes(selectedBook.id) || canManageBooks) {
                   return (
                     <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-4 border border-emerald-200 dark:border-emerald-800 flex flex-col items-center justify-center text-center space-y-2">
                       <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Unlocked in Your Library</p>
                       <p className="text-[10px] text-emerald-700 dark:text-emerald-400 leading-tight">
-                        Read online or cache offline inside SecureBookReader.
+                        Online-only protected reading inside Zion Secure Reader.
                       </p>
                       <button
                         onClick={() => {
@@ -786,10 +762,31 @@ export default function Store({
                         <Eye className="h-4 w-4" />
                         <span>Read Full E-Book Online</span>
                       </button>
-                      {downloadPermitted ? (
+                      {canManageBooks ? (
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
+                            if (selectedBook.pdfUrl && selectedBook.pdfUrl.startsWith("/api/books/pdf/")) {
+                              try {
+                                const dlUrl = `${selectedBook.pdfUrl}${selectedBook.pdfUrl.includes("?") ? "&" : "?"}download=1`;
+                                const res = await secureApiFetch(dlUrl);
+                                if (res.ok) {
+                                  const blob = await res.blob();
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement("a");
+                                  a.href = url;
+                                  a.download = `${selectedBook.title.replace(/[^a-z0-9]+/gi, "_")}.pdf`;
+                                  document.body.appendChild(a);
+                                  a.click();
+                                  a.remove();
+                                  URL.revokeObjectURL(url);
+                                  triggerToast(`Downloaded PDF for "${selectedBook.title}".`);
+                                  return;
+                                }
+                              } catch {
+                                // fallback to text
+                              }
+                            }
                             const textBody = `${selectedBook.title}\nBy ${selectedBook.author}\n\n${selectedBook.description}\n\n${selectedBook.content || ""}`;
                             const blob = new Blob([textBody], { type: "text/plain;charset=utf-8" });
                             const url = URL.createObjectURL(blob);
@@ -800,15 +797,17 @@ export default function Store({
                             a.click();
                             a.remove();
                             URL.revokeObjectURL(url);
-                            triggerToast(`Downloaded copy of "${selectedBook.title}".`);
+                            triggerToast(`Downloaded manager archive of "${selectedBook.title}".`);
                           }}
                           className="w-full flex items-center justify-center space-x-1.5 py-2 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 bg-white dark:bg-slate-900 hover:bg-emerald-100/50 rounded-lg text-xs font-semibold transition cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5" />
-                          <span>Download Permitted Copy</span>
+                          <span>Download Publisher Copy (Admin/Manager)</span>
                         </button>
                       ) : (
-                        <span className="text-[10px] text-slate-500">DRM Online Reading Only (Download restricted by publisher)</span>
+                        <span className="text-[10px] text-slate-600 dark:text-slate-400">
+                          Online-Only Protected Book — Read inside Zion Online Reader (downloads and sharing disabled)
+                        </span>
                       )}
                     </div>
                   );
@@ -818,7 +817,7 @@ export default function Store({
                   return (
                     <div className="space-y-4">
                       <div className="rounded-xl bg-amber-50 p-4 border border-amber-200 flex flex-col items-center justify-center text-center space-y-2">
-                        <span className="text-xl animate-bounce">⏳</span>
+                        <Clock className="h-5 w-5 text-amber-700" />
                         <p className="text-xs font-bold text-amber-800">Payment Verification Pending</p>
                         <p className="text-[10px] text-amber-600 leading-snug">
                           Your purchase reference <strong>{activeOrder.id}</strong> has been logged. Admin Kelvin Opara Wafula has been notified to manually confirm the Lipa Na M-Pesa transaction.
@@ -834,8 +833,8 @@ export default function Store({
                           <Eye className="h-4 w-4 text-red-700 shrink-0" />
                           <span>
                             {currentUser?.role === "admin"
-                              ? "Preview Book (Admin Crown Mod) 👑"
-                              : `Read Online Preview (Free • ${selectedBook.previewDuration || 30}s limit)`}
+                              ? "Preview Book (Admin Mode)"
+                              : `Read Online Preview (Free - ${selectedBook.previewDuration || 30}s limit)`}
                           </span>
                         </button>
                       )}
@@ -847,7 +846,7 @@ export default function Store({
                   return (
                     <div className="space-y-4">
                       <div className="rounded-xl bg-rose-50 p-4 border border-rose-200 flex flex-col items-center justify-center text-center space-y-2">
-                        <span className="text-xl">❌</span>
+                        <X className="h-5 w-5 text-rose-700" />
                         <p className="text-xs font-bold text-rose-800">Clearance Verification Declined</p>
                         <p className="text-[10px] text-rose-600 leading-snug">Your payment reference was declined. It is possible the reference was invalid or couldn't be matched.</p>
                         <button
@@ -871,8 +870,8 @@ export default function Store({
                           <Eye className="h-4 w-4 text-red-700 shrink-0" />
                           <span>
                             {currentUser?.role === "admin"
-                              ? "Preview Book (Admin Crown Mod) 👑"
-                              : `Read Online Preview (Free • ${selectedBook.previewDuration || 30}s limit)`}
+                              ? "Preview Book (Admin Mode)"
+                              : `Read Online Preview (Free - ${selectedBook.previewDuration || 30}s limit)`}
                           </span>
                         </button>
                       )}
@@ -907,8 +906,8 @@ export default function Store({
                         <Eye className="h-4 w-4 text-red-700 shrink-0" />
                         <span>
                           {currentUser?.role === "admin"
-                            ? "Preview Book (Admin Crown Mod) 👑"
-                            : `Read Online Preview (Free • ${selectedBook.previewDuration || 30}s limit)`}
+                            ? "Preview Book (Admin Mode)"
+                            : `Read Online Preview (Free - ${selectedBook.previewDuration || 30}s limit)`}
                         </span>
                       </button>
                     )}
@@ -2510,18 +2509,6 @@ export default function Store({
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setActiveContextMenuBookId(null);
-                                          handleShareBook(b);
-                                        }}
-                                        className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
-                                      >
-                                        <Share2 className="h-3.5 w-3.5 text-slate-400" />
-                                        <span>Share Book</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setActiveContextMenuBookId(null);
                                           onToggleWishlist(b.id);
                                           const isFav = wishlistBookIds.includes(b.id);
                                           triggerToast(
@@ -3552,7 +3539,7 @@ export default function Store({
           book={readingBook}
           currentUser={currentUser}
           hasPaid={purchasedBookIds.includes(readingBook.id)}
-          isAdmin={["main_admin", "admin", "sub_admin"].includes(currentUser?.role || "")}
+          isAdmin={["main_admin", "admin", "sub_admin"].includes(currentUser?.role || "") || canManageBooks}
           onClose={() => setReadingBook(null)}
           onTriggerPayment={() => {
             setStkStatus("idle");
@@ -3575,7 +3562,7 @@ export default function Store({
               {/* Header */}
               <div className="px-6 py-4 border-b border-stone-150/80 flex items-center justify-between bg-stone-50 dark:bg-stone-900/50">
                 <div className="flex items-center space-x-2.5">
-                  <span className="text-xl">📖</span>
+                  <BookOpen className="h-5 w-5 text-amber-600 shrink-0" />
                   <div className="text-left">
                     <span className="text-[10px] font-bold text-amber-600 uppercase tracking-widest font-mono">
                       eBook Instant Preview (Pages 1 to 3)
@@ -3589,8 +3576,9 @@ export default function Store({
                   type="button"
                   onClick={() => setInstantPreviewBook(null)}
                   className="rounded-full h-8 w-8 flex items-center justify-center bg-stone-100 hover:bg-stone-200 dark:bg-stone-850 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 transition cursor-pointer font-bold"
+                  aria-label="Close preview"
                 >
-                  ✕
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
@@ -3707,7 +3695,7 @@ export default function Store({
                         }}
                         className="px-3.5 py-1.5 rounded-xl border bg-green-600 text-white font-black hover:bg-green-700 select-none text-xs cursor-pointer animate-pulse"
                       >
-                        Buy Book ✓
+                        Buy Book
                       </button>
                     )}
                   </div>
@@ -3722,7 +3710,7 @@ export default function Store({
       {showToast && (
         <div id="bookstore_toast_widget" className="fixed top-6 right-6 z-50 animate-in slide-in-from-top-3 fade-in duration-300">
           <div className="bg-slate-900 border border-amber-500/30 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center space-x-3 max-w-sm">
-            <span className="text-base text-amber-400">✨</span>
+            <Sparkles className="h-4 w-4 text-amber-400 shrink-0" />
             <p className="text-xs font-semibold leading-snug">{showToast}</p>
           </div>
         </div>

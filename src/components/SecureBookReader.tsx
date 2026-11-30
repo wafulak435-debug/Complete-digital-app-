@@ -11,6 +11,8 @@ import { collection, addDoc, onSnapshot, query, where, deleteDoc, doc, orderBy }
 import { getPdfFromOfflineDb, savePdfToOfflineDb } from "../utils/pdfDb";
 import { invokeGeminiAction, secureApiFetch } from "../lib/aiClient";
 import { getUserFileSignedUrl } from "../lib/supabaseClient";
+import { isManagerForSection } from "../lib/zionRbac";
+import { exportPDF } from "../lib/docExporter";
 
 // --- INDEXEDDB OFFLINE BUFFER ENGINE ---
 const openIndexedDB = (): Promise<IDBDatabase> => {
@@ -195,7 +197,27 @@ export default function SecureBookReader({
   onTriggerPayment,
   onAddNewDocument
 }: SecureBookReaderProps) {
-  const canAccessFully = (book.price || 0) <= 0 || hasPaid || isAdmin;
+  const isBookAdmin = Boolean(isAdmin || isManagerForSection(currentUser, "bookstore"));
+  const canAccessFully = (book.price || 0) <= 0 || hasPaid || isBookAdmin;
+  const [readerNotice, setReaderNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!readerNotice) return;
+    const t = setTimeout(() => setReaderNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [readerNotice]);
+
+  useEffect(() => {
+    if (isBookAdmin) return;
+    const handleProtectedKeys = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && ["s", "p", "c", "u"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        setReaderNotice("Online-only protected reading: saving, printing, and copying are disabled.");
+      }
+    };
+    window.addEventListener("keydown", handleProtectedKeys);
+    return () => window.removeEventListener("keydown", handleProtectedKeys);
+  }, [isBookAdmin]);
 
   const isAdminUploadedMainBook = book.id.startsWith("book_") && !book.id.startsWith("book_ai_doc_") && !["b1", "b2", "b3"].includes(book.id);
   const isWordDoc = book.pdfUrl?.includes("/api/books/docx/") || book.pdfUrl?.endsWith(".docx") || book.pdfUrl?.endsWith(".doc");
@@ -283,7 +305,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
       }
     } catch (err: any) {
       console.error("AI Compilation failed:", err);
-      alert("⚠️ Direct Reader Compilation failed: " + err.message + ". Please toggle 'Original PDF layout' instead.");
+      setReaderNotice("Reader compilation failed: " + (err?.message || "Unknown error") + ". Toggle Original PDF mode if available.");
     } finally {
       setIsCompiling(false);
     }
@@ -663,177 +685,28 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
   };
 
   const handleExportHighlightsPDF = () => {
+    if (!isBookAdmin) {
+      setReaderNotice("Online-only protected reading: exporting highlights is restricted to managers and admins.");
+      return;
+    }
     if (annotations.length === 0) {
-      alert("📝 Notice: You have not saved any text highlights or study notes on this book block yet!");
+      setReaderNotice("No saved text highlights or study notes on this book yet.");
       return;
     }
 
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      alert("⚠️ Window system blocked popups! Please enable popup rendering to instantly download PDF formatted highlights.");
-      return;
-    }
+    const body = annotations
+      .map((a, idx) => {
+        const lines = [
+          `Highlight ${idx + 1} (Page ${a.page || 1}):`,
+          `"${a.text || ""}"`,
+          a.comment ? `Study Note: ${a.comment}` : "",
+        ].filter(Boolean);
+        return lines.join("\n");
+      })
+      .join("\n\n----------------------------------------\n\n");
 
-    const docTitle = `${book.title} - Study Highlights Log`;
-    const logsHtml = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>${docTitle}</title>
-        <style>
-          @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Playfair+Display:ital,wght@1,500;1,700&display=swap');
-          body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            color: #0f172a;
-            background: #ffffff;
-            margin: 0;
-            padding: 40px;
-            line-height: 1.6;
-          }
-          .container {
-            max-width: 760px;
-            margin: 0 auto;
-          }
-          .header {
-            border-bottom: 3px solid #000000;
-            padding-bottom: 24px;
-            margin-bottom: 32px;
-          }
-          h1 {
-            font-size: 28px;
-            font-weight: 800;
-            color: #0f172a;
-            margin: 0 0 8px 0;
-            text-transform: uppercase;
-            letter-spacing: -0.025em;
-          }
-          .meta-row {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #64748b;
-            display: flex;
-            justify-content: space-between;
-          }
-          .intro-p {
-            font-size: 13px;
-            font-weight: 500;
-            color: #475569;
-            margin-bottom: 30px;
-            background: #f8fafc;
-            border-left: 4px solid #3b82f6;
-            padding: 12px 16px;
-            border-radius: 4px;
-          }
-          .highlight-card {
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 24px;
-            background: #fff;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-            page-break-inside: avoid;
-          }
-          .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-          }
-          .badge-page {
-            background: #f1f5f9;
-            color: #334155;
-            font-size: 10px;
-            font-weight: 700;
-            padding: 3px 8px;
-            border-radius: 9999px;
-            font-family: monospace;
-          }
-          .badge-color {
-            width: 12px;
-            height: 12px;
-            border-radius: 9999px;
-            border: 1px solid rgba(0,0,0,0.1);
-          }
-          .quote-text {
-            font-family: 'Playfair Display', Georgia, serif;
-            font-size: 16px;
-            font-style: italic;
-            font-weight: 5
-            color: #1e293b;
-            line-height: 1.5;
-            margin: 0 0 12px 0;
-            border-left: 3px solid #cbd5e1;
-            padding-left: 12px;
-          }
-          .comment-block {
-            background: #fffbeb;
-            border: 1px dashed #f59e0b;
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-size: 12.5px;
-            font-weight: 600;
-            color: #78350f;
-          }
-          .footer {
-            margin-top: 60px;
-            border-top: 1px solid #e2e8f0;
-            font-size: 9px;
-            font-weight: 700;
-            text-transform: uppercase;
-            text-align: center;
-            color: #94a3b8;
-            padding-top: 24px;
-            letter-spacing: 0.1em;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1>Study Highlights Certificate</h1>
-            <div class="meta-row">
-              <span>Book: ${book.title} (by ${book.author})</span>
-              <span>Generated: ${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })}</span>
-            </div>
-          </div>
-
-          <div class="intro-p">
-            Below is the compiled digital certificate of study annotations, markers, and analytical notes curated within the online sandbox reader.
-          </div>
-
-          ${annotations.map(a => {
-            return `
-              <div class="highlight-card">
-                <div class="card-header">
-                  <span class="badge-page">Page: ${a.page || 1}</span>
-                  <div class="badge-color" style="background-color: ${a.color || '#fef08a'}"></div>
-                </div>
-                <p class="quote-text">"${a.text || ''}"</p>
-                ${a.comment ? `
-                  <div class="comment-block">
-                    <strong>Study Note:</strong> ${a.comment}
-                  </div>
-                ` : ""}
-              </div>
-            `;
-          }).join("")}
-
-          <div class="footer">
-            Study Material • Verified Authentic Release Account Copy • Generated via Digital Library
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    printWindow.document.write(logsHtml);
-    printWindow.document.close();
-    setTimeout(() => {
-      printWindow.focus();
-      printWindow.print();
-    }, 450);
+    exportPDF(`${book.title} - Study Highlights Log`, body);
+    setReaderNotice("Study highlights exported as PDF.");
   };
 
   // --- Real-time Annotations Sync (Cloud & IndexedDB fallback) ---
@@ -911,7 +784,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
       setNewAnnotationText("");
       setNewAnnotationComment("");
-      alert("🎉 Study Annotation saved permanently!");
+      setReaderNotice("Study Annotation saved permanently.");
     } catch (err: any) {
       console.warn("Failed to write annotation to database, writing to local index:", err.message);
       await saveToIndexedDB({ ...payload, id: Date.now() });
@@ -1202,47 +1075,39 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
     setDrawingStrokes([]);
   };
 
-  // --- Real Document Download exporter ---
-  const handleDownloadOriginal = () => {
-    if (!canAccessFully) {
-      alert("Verification Error: Downloading has been locked. Please purchase this book to download.");
+  // --- Real Document Download exporter (Admins & Bookstore Managers Only) ---
+  const handleDownloadOriginal = async () => {
+    if (!isBookAdmin) {
+      setReaderNotice("Online-only protected reading: downloading books is disabled to prevent unauthorized redistribution.");
       return;
     }
 
-    const fileTitle = book.title.replace(/\s+/g, "_").toLowerCase();
-    
-    // Create simulated file content payload to download
-    const boundaryStr = "WAFULA_READS_AUTHORIZED_OFFLINE_STUDY_PDF_RELEASE";
-    const rawContent = `
-      %PDF-1.4
-      %Wafula Reads Certified PDF Release File
-      Title: ${book.title}
-      Author: ${book.author}
-      Category: ${book.category}
-      Licence Owner ID: ${currentUser?.id || "Local Member Account"}
-      Licence Owner Name: ${currentUser?.name || "Library Subscriber"}
-      
-      -------------------------------------------------------------------
-      CERTIFICATE OF DIGITAL ACCESS:
-      This certifies that the subscriber has fully purchased and owns 100% 
-      original rights to keep this digital ebook within their private device.
-      
-      -------------------------------------------------------------------
-      BOOK DETAILS:
-      ${pagesData.map(p => `[Page ${p.page}] - ${p.subtitle}\n${p.content}`).join("\n\n")}
-      
-    `;
-    
-    const blob = new Blob([rawContent], { type: "application/pdf" });
-    const url = URL.createObjectURL(blob);
-    const element = document.createElement("a");
-    element.href = url;
-    element.download = `${fileTitle}_authenticated_release.pdf`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-    URL.revokeObjectURL(url);
-    alert(`🎉 Successfully downloaded "${book.title}" as a portable document PDF securely.`);
+    const fileTitle = book.title.replace(/[^a-z0-9]+/gi, "_").toLowerCase();
+    if (book.pdfUrl && book.pdfUrl.startsWith("/api/books/pdf/")) {
+      try {
+        const dlUrl = `${book.pdfUrl}${book.pdfUrl.includes("?") ? "&" : "?"}download=1`;
+        const res = await secureApiFetch(dlUrl);
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const element = document.createElement("a");
+          element.href = url;
+          element.download = `${fileTitle}.pdf`;
+          document.body.appendChild(element);
+          element.click();
+          document.body.removeChild(element);
+          URL.revokeObjectURL(url);
+          setReaderNotice(`Downloaded PDF file for "${book.title}".`);
+          return;
+        }
+      } catch {
+        // Fallback to compiled PDF
+      }
+    }
+
+    const fullText = pagesData.map((p) => `[Page ${p.page}] - ${p.subtitle}\n${p.content}`).join("\n\n");
+    exportPDF(book.title, `Author: ${book.author}\nCategory: ${book.category}\n\n${fullText}`);
+    setReaderNotice(`Exported "${book.title}" as PDF for publisher review.`);
   };
 
   const safePercent = Math.min(100, Math.floor((currentPage / totalPagesOnBook) * 100));
@@ -1250,7 +1115,10 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
   return (
     <div 
       id="secure-reader-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-100 p-0 sm:p-0 select-text"
+      onContextMenu={(e) => {
+        if (!isBookAdmin) e.preventDefault();
+      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-stone-100 p-0 sm:p-0 ${isBookAdmin ? "select-text" : "select-none"}`}
     >
       {/* Main Full-Screen Layout */}
       <div 
@@ -1272,7 +1140,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                 {book.title}
               </h4>
               <p className="text-[10px] text-slate-350 font-bold uppercase tracking-wider">
-                BY {book.author.toUpperCase()} • {hasPaid ? "🔓 UNLOCKED FULL" : "⏳ FREE PREVIEW"}
+                BY {book.author.toUpperCase()} &middot; {isBookAdmin ? "ADMIN / MANAGER ACCESS" : hasPaid || (book.price || 0) <= 0 ? "ONLINE READER ACCESS" : "FREE PREVIEW"}
               </p>
             </div>
           </div>
@@ -1283,8 +1151,8 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
               onClick={() => setIsSettingsOpen(!isSettingsOpen)}
               className="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 rounded-xl font-black text-xs transition cursor-pointer active:scale-95"
             >
-              <Settings className="h-3.5 w-3.5 animate-spin-slow text-indigo-400" />
-              <span>⚙️ {isSettingsOpen ? "Hide Settings Folder" : "Reader Settings Folder"}</span>
+              <Settings className="h-3.5 w-3.5 text-indigo-400" />
+              <span>{isSettingsOpen ? "Hide Settings Folder" : "Reader Settings Folder"}</span>
             </button>
 
             {/* Countdown timer badge if previewing */}
@@ -1296,6 +1164,22 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
             )}
           </div>
         </div>
+
+        {readerNotice && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs font-semibold text-amber-900 flex items-center justify-between gap-2 shrink-0 z-20">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-amber-700 shrink-0" />
+              <span>{readerNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReaderNotice(null)}
+              className="text-amber-700 hover:text-amber-950 font-bold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* -- READER MODE SELECTOR BAR -- */}
         {book.pdfUrl && (
@@ -1310,33 +1194,41 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                 {isWordDoc ? (
                   <>
                     <div className="px-3.5 py-1.5 bg-emerald-500/10 border border-emerald-500/35 text-emerald-400 rounded-lg text-xs font-mono font-bold">
-                      📖 AUTHENTIC WORD EXTRACTED TEXT
+                      AUTHENTIC WORD EXTRACTED TEXT
                     </div>
-                    <a 
-                      href={book.pdfUrl}
-                      download={`${book.title}.docx`}
-                      className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition cursor-pointer flex items-center space-x-1.5 border border-emerald-850 shadow"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download Original docx</span>
-                    </a>
+                    {isBookAdmin && (
+                      <a 
+                        href={book.pdfUrl}
+                        download={`${book.title}.docx`}
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition cursor-pointer flex items-center space-x-1.5 border border-emerald-850 shadow"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download Original docx</span>
+                      </a>
+                    )}
                   </>
                 ) : (
                   <div className="px-3.5 py-1.5 bg-indigo-500/10 border border-indigo-500/35 text-indigo-400 rounded-lg text-xs font-mono font-bold uppercase">
-                    📄 SECURE ORIGINAL PDF PRESENTATION
+                    PROTECTED ONLINE PDF PRESENTATION
                   </div>
                 )}
               </div>
             ) : isWordDoc ? (
               <div className="flex items-center space-x-2">
-                <a 
-                  href={book.pdfUrl}
-                  download={`${book.title}.docx`}
-                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition cursor-pointer flex items-center space-x-1.5 border border-emerald-800 shadow"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download Original Word Document</span>
-                </a>
+                {isBookAdmin ? (
+                  <a 
+                    href={book.pdfUrl}
+                    download={`${book.title}.docx`}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition cursor-pointer flex items-center space-x-1.5 border border-emerald-800 shadow"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download Original Word Document</span>
+                  </a>
+                ) : (
+                  <div className="px-3.5 py-1.5 bg-indigo-500/10 border border-indigo-500/35 text-indigo-300 rounded-lg text-xs font-mono font-bold uppercase">
+                    ONLINE-ONLY PROTECTED DOCUMENT
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex bg-slate-950 p-1 rounded-lg border border-slate-700">
@@ -1348,7 +1240,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                       : 'text-stone-400 hover:text-stone-200 hover:bg-slate-900'
                   }`}
                 >
-                  <span>📖 Enhanced Text Reader</span>
+                  <span>Enhanced Text Reader</span>
                   {!isAdminUploadedMainBook && (
                     <span className="text-[9px] bg-slate-900 text-indigo-300 px-1 py-0.5 rounded font-mono font-black border border-indigo-950">AI Support</span>
                   )}
@@ -1361,7 +1253,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                       : 'text-stone-400 hover:text-stone-200 hover:bg-slate-900'
                   }`}
                 >
-                  <span>📄 Original PDF (Iframe)</span>
+                  <span>Original PDF View</span>
                 </button>
               </div>
             )}
@@ -1369,13 +1261,13 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
             <div className="text-[10px] text-stone-300 font-bold select-none italic text-center sm:text-right">
               {isAdminUploadedMainBook ? (
                 isWordDoc 
-                  ? "✨ Complete Word Document content parsed above. Authentic administrative edition."
-                  : "✨ Authorized copy registered by Overseer Kelvin Wafula. Displaying official PDF layout."
+                  ? "Complete Word Document content parsed above. Protected online edition."
+                  : "Authorized publication registered on Zion Digital. Protected online PDF presentation."
               ) : isWordDoc 
-                ? "✨ This Word Document was parsed to authentic text. Read the actual contents below."
+                ? "Word Document parsed to protected text for online reading."
                 : (viewMode === 'pdf' 
-                  ? "⚠️ If your browser blocks secure plugin display, toggle the Enhanced Text Reader!" 
-                  : "✨ Web Read Aloud and Highlight Brush features are fully active in Text Mode.")
+                  ? "If your browser blocks embedded PDF display, switch to Enhanced Text Reader." 
+                  : "Read Aloud and Highlight features are active in online Text Mode.")
               }
             </div>
           </div>
@@ -1386,7 +1278,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
           <div className="bg-slate-50 border-b border-stone-200 p-4 shrink-0 z-20 shadow-inner grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 select-none">
             {/* View Layer Toggles */}
             <div className="space-y-2 p-3 bg-white rounded-xl border border-stone-200">
-              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">👁️ Layout Visibility</span>
+              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">Layout Visibility</span>
               <div className="space-y-2">
                 <label className="flex items-center space-x-2 text-xs font-bold text-stone-800 cursor-pointer">
                   <input 
@@ -1412,7 +1304,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
             {/* Syncing preferences */}
             <div className="space-y-2 p-3 bg-white rounded-xl border border-stone-200">
-              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">💾 Sync Settings</span>
+              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">Sync Settings</span>
               <div className="space-y-2">
                 <label className="flex items-center space-x-2 text-xs font-bold text-stone-800 cursor-pointer">
                   <input 
@@ -1421,19 +1313,19 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                     onChange={(e) => {
                       setIsOfflineCachingActive(e.target.checked);
                       if (e.target.checked) {
-                        alert("📶 Caching synced automatically.");
+                        setReaderNotice("Adaptive online reader cache enabled.");
                       }
                     }}
                     className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-stone-300 cursor-pointer"
                   />
-                  <span>Adaptive Offline Local Cache</span>
+                  <span>Adaptive Online Cache</span>
                 </label>
               </div>
             </div>
 
             {/* Typography adjustments */}
             <div className="space-y-2 p-3 bg-white rounded-xl border border-stone-200">
-              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">🔤 Font & Layout Adjust</span>
+              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">Font &amp; Layout Adjust</span>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-stone-700">Text Size:</span>
                 <div className="flex items-center space-x-1">
@@ -1456,7 +1348,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
             {/* Custom Accessibility contrast adjusts */}
             <div className="space-y-2 p-3 bg-white rounded-xl border border-stone-200">
-              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">⚙️ Visual Parameters</span>
+              <span className="block text-[10px] font-extrabold uppercase text-stone-500 tracking-wider">Visual Parameters</span>
               <div className="space-y-2">
                 {/* Contrast settings input */}
                 <div className="flex items-center justify-between text-xs font-bold text-stone-700">
@@ -1501,7 +1393,6 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                   )}
                   {cloudStatus === 'synced' && (
                     <span className="text-emerald-600 font-extrabold flex items-center space-x-0.5">
-                      <span>☁️</span>
                       <span>Synced to Cloud</span>
                     </span>
                   )}
@@ -1543,7 +1434,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                   </h3>
                   <p className="text-[11.5px] text-stone-700 font-bold leading-relaxed">
                     You have browsed the authorized free intro preview of <strong>{book.title}</strong>! 
-                    Complete the M-Pesa or eCitizen checkout of <strong>KES {book.price}</strong> to enable unlimited full-screen vertical scrolling and DRM-free offline file downloads.
+                    Complete the M-Pesa checkout of <strong>KES {book.price}</strong> to enable full-screen continuous online reading inside Zion Reader.
                   </p>
                 </div>
 
@@ -1585,17 +1476,28 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                         style={{ width: "100%", height: "100%", minHeight: "70vh" }}
                         title={book.title}
                       />
+                      {!isBookAdmin && (
+                        <div className="pointer-events-none select-none absolute inset-0 overflow-hidden flex flex-col justify-around items-center opacity-[0.14]">
+                          {[0, 1, 2].map((row) => (
+                            <p key={row} className="text-sm sm:text-base font-mono font-bold text-slate-900 -rotate-12 whitespace-nowrap">
+                              {currentUser?.email || currentUser?.name || "Zion Digital Protected Reader"} - ONLINE VIEW ONLY
+                            </p>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="border-t border-stone-200 bg-stone-100 p-3.5 flex justify-between items-center text-[10px] font-mono text-stone-500 z-10">
-                      <span>Reader Licence Account: {currentUser?.name || "Library Subscriber"}</span>
-                      <span className="font-black uppercase text-stone-800">Dynamic Fullscreen Presentation</span>
+                      <span>Reader Licence Account: {currentUser?.email || currentUser?.name || "Library Subscriber"}</span>
+                      <span className="font-black uppercase text-stone-800">
+                        {isBookAdmin ? "Publisher Fullscreen PDF" : "Online-Only Protected Reading"}
+                      </span>
                     </div>
                   </div>
                 ) : (
                   <div className="w-full bg-white border border-stone-300 rounded-xl p-12 text-center min-h-[70vh] flex flex-col justify-center items-center" style={{ minHeight: "70vh" }}>
                     <Loader2 className="h-8 w-8 text-slate-800 animate-spin mb-4" />
-                    <p className="text-xs font-mono font-bold text-stone-605">Assembling secure offline document sheets...</p>
+                    <p className="text-xs font-mono font-bold text-stone-605">Loading protected online PDF sheets...</p>
                   </div>
                 )
               ) : localBookContent ? (
@@ -1603,19 +1505,26 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                 <div className="flex flex-col items-center w-full">
                   {/* CONTINUOUS SCROLL VIEW ONCE PAID */}
                   {canAccessFully ? (
-                    <div className="space-y-8 w-full max-w-2xl select-text pb-12">
+                    <div className={`space-y-8 w-full max-w-2xl pb-12 ${isBookAdmin ? "select-text" : "select-none"}`}>
                       <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl text-center text-xs text-indigo-950 font-bold mb-4">
-                        📖 Scroll Mode Active: Scroll downwards to continue reading this ebook continuously in full width!
+                        Scroll Mode Active: Read this protected volume continuously online inside Zion Reader.
                       </div>
                       {pagesData.map((pageObj, pIdx) => (
                         <div 
                           key={pIdx}
                           id={`ebook-scroll-page-${pageObj.page}`}
-                          className="w-full bg-white border border-stone-300 p-4 sm:p-12 rounded-xl shadow-md text-left select-text relative"
+                          className={`w-full bg-white border border-stone-300 p-4 sm:p-12 rounded-xl shadow-md text-left relative ${isBookAdmin ? "select-text" : "select-none"}`}
                           style={{ 
                             filter: `contrast(${contrastLevel}%)`
                           }}
                         >
+                          {!isBookAdmin && (
+                            <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.07] overflow-hidden">
+                              <span className="text-sm font-mono font-bold text-slate-900 -rotate-12">
+                                {currentUser?.email || currentUser?.name || "Zion Digital Online Reader"}
+                              </span>
+                            </div>
+                          )}
                           {/* Page header */}
                           <div className="pb-3 flex justify-between items-center text-[10px] font-mono text-stone-550 mb-6 font-bold uppercase select-none">
                             <span>{pageObj.subtitle}</span>
@@ -1631,7 +1540,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                               {pageObj.header}
                             </h5>
                             <pre 
-                              className="font-sans leading-relaxed whitespace-pre-wrap select-text cursor-text text-stone-900 font-bold"
+                              className={`font-sans leading-relaxed whitespace-pre-wrap text-stone-900 font-bold ${isBookAdmin ? "select-text cursor-text" : "select-none"}`}
                               style={{ fontSize: `${readerFontSize}px` }}
                             >
                               {pageObj.content}
@@ -1640,8 +1549,8 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
                           {/* Footnote license */}
                           <div className="border-t border-stone-200 pt-3 mt-6 flex justify-between items-center text-[8.5px] font-mono text-stone-400 font-bold uppercase select-none">
-                            <span>Licence owner: {currentUser?.name || "Library Subscriber"}</span>
-                            <span>Continuous study record</span>
+                            <span>Licensed to: {currentUser?.email || currentUser?.name || "Library Subscriber"}</span>
+                            <span>Protected Online Reader</span>
                           </div>
                         </div>
                       ))}
@@ -1649,7 +1558,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                   ) : (
                     /* Free tier preview / Page buttons layout */
                     <div 
-                      className="w-full max-w-2xl bg-white border border-stone-305 p-4 sm:p-12 rounded-xl shadow-md min-h-[60vh] flex flex-col justify-between relative select-text"
+                      className={`w-full max-w-2xl bg-white border border-stone-305 p-4 sm:p-12 rounded-xl shadow-md min-h-[60vh] flex flex-col justify-between relative ${isBookAdmin ? "select-text" : "select-none"}`}
                       style={{ 
                         filter: `contrast(${contrastLevel}%)`
                       }}
@@ -1676,7 +1585,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                         </div>
 
                         {/* Page text content */}
-                        <div className="flex-1 py-2 text-left select-text cursor-text pointer-events-auto">
+                        <div className={`flex-1 py-2 text-left pointer-events-auto ${isBookAdmin ? "select-text cursor-text" : "select-none"}`}>
                           <h5 
                             className="font-display font-black tracking-tight uppercase mb-4 text-stone-950 pb-1"
                             style={{ fontSize: `${readerFontSize + 2}px` }}
@@ -1684,7 +1593,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                             {activePageData.header}
                           </h5>
                           <pre 
-                            className="font-sans leading-relaxed whitespace-pre-wrap select-text cursor-text text-stone-900 font-bold"
+                            className={`font-sans leading-relaxed whitespace-pre-wrap text-stone-900 font-bold ${isBookAdmin ? "select-text cursor-text" : "select-none"}`}
                             style={{ fontSize: `${readerFontSize}px` }}
                           >
                             {activePageData.content}
@@ -1693,7 +1602,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
                         {/* Footnote */}
                         <div className="border-t border-stone-200 pt-3 flex justify-between items-center text-[9px] font-mono text-stone-400 font-bold uppercase select-none">
-                          <span>Licensed to: {currentUser?.name || "Public Guest Reader"}</span>
+                          <span>Licensed to: {currentUser?.email || currentUser?.name || "Public Guest Reader"}</span>
                           <span>Page {activePageData.page} Preview Specimen</span>
                         </div>
                       </div>
@@ -1780,15 +1689,22 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                   </div>
                 </div>
                 
-                {/* PDF Highlights/Notes Download Button */}
-                <button
-                  type="button"
-                  onClick={handleExportHighlightsPDF}
-                  className="w-full flex items-center justify-center space-x-1.5 bg-slate-900 hover:bg-slate-850 text-white font-extrabold py-2 px-3 rounded-lg shadow transition cursor-pointer text-[10.5px] uppercase mt-1"
-                >
-                  <Printer className="h-3.5 w-3.5 text-white" />
-                  <span>Download Highlights PDF</span>
-                </button>
+                {/* PDF Highlights/Notes Download Button (Managers/Admins Only) */}
+                {isBookAdmin ? (
+                  <button
+                    type="button"
+                    onClick={handleExportHighlightsPDF}
+                    className="w-full flex items-center justify-center space-x-1.5 bg-slate-900 hover:bg-slate-850 text-white font-extrabold py-2 px-3 rounded-lg shadow transition cursor-pointer text-[10.5px] uppercase mt-1"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-white" />
+                    <span>Download Highlights PDF</span>
+                  </button>
+                ) : (
+                  <div className="w-full flex items-center justify-center space-x-1.5 bg-stone-200 text-stone-600 font-bold py-2 px-3 rounded-lg text-[10px] uppercase mt-1">
+                    <Lock className="h-3.5 w-3.5" />
+                    <span>Online-Only Protected Notes</span>
+                  </div>
+                )}
               </div>
 
               {/* Sidebar Content Scroll area */}
@@ -1796,7 +1712,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                 {/* Add annotation form */}
                 <form onSubmit={handleAddAnnotation} className="space-y-3 p-3 bg-stone-50 rounded-xl border border-stone-200">
                   <span className="text-[9px] font-mono font-black text-stone-500 uppercase tracking-wider block mb-1">
-                    🖊️ New In-App Annotation note
+                    New In-App Annotation Note
                   </span>
                   
                   {/* Quote highlights quote grabber block */}
@@ -1810,12 +1726,12 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                           if (selection && selection.trim()) {
                             setNewAnnotationText(selection);
                           } else {
-                            alert("💡 Select some sentences inside the text box first, then click here to grab!");
+                            setReaderNotice("Select text inside the reading view first or type your quote below.");
                           }
                         }}
                         className="text-[9px] text-slate-900 hover:underline font-bold"
                       >
-                        [📋 Grab Selection]
+                        [Grab Selection]
                       </button>
                     </div>
                     <textarea
@@ -1842,7 +1758,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                             : "bg-white hover:bg-stone-100 text-stone-700 border-stone-250"
                         }`}
                       >
-                        {isVoiceRecording ? "STOP REC" : "🎤 VOICENOTE"}
+                        {isVoiceRecording ? "STOP REC" : "VOICENOTE"}
                       </button>
                     </div>
 
@@ -1934,7 +1850,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
                           {ann.comment && (
                             <div className="bg-amber-50 border border-amber-200 p-2 rounded-lg text-amber-950 text-[10.5px] font-sans font-bold leading-normal">
-                              📌 {ann.comment}
+                              Note: {ann.comment}
                             </div>
                           )}
                         </div>
@@ -1960,7 +1876,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                   onChange={(e) => {
                     setIsDrawingMode(e.target.checked);
                     if (e.target.checked) {
-                      alert("🖌️ Drawing Highlight mode is active! Direct-draw lines over simulated reading card using mouse clicks.");
+                      setReaderNotice("Drawing highlight mode enabled.");
                     }
                   }}
                   className="rounded text-indigo-500 focus:ring-indigo-500 h-3.5 w-3.5 border-slate-600 cursor-pointer"
@@ -2049,21 +1965,21 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
               )}
             </div>
 
-            {/* Offline study document downloader or locked statement */}
+            {/* Offline study document downloader (Admins & Managers Only) */}
             <div className="flex items-center space-x-2">
-              {canAccessFully ? (
+              {isBookAdmin ? (
                 <button
                   type="button"
                   onClick={handleDownloadOriginal}
                   className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2 px-3.5 rounded-lg transition shadow text-xs cursor-pointer"
                 >
                   <Download className="h-4 w-4 shrink-0" />
-                  <span>Download Book PDF ({book.fileSize || "1.2MB"})</span>
+                  <span>Download Publisher PDF ({book.fileSize || "PDF"})</span>
                 </button>
               ) : (
-                <div className="flex items-center space-x-1.5 py-1.5 px-3 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg text-[10.5px] font-bold">
-                  <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                  <span>Download PDF Locked (Paid)</span>
+                <div className="flex items-center space-x-1.5 py-1.5 px-3 bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-[10.5px] font-bold">
+                  <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span>Online-Only Protected Reading (Downloads &amp; Sharing Disabled)</span>
                 </div>
               )}
             </div>

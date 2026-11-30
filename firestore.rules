@@ -471,9 +471,11 @@ service cloud.firestore {
 
     match /sermonVideos/{videoId} {
       allow read: if true;
-      allow create: if isValidId(videoId) && isValidSermonVideo(incoming()) && (hasSubAdminPerm("allowManageBooks") || isMainAdmin());
+      allow create: if isValidId(videoId) && isValidSermonVideo(incoming()) && (hasSubAdminPerm("allowManageBooks") || isManagerForSection("mission") || isManager() || isMainAdmin());
       allow update: if isValidId(videoId) && isValidSermonVideo(incoming()) && (
         hasSubAdminPerm("allowManageBooks") ||
+        isManagerForSection("mission") ||
+        isManager() ||
         isMainAdmin() ||
         (
           isSignedIn() &&
@@ -486,7 +488,7 @@ service cloud.firestore {
           incoming().viewsCount == existing().get('viewsCount', 0) + 1
         )
       );
-      allow delete: if isValidId(videoId) && (hasSubAdminPerm("allowManageBooks") || isMainAdmin());
+      allow delete: if isValidId(videoId) && (hasSubAdminPerm("allowManageBooks") || isManagerForSection("mission") || isManager() || isMainAdmin());
     }
 
     // --- 14. COURSES (School 1 & School 2) ---
@@ -538,6 +540,13 @@ service cloud.firestore {
       allow read: if true;
       allow create, update, delete: if isValidId(reportId) && isSignedIn() && (
         isSuperAdmin() || isManagerForSection("mission")
+      );
+    }
+
+    match /evangelismPosts/{postId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(postId) && isSignedIn() && (
+        isSuperAdmin() || isManagerForSection("mission") || isManager()
       );
     }
 

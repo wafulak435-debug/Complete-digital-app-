@@ -1,4 +1,5 @@
 import type { User, UserProfile, UserHistoryRecord, StorageFileItem } from "../types";
+import { createClient as createSupabaseJsClient, type SupabaseClient } from "@supabase/supabase-js";
 import { db, auth } from "./firebase";
 import {
   doc,
@@ -14,10 +15,24 @@ import {
 } from "firebase/firestore";
 
 const rawPaystackPublicKey = (import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "").trim();
+const envMap = (import.meta as any).env || {};
+const rawSupabaseUrl = String(envMap.VITE_SUPABASE_URL || envMap.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+const rawSupabaseKey = String(
+  envMap.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    envMap.VITE_SUPABASE_ANON_KEY ||
+    envMap.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    ""
+).trim();
 
-// Supabase has been permanently removed in favor of pure Firebase Firestore & Auth
-export const isSupabaseConfigured = false;
-export const supabase: any = null;
+export const isSupabaseConfigured = Boolean(rawSupabaseUrl && rawSupabaseKey && rawSupabaseUrl.startsWith("http"));
+export const supabase: SupabaseClient | null = isSupabaseConfigured
+  ? createSupabaseJsClient(rawSupabaseUrl, rawSupabaseKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    })
+  : null;
 
 export const isPaystackConfigured = Boolean(
   rawPaystackPublicKey &&
@@ -203,7 +218,26 @@ export async function saveUserHistory(entry: {
     console.warn("Firestore saveUserHistory notice:", err?.message || err);
   }
 
-  // 2. Save locally for zero-latency offline access
+  // 2. Mirror to Supabase user_history when authenticated session exists
+  if (supabase && entry.userId) {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData?.session?.user?.id) {
+        await supabase.from("user_history").upsert({
+          id: recordId,
+          user_id: sessionData.session.user.id,
+          title: record.title,
+          category: record.category,
+          prompt: record.prompt,
+          response: record.response,
+          metadata: record.metadata,
+          created_at: now,
+        });
+      }
+    } catch {}
+  }
+
+  // 3. Save locally for zero-latency offline access
   try {
     const existing: UserHistoryRecord[] = JSON.parse(
       localStorage.getItem(LOCAL_HISTORY_KEY) || "[]"
@@ -392,7 +426,30 @@ export async function uploadUserFile(
     console.warn("Firestore file index notice:", err?.message || err);
   }
 
-  // Backup to server vault bridge if available
+  // Backup to Supabase Storage directly when browser Supabase session is active, and server vault bridge
+  let resolvedStorageBackend: "supabase" | "indexeddb" = "indexeddb";
+  let resolvedSignedUrl: string | null = null;
+
+  if (supabase && ALLOWED_BUCKET_MIMES.has(mime) && file.size <= 35 * 1024 * 1024) {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData?.session?.user) {
+        const { error: upErr } = await supabase.storage
+          .from(USER_UPLOADS_BUCKET)
+          .upload(filePath, file, { contentType: mime, upsert: true });
+        if (!upErr) {
+          resolvedStorageBackend = "supabase";
+          const { data: signed } = await supabase.storage
+            .from(USER_UPLOADS_BUCKET)
+            .createSignedUrl(filePath, 3600);
+          if (signed?.signedUrl) {
+            resolvedSignedUrl = signed.signedUrl;
+          }
+        }
+      }
+    } catch {}
+  }
+
   if (ALLOWED_BUCKET_MIMES.has(mime) && file.size <= 35 * 1024 * 1024) {
     try {
       const { secureApiFetch } = await import("./aiClient");
@@ -411,7 +468,7 @@ export async function uploadUserFile(
         const payload = await res.json().catch(() => ({}));
         if (payload?.success && payload?.path) {
           await cacheFileInVaultDb(payload.path, file);
-          const previewUrl = await readFileUrlFromVaultDb(payload.path);
+          const previewUrl = resolvedSignedUrl || (await readFileUrlFromVaultDb(payload.path));
           writeLocalVaultMetadata([
             { ...localItem, path: payload.path, signedUrl: previewUrl || undefined },
             ...existing,
@@ -419,7 +476,7 @@ export async function uploadUserFile(
           return {
             path: payload.path,
             signedUrl: previewUrl,
-            storageBackend: "indexeddb",
+            storageBackend: payload.storageBackend === "supabase" ? "supabase" : resolvedStorageBackend,
           };
         }
       }
@@ -427,19 +484,28 @@ export async function uploadUserFile(
   }
 
   writeLocalVaultMetadata([localItem, ...existing]);
-  const objectUrl = await readFileUrlFromVaultDb(filePath);
-  return { path: filePath, signedUrl: objectUrl, storageBackend: "indexeddb" };
+  const objectUrl = resolvedSignedUrl || (await readFileUrlFromVaultDb(filePath));
+  return { path: filePath, signedUrl: objectUrl, storageBackend: resolvedStorageBackend };
 }
 
 export async function getUserFileSignedUrl(
   filePath: string,
-  _expiresInSeconds = 3600
+  expiresInSeconds = 3600
 ): Promise<string | null> {
   const cleanPath = filePath.replace(/^(supabase:\/\/user-uploads\/|firestore:\/\/user-uploads\/)/, "");
 
   // Read from durable IndexedDB blob
   const dbUrl = await readFileUrlFromVaultDb(cleanPath);
   if (dbUrl) return dbUrl;
+
+  if (supabase) {
+    try {
+      const { data: signed } = await supabase.storage
+        .from(USER_UPLOADS_BUCKET)
+        .createSignedUrl(cleanPath, expiresInSeconds);
+      if (signed?.signedUrl) return signed.signedUrl;
+    } catch {}
+  }
 
   try {
     const { secureApiFetch } = await import("./aiClient");

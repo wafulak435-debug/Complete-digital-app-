@@ -36,6 +36,7 @@ import {
   Hash,
   Sparkles,
   Copy,
+  Download,
 } from "lucide-react";
 import { CommunityMessage, User } from "../types";
 import { secureApiFetch } from "../lib/aiClient";
@@ -92,6 +93,16 @@ const CHANNELS_AND_CHATS: ChannelDef[] = [
     roleTitle: "Community Fellowship Hall",
     online: true,
     skills: ["Fellowship", "Prayer", "Devotions", "Events"],
+  },
+  {
+    id: "#Evangelism & Mission",
+    name: "Evangelism & Mission",
+    desc: "Gospel broadcasts, sermons, photos & outreach videos",
+    kind: "group",
+    avatar: sermonImg,
+    roleTitle: "Global Gospel Broadcasts",
+    online: true,
+    skills: ["Gospel", "Sermons", "Missions", "Evangelism"],
   },
   {
     id: "#Bible Study",
@@ -172,6 +183,10 @@ interface FeedPost {
   timeLabel: string;
   text: string;
   imageUrl?: string;
+  videoUrl?: string;
+  downloadUrl?: string;
+  isEvangelismBroadcast?: boolean;
+  broadcastType?: string;
   feeling?: string;
   location?: string;
   likes: number;
@@ -636,14 +651,54 @@ export default function Community({
     setProfOnlineVisible(mine?.onlineStatusVisible ?? true);
   }, [profiles, currentUser]);
 
-  // Fetch social posts for Zion Connect feed
+  // Fetch social posts & synced Evangelism Gospel broadcasts for Zion Connect feed
   useEffect(() => {
     let alive = true;
-    fetch("/api/social/posts")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!alive || !Array.isArray(data?.posts)) return;
-        const serverPosts = (data.posts as any[]).filter((p) => p.kind === "post" && !p.parentId);
+    Promise.all([
+      fetch("/api/social/posts").then((r) => r.json()).catch(() => ({ posts: [] })),
+      fetch("/api/evangelism/posts").then((r) => r.json()).catch(() => ({ posts: [] })),
+    ])
+      .then(([socialData, evData]) => {
+        if (!alive) return;
+        const evList: any[] = Array.isArray(evData?.posts) ? evData.posts : [];
+        const evMapped: FeedPost[] = evList.map((ev) => {
+          const vUrl = String(ev.videoUrl || "").trim();
+          const dlUrl =
+            String(ev.downloadUrl || "").trim() ||
+            (vUrl.startsWith("/api/evangelism/media/")
+              ? vUrl.includes("?")
+                ? `${vUrl}&download=1`
+                : `${vUrl}?download=1`
+              : vUrl);
+          return {
+            id: `post_${ev.id}`,
+            userName: ev.speaker || ev.authorName || "Zion Mission Team",
+            userEmail: ev.authorEmail,
+            roleLabel: `${ev.category || "Gospel Message"} - Evangelism & Mission`,
+            verified: true,
+            avatar: sermonImg,
+            timeLabel: String(ev.createdAt || "").slice(0, 10) || "Recent",
+            text: [
+              ev.title,
+              ev.scripture ? `Scripture: ${ev.scripture}` : "",
+              ev.message || "",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+            imageUrl: ev.imageUrl || undefined,
+            videoUrl: vUrl || undefined,
+            downloadUrl: dlUrl || undefined,
+            isEvangelismBroadcast: true,
+            broadcastType: ev.category || "Gospel Message",
+            likes: Array.isArray(ev.likes) ? ev.likes.length : 0,
+          };
+        });
+
+        const evSocialIds = new Set(evMapped.map((m) => m.id));
+        const allSocial: any[] = Array.isArray(socialData?.posts) ? socialData.posts : [];
+        const serverPosts = allSocial.filter(
+          (p) => p.kind === "post" && !p.parentId && !evSocialIds.has(p.id)
+        );
         const mapped: FeedPost[] = serverPosts
           .map((p) => ({
             id: p.id,
@@ -658,7 +713,7 @@ export default function Community({
           .reverse();
 
         const commentsMap: Record<string, { id: string; userName: string; text: string; date: string }[]> = {};
-        for (const p of data.posts as any[]) {
+        for (const p of allSocial) {
           if (p.parentId) {
             if (!commentsMap[p.parentId]) commentsMap[p.parentId] = [];
             commentsMap[p.parentId].push({
@@ -670,7 +725,7 @@ export default function Community({
           }
         }
         setPostComments(commentsMap);
-        setFeedPosts([...mapped, ...INITIAL_FEED_POSTS]);
+        setFeedPosts([...evMapped, ...mapped, ...INITIAL_FEED_POSTS]);
       })
       .catch(() => {});
     return () => {
@@ -1727,12 +1782,49 @@ export default function Community({
                               </div>
                             </div>
 
+                            {post.isEvangelismBroadcast && (
+                              <div className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                                <span>{post.broadcastType || "Gospel Broadcast"}</span>
+                                <span>-</span>
+                                <span>Evangelism &amp; Mission</span>
+                              </div>
+                            )}
+
                             <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
                               {renderPostText(post.text)}
                             </p>
                           </div>
 
-                          {post.imageUrl &&
+                          {post.videoUrl && (
+                            <div className="bg-black border-y border-slate-200 dark:border-slate-800">
+                              <video
+                                controls
+                                playsInline
+                                preload="metadata"
+                                poster={post.imageUrl || sermonImg}
+                                src={post.videoUrl}
+                                className="w-full max-h-96 object-contain"
+                              />
+                              <div className="bg-slate-900 px-4 py-2 flex items-center justify-between gap-2 text-xs text-slate-200">
+                                <span className="font-semibold text-[11px]">Gospel Sermon / Outreach Video</span>
+                                <a
+                                  href={
+                                    post.downloadUrl ||
+                                    (post.videoUrl.startsWith("/api/evangelism/media/")
+                                      ? `${post.videoUrl}${post.videoUrl.includes("?") ? "&" : "?"}download=1`
+                                      : post.videoUrl)
+                                  }
+                                  download
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#F5B82E] hover:bg-[#e0a620] text-[#0B254D] font-bold px-3 py-1.5 text-[11px] transition"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                  <span>Download Video</span>
+                                </a>
+                              </div>
+                            </div>
+                          )}
+
+                          {post.imageUrl && !post.videoUrl &&
                             (imageUnlocked ? (
                               <div className="max-h-72 overflow-hidden bg-slate-100 dark:bg-slate-800">
                                 <img src={post.imageUrl} alt={post.userName} className="w-full h-full object-cover" />
@@ -3036,6 +3128,20 @@ export default function Community({
                 >
                   Save to Playlist
                 </button>
+                {activeReel.videoUrl && (
+                  <a
+                    href={
+                      activeReel.videoUrl.startsWith("/api/evangelism/media/")
+                        ? `${activeReel.videoUrl}${activeReel.videoUrl.includes("?") ? "&" : "?"}download=1`
+                        : activeReel.videoUrl
+                    }
+                    download
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#F5B82E] hover:bg-[#e0a620] text-[#0B254D] font-bold px-3 py-1.5 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download Video</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => handleReportContent("reel", activeReel.id)}

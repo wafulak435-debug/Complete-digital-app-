@@ -1109,8 +1109,17 @@ if (!fs.existsSync(PDF_DIR)) {
   fs.mkdirSync(PDF_DIR, { recursive: true });
 }
 
+function isBookManagerOrAdmin(actor?: AuthenticatedRequest["identity"]): boolean {
+  if (!actor || actor.isSuspended) return false;
+  return Boolean(
+    actor.isMainAdmin ||
+    hasCapability(actor, "allowManageBooks") ||
+    actor.role === "manager"
+  );
+}
+
 app.get("/api/books", (req: AuthenticatedRequest, res: Response) => {
-  const canManage = req.identity ? hasCapability(req.identity, "allowManageBooks") : false;
+  const canManage = isBookManagerOrAdmin(req.identity);
   const callerEmail = req.identity?.email.toLowerCase() || "";
   const list = Object.values(securityState.books)
     .filter((b) => {
@@ -1130,7 +1139,7 @@ app.get("/api/books", (req: AuthenticatedRequest, res: Response) => {
 
 app.post("/api/books", requireAuth, (req: AuthenticatedRequest, res: Response) => {
   const actor = req.identity!;
-  const isManagerOrAdmin = hasCapability(actor, "allowManageBooks");
+  const isManagerOrAdmin = isBookManagerOrAdmin(actor);
   const bookId = sanitizeUploadId(String(req.body?.id || `book_${Date.now()}`));
   if (!bookId) {
     return res.status(400).json({ success: false, error: "Invalid book ID format." });
@@ -1183,7 +1192,7 @@ app.put("/api/books/:id", requireAuth, (req: AuthenticatedRequest, res: Response
   const existing = securityState.books[bookId];
   if (!existing) return res.status(404).json({ success: false, error: "Book not found." });
 
-  const isBookAdmin = hasCapability(actor, "allowManageBooks");
+  const isBookAdmin = isBookManagerOrAdmin(actor);
   const isAuthorOwner = existing.authorEmail === actor.email.toLowerCase() || existing.authorId === actor.uid;
   if (!isBookAdmin && !isAuthorOwner) {
     return res.status(403).json({ success: false, error: "Not authorized to modify this book." });
@@ -1221,7 +1230,7 @@ app.delete("/api/books/:id", requireAuth, (req: AuthenticatedRequest, res: Respo
   const existing = securityState.books[bookId];
   if (!existing) return res.status(404).json({ success: false, error: "Book not found." });
 
-  const isBookAdmin = hasCapability(actor, "allowManageBooks");
+  const isBookAdmin = isBookManagerOrAdmin(actor);
   const isDraftAuthor = existing.status === "draft" && (existing.authorEmail === actor.email.toLowerCase() || existing.authorId === actor.uid);
   if (!isBookAdmin && !isDraftAuthor) {
     return res.status(403).json({ success: false, error: "Only authorized book administrators may delete published books." });
@@ -1309,7 +1318,7 @@ app.post("/api/books/pdf", requireAuth, async (req: AuthenticatedRequest, res: R
     }
 
     const existing = securityState.books[safeId];
-    const isBookAdmin = hasCapability(actor, "allowManageBooks");
+    const isBookAdmin = isBookManagerOrAdmin(actor);
     if (existing && !isBookAdmin && existing.authorEmail !== actor.email.toLowerCase()) {
       return res.status(403).json({ success: false, error: "Not authorized to overwrite this book's PDF." });
     }
@@ -1355,6 +1364,13 @@ app.get("/api/books/pdf/:id", async (req: AuthenticatedRequest, res: Response) =
     const safeId = sanitizeUploadId(req.params.id);
     if (!safeId) return res.status(400).json({ success: false, error: "Invalid document ID." });
 
+    if (req.query?.download === "1" && !isBookManagerOrAdmin(req.identity)) {
+      return res.status(403).json({
+        success: false,
+        error: "Direct PDF downloads are disabled for readers. Please read this volume online inside the Zion Reader.",
+      });
+    }
+
     const access = hasBookFileAccess(req.identity, safeId);
     if (!access.allowed) {
       recordAuditLog({
@@ -1385,7 +1401,8 @@ app.get("/api/books/pdf/:id", async (req: AuthenticatedRequest, res: Response) =
     }
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="${safeId}.pdf"`);
-    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store, no-cache");
     return res.sendFile(filePath);
   } catch (err) {
     return res.status(500).json({ success: false, error: safeError(err) });
@@ -1396,6 +1413,13 @@ app.get("/api/books/docx/:id", async (req: AuthenticatedRequest, res: Response) 
   try {
     const safeId = sanitizeUploadId(req.params.id);
     if (!safeId) return res.status(400).json({ success: false, error: "Invalid document ID." });
+
+    if (req.query?.download === "1" && !isBookManagerOrAdmin(req.identity)) {
+      return res.status(403).json({
+        success: false,
+        error: "Direct book downloads are disabled for readers. Please read this volume online inside the Zion Reader.",
+      });
+    }
 
     const access = hasBookFileAccess(req.identity, safeId);
     if (!access.allowed) {
@@ -1418,7 +1442,8 @@ app.get("/api/books/docx/:id", async (req: AuthenticatedRequest, res: Response) 
     }
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     res.setHeader("Content-Disposition", `inline; filename="${safeId}.docx"`);
-    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store, no-cache");
     return res.sendFile(filePath);
   } catch (err) {
     return res.status(500).json({ success: false, error: safeError(err) });
@@ -1440,7 +1465,7 @@ app.post("/api/books/upload-doc", requireAuth, async (req: AuthenticatedRequest,
     }
 
     const existing = securityState.books[safeId];
-    const isBookAdmin = hasCapability(actor, "allowManageBooks");
+    const isBookAdmin = isBookManagerOrAdmin(actor);
     if (existing && !isBookAdmin && existing.authorEmail !== actor.email.toLowerCase()) {
       return res.status(403).json({ success: false, error: "Not authorized to overwrite this book document." });
     }
@@ -2516,20 +2541,7 @@ app.post("/api/my-ai-assistant", requireAdminAccess(), enforceAiRateLimit, async
 });
 
 app.post("/api/ai/assistant", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
-  const actor = req.identity!;
-  const isSchoolTutorAllowed =
-    actor.isMainAdmin ||
-    actor.role === "sub_admin" ||
-    actor.role === "manager" ||
-    actor.role === "tutor";
-
-  if (req.body?.schoolContext && !isSchoolTutorAllowed) {
-    return res.status(403).json({
-      success: false,
-      error: "School AI tools are restricted exclusively to authorized Tutors and Administrators.",
-    });
-  }
-
+  // All authenticated Zion School students, tutors, managers, and admins may use AI learning assistants powered by gemini-4-hydrogen.
   const {
     prompt,
     voiceInput,
@@ -2659,24 +2671,7 @@ app.post("/api/ai/assistant", requireAuth, enforceAiRateLimit, async (req: Authe
   }
 });
 
-function requireSchoolTutorOrAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  const actor = req.identity;
-  if (!actor) return res.status(401).json({ success: false, error: "Authentication required." });
-  const allowed =
-    actor.isMainAdmin ||
-    actor.role === "sub_admin" ||
-    actor.role === "manager" ||
-    actor.role === "tutor";
-  if (!allowed) {
-    return res.status(403).json({
-      success: false,
-      error: "School AI tools are restricted to authorized Tutors and Administrators. Students do not have AI access in school.",
-    });
-  }
-  return next();
-}
-
-app.post("/api/school/generate-class", requireAuth, requireSchoolTutorOrAdmin, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
+app.post("/api/school/generate-class", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
   const { topic, schoolType } = req.body;
   if (!topic) return res.status(400).json({ success: false, error: "A topic is required." });
 
@@ -2686,6 +2681,8 @@ app.post("/api/school/generate-class", requireAuth, requireSchoolTutorOrAdmin, e
       ? "Zion Digital School of Computer Science & IT"
       : track === "bible"
       ? "Zion Spiritual Covenant Bible School"
+      : track === "academics"
+      ? "Zion Digital 8-4-4 & CBC Academics Division"
       : "Zion Digital Leadership & Public Management School";
 
   try {
@@ -2844,7 +2841,7 @@ app.post("/api/school/generate-class", requireAuth, requireSchoolTutorOrAdmin, e
   }
 });
 
-app.post("/api/school/generate-quiz", requireAuth, requireSchoolTutorOrAdmin, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
+app.post("/api/school/generate-quiz", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
   const { notes, subtopic, count, schoolType } = req.body;
   if (!notes) {
     return res.status(400).json({ success: false, error: "Study notes are required to generate examination questions." });
@@ -2943,7 +2940,7 @@ app.post("/api/school/generate-quiz", requireAuth, requireSchoolTutorOrAdmin, en
   }
 });
 
-app.post("/api/school/generate-notes", requireAuth, requireSchoolTutorOrAdmin, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
+app.post("/api/school/generate-notes", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
   const { topic, schoolType } = req.body;
   if (!topic) return res.status(400).json({ success: false, error: "A study topic is required." });
 
@@ -2973,7 +2970,7 @@ app.post("/api/school/generate-notes", requireAuth, requireSchoolTutorOrAdmin, e
   }
 });
 
-app.post("/api/school/generate-section-notes", requireAuth, requireSchoolTutorOrAdmin, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
+app.post("/api/school/generate-section-notes", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
   const { topic, sectionTitle, sectionBrief, schoolType, sectionIndex } = req.body;
   if (!topic || !sectionTitle) {
     return res.status(400).json({ success: false, error: "Topic and Section title are required." });
@@ -3005,7 +3002,7 @@ app.post("/api/school/generate-section-notes", requireAuth, requireSchoolTutorOr
   }
 });
 
-app.post("/api/school/generate-curriculum", requireAuth, requireSchoolTutorOrAdmin, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
+app.post("/api/school/generate-curriculum", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
   const { subject } = req.body;
   if (!subject) return res.status(400).json({ success: false, error: "Subject is required." });
 
@@ -3059,6 +3056,22 @@ function isSchoolStaffOrAdmin(identity: AuthenticatedRequest["identity"]): boole
     identity.role === "manager" ||
     identity.role === "tutor"
   );
+}
+
+function requireSchoolTutorOrAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  if (!req.identity) {
+    return res.status(401).json({ success: false, error: "Authentication required." });
+  }
+  if (req.identity.isSuspended) {
+    return res.status(403).json({ success: false, error: "Account is suspended." });
+  }
+  if (!isSchoolStaffOrAdmin(req.identity)) {
+    return res.status(403).json({
+      success: false,
+      error: "School tutor, manager, or admin access required.",
+    });
+  }
+  return next();
 }
 
 // 1. Tutor Recruitment Campaigns
@@ -3861,7 +3874,7 @@ app.post("/api/ai/batch-classify", requireAuth, enforceAiRateLimit, async (req: 
   }
 });
 
-app.post("/api/ai/generate-lecture-questions", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {
+const handleLectureQuestionsGeneration = async (req: AuthenticatedRequest, res: Response) => {
   const { topic, content, courseTrack } = req.body;
   const track = String(courseTrack || "leadership").trim().toLowerCase() || "leadership";
   if (!topic || !content) return res.status(400).json({ success: false, error: "Topic and content are required." });
@@ -3954,6 +3967,330 @@ app.post("/api/ai/generate-lecture-questions", requireAuth, enforceAiRateLimit, 
   } catch (err) {
     return res.status(500).json({ success: false, error: safeError(err, "Failed to compile lecture questions.") });
   }
+};
+
+app.post("/api/ai/generate-lecture-questions", requireAuth, enforceAiRateLimit, handleLectureQuestionsGeneration);
+app.post("/api/ai/compile-lecture-questions", requireAuth, enforceAiRateLimit, handleLectureQuestionsGeneration);
+
+// ============================================================================
+// EVANGELISM & MISSION BROADCASTS, SERMONS, PHOTOS & DOWNLOADABLE VIDEOS
+// Auto-syncs Gospel posts, photos, sermons, and videos directly to Zion Connect
+// ============================================================================
+const EVANGELISM_MEDIA_DIR = path.join(process.cwd(), "data", "vault", "evangelism");
+if (!fs.existsSync(EVANGELISM_MEDIA_DIR)) {
+  fs.mkdirSync(EVANGELISM_MEDIA_DIR, { recursive: true });
+}
+
+function isMissionManagerOrAdmin(actor?: AuthenticatedRequest["identity"]): boolean {
+  if (!actor || actor.isSuspended) return false;
+  return Boolean(
+    actor.isMainAdmin ||
+    actor.role === "sub_admin" ||
+    actor.role === "manager" ||
+    hasCapability(actor, "allowBroadcast")
+  );
+}
+
+app.get("/api/evangelism/posts", (_req: Request, res: Response) => {
+  const posts = Object.values(securityState.evangelismPosts || {}).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  return res.json({ success: true, posts });
+});
+
+app.post("/api/evangelism/upload-media", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = req.identity!;
+    if (!isMissionManagerOrAdmin(actor)) {
+      return res.status(403).json({
+        success: false,
+        error: "Only Mission Managers and Administrators may upload Gospel media.",
+      });
+    }
+
+    const rawName = String(req.body?.fileName || "evangelism_media").trim();
+    const mimeType = String(req.body?.mimeType || "").trim().toLowerCase();
+    const rawBase64 = String(req.body?.fileBase64 || "").trim();
+    if (!rawBase64) {
+      return res.status(400).json({ success: false, error: "Media file data is required." });
+    }
+
+    let pureBase64 = rawBase64;
+    let detectedMime = mimeType;
+    if (pureBase64.startsWith("data:")) {
+      const match = pureBase64.match(/^data:([^;]+);base64,(.*)$/);
+      if (match) {
+        if (!detectedMime) detectedMime = match[1].toLowerCase();
+        pureBase64 = match[2];
+      }
+    }
+
+    const allowedExtMap: Record<string, string> = {
+      "video/mp4": ".mp4",
+      "video/webm": ".webm",
+      "video/quicktime": ".mov",
+      "video/x-m4v": ".m4v",
+      "image/png": ".png",
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "image/webp": ".webp",
+    };
+
+    const nameExt = path.extname(rawName).toLowerCase();
+    const ext =
+      allowedExtMap[detectedMime] ||
+      ([".mp4", ".webm", ".mov", ".m4v", ".png", ".jpg", ".jpeg", ".webp"].includes(nameExt) ? nameExt : "");
+    if (!ext) {
+      return res.status(400).json({
+        success: false,
+        error: "Unsupported media format. Upload MP4, WebM, MOV video or PNG, JPG, WebP photo.",
+      });
+    }
+
+    const buffer = Buffer.from(pureBase64, "base64");
+    if (buffer.length === 0 || buffer.length > 50 * 1024 * 1024) {
+      return res.status(400).json({
+        success: false,
+        error: "Media file must be non-empty and under 50 MB.",
+      });
+    }
+
+    const mediaId = `em_${Date.now()}_${crypto.randomBytes(3).toString("hex")}${ext}`;
+    const filePath = resolveSafeFileInsideDir(EVANGELISM_MEDIA_DIR, mediaId);
+    if (!filePath) {
+      return res.status(400).json({ success: false, error: "Invalid media path." });
+    }
+
+    const tmpPath = `${filePath}.tmp`;
+    fs.writeFileSync(tmpPath, buffer);
+    fs.renameSync(tmpPath, filePath);
+
+    const mediaType = [".mp4", ".webm", ".mov", ".m4v"].includes(ext) ? "video" : "image";
+    const mediaUrl = `/api/evangelism/media/${mediaId}`;
+    const downloadUrl = `/api/evangelism/media/${mediaId}?download=1`;
+
+    return res.status(201).json({
+      success: true,
+      mediaId,
+      mediaType,
+      mediaUrl,
+      downloadUrl,
+      bytes: buffer.length,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: safeError(err, "Failed to upload evangelism media.") });
+  }
+});
+
+app.get("/api/evangelism/media/:id", (req: Request, res: Response) => {
+  try {
+    const rawId = String(req.params.id || "").trim();
+    if (!/^[a-zA-Z0-9._-]+$/.test(rawId) || rawId.includes("..")) {
+      return res.status(400).json({ success: false, error: "Invalid media identifier." });
+    }
+    const filePath = resolveSafeFileInsideDir(EVANGELISM_MEDIA_DIR, rawId);
+    if (!filePath || !fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, error: "Evangelism media file not found." });
+    }
+
+    const ext = path.extname(rawId).toLowerCase();
+    const mimeMap: Record<string, string> = {
+      ".mp4": "video/mp4",
+      ".webm": "video/webm",
+      ".mov": "video/quicktime",
+      ".m4v": "video/mp4",
+      ".png": "image/png",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".webp": "image/webp",
+    };
+    const contentType = mimeMap[ext] || "application/octet-stream";
+    const stat = fs.statSync(filePath);
+    const forceDownload = req.query?.download === "1";
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Accept-Ranges", "bytes");
+
+    if (forceDownload) {
+      res.setHeader("Content-Disposition", `attachment; filename="Zion_Gospel_${rawId}"`);
+      return res.sendFile(filePath);
+    }
+
+    const range = req.headers.range;
+    if (range) {
+      const parts = range.replace(/bytes=/, "").split("-");
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
+      if (!Number.isNaN(start) && start < stat.size) {
+        const chunkEnd = Math.min(end, stat.size - 1);
+        const chunkSize = chunkEnd - start + 1;
+        res.status(206);
+        res.setHeader("Content-Range", `bytes ${start}-${chunkEnd}/${stat.size}`);
+        res.setHeader("Content-Length", String(chunkSize));
+        return fs.createReadStream(filePath, { start, end: chunkEnd }).pipe(res);
+      }
+    }
+
+    res.setHeader("Content-Length", String(stat.size));
+    res.setHeader("Content-Disposition", `inline; filename="${rawId}"`);
+    return res.sendFile(filePath);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: safeError(err, "Failed to load media.") });
+  }
+});
+
+app.post("/api/evangelism/posts", requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const actor = req.identity!;
+  if (!isMissionManagerOrAdmin(actor)) {
+    return res.status(403).json({
+      success: false,
+      error: "Only Mission Managers and Administrators may publish Gospel broadcasts.",
+    });
+  }
+
+  const title = String(req.body?.title || "").trim().slice(0, 200);
+  const message = String(req.body?.message || "").trim().slice(0, 8000);
+  const speaker = String(req.body?.speaker || actor.name).trim().slice(0, 120);
+  const scripture = String(req.body?.scripture || "").trim().slice(0, 200);
+  const location = String(req.body?.location || "Zion Digital Mission Centre").trim().slice(0, 200);
+  const imageUrl = String(req.body?.imageUrl || "").trim().slice(0, 2048);
+  const videoUrl = String(req.body?.videoUrl || "").trim().slice(0, 2048);
+  const duration = String(req.body?.duration || "").trim().slice(0, 32);
+
+  const validCategories = ["Gospel Message", "Sermon", "Testimony", "Outreach Photo", "Worship & Mission"] as const;
+  const category = (validCategories.includes(req.body?.category)
+    ? req.body.category
+    : "Gospel Message") as (typeof validCategories)[number];
+
+  if (!title || !message) {
+    return res.status(400).json({ success: false, error: "Title and Gospel message are required." });
+  }
+
+  const computeDownloadUrl = (vUrl: string): string => {
+    if (!vUrl) return "";
+    if (vUrl.startsWith("/api/evangelism/media/")) {
+      return vUrl.includes("?") ? `${vUrl}&download=1` : `${vUrl}?download=1`;
+    }
+    return vUrl;
+  };
+
+  const downloadUrl = String(req.body?.downloadUrl || computeDownloadUrl(videoUrl)).trim().slice(0, 2048);
+  const nowIso = new Date().toISOString();
+  const id = `evp_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+
+  const post = {
+    id,
+    title,
+    speaker,
+    authorName: actor.name,
+    authorEmail: actor.email.toLowerCase(),
+    message,
+    category,
+    scripture: scripture || undefined,
+    location: location || undefined,
+    imageUrl: imageUrl || undefined,
+    videoUrl: videoUrl || undefined,
+    downloadUrl: downloadUrl || undefined,
+    duration: duration || undefined,
+    views: 0,
+    likes: [],
+    syncedToConnect: true,
+    createdAt: nowIso,
+  };
+
+  securityState.evangelismPosts[id] = post;
+
+  // 1. Auto-publish to Zion Connect Social Feed
+  const socialId = `post_${id}`;
+  const formattedBody = [
+    `[${category}] ${title}`,
+    scripture ? `Scripture: ${scripture}` : "",
+    speaker ? `Speaker: ${speaker}` : "",
+    message,
+    videoUrl ? `Watch & Download Gospel Video on Zion Connect` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  securityState.socialPosts[socialId] = {
+    id: socialId,
+    targetId: "evangelism",
+    kind: "post",
+    userId: actor.uid,
+    userEmail: actor.email.toLowerCase(),
+    userName: actor.name,
+    text: formattedBody.slice(0, 4000),
+    date: nowIso.slice(0, 10),
+    updatedAt: nowIso,
+  };
+
+  // 2. Auto-publish to Zion Connect #Evangelism & Mission Channel
+  const chatId = `cmsg_${id}`;
+  const nowDate = new Date();
+  securityState.chatMessages[chatId] = {
+    id: chatId,
+    channel: "#Evangelism & Mission",
+    userId: actor.uid,
+    userEmail: actor.email.toLowerCase(),
+    userName: actor.name,
+    role: actor.role,
+    text: `${title}${scripture ? ` (${scripture})` : ""} - ${message}${videoUrl ? ` [Video available on Evangelism & Zion Connect]` : ""}`.slice(0, 4000),
+    date: nowDate.toISOString().split("T")[0],
+    time: nowDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  };
+
+  // 3. Auto-publish downloadable Reel to Zion Connect when a Gospel video is attached
+  if (videoUrl) {
+    const reelId = `reel_${id}`;
+    securityState.reels[reelId] = {
+      id: reelId,
+      title,
+      authorName: speaker || actor.name,
+      authorEmail: actor.email.toLowerCase(),
+      description: `${message}${scripture ? `\nScripture: ${scripture}` : ""}`.slice(0, 800),
+      hashtags: ["#Gospel", "#Evangelism", "#ZionConnect"],
+      videoUrl,
+      thumbnailUrl: imageUrl || "",
+      duration: duration || "Sermon",
+      views: 1,
+      likes: [],
+      comments: [],
+      createdAt: nowIso,
+    };
+  }
+
+  persistSecurityState();
+
+  recordAuditLog({
+    actor,
+    category: "EVANGELISM_ACTION",
+    action: "EVANGELISM_POST_PUBLISHED",
+    targetType: "evangelism_post",
+    targetId: id,
+    details: `Published "${title}" (${category}) synced to Zion Connect`,
+    ip: extractIp(req),
+  });
+
+  return res.status(201).json({ success: true, post });
+});
+
+app.delete("/api/evangelism/posts/:id", requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const actor = req.identity!;
+  if (!isMissionManagerOrAdmin(actor)) {
+    return res.status(403).json({ success: false, error: "Only Mission Managers and Administrators may delete Gospel broadcasts." });
+  }
+  const id = String(req.params.id || "").trim();
+  const existing = securityState.evangelismPosts[id];
+  if (!existing) {
+    return res.status(404).json({ success: false, error: "Broadcast not found." });
+  }
+  delete securityState.evangelismPosts[id];
+  delete securityState.socialPosts[`post_${id}`];
+  delete securityState.chatMessages[`cmsg_${id}`];
+  delete securityState.reels[`reel_${id}`];
+  persistSecurityState();
+  return res.json({ success: true });
 });
 
 app.post("/api/ai/edit-video", requireAuth, enforceAiRateLimit, async (req: AuthenticatedRequest, res: Response) => {

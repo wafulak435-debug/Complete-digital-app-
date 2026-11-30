@@ -124,7 +124,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "channel": { "type": "string", "enum": ["#General", "#Book Talks", "#Leadership", "#Publishing", "#workers", "#faculty", "#generatechat"] },
+        "channel": { "type": "string", "enum": ["#General", "#Book Talks", "#Leadership", "#Publishing", "#Evangelism & Mission", "#workers", "#faculty", "#generatechat"] },
         "userId": { "type": "string" },
         "userName": { "type": "string" },
         "userAvatar": { "type": "string" },
@@ -477,6 +477,28 @@
         "description": { "type": "string", "maxLength": 1000 }
       },
       "required": ["id", "title", "libraryCategory", "url"]
+    },
+    "EvangelismPost": {
+      "title": "EvangelismPost",
+      "description": "Gospel messages, sermons, mission photos, and downloadable evangelism videos shared across Mission Centre and Zion Connect",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string", "maxLength": 200 },
+        "speaker": { "type": "string", "maxLength": 120 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "authorEmail": { "type": "string", "maxLength": 256 },
+        "message": { "type": "string", "maxLength": 8000 },
+        "category": { "type": "string", "enum": ["Gospel Message", "Sermon", "Testimony", "Outreach Photo", "Worship & Mission"] },
+        "scripture": { "type": "string", "maxLength": 200 },
+        "location": { "type": "string", "maxLength": 200 },
+        "imageUrl": { "type": "string", "maxLength": 2048 },
+        "videoUrl": { "type": "string", "maxLength": 2048 },
+        "downloadUrl": { "type": "string", "maxLength": 2048 },
+        "duration": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "title", "authorName", "message", "category", "createdAt"]
     }
   },
   "firestore": {
@@ -509,6 +531,7 @@
     "/user_activities/{logId}": { "schema": "UserActivity", "description": "Authenticated user activity audit entries" },
     "/reading_progress/{progressId}": { "schema": "ReadingProgress", "description": "Per-user book reading progress" },
     "/announcements/{announcementId}": { "schema": "Announcement", "description": "Official campus announcements" },
-    "/campusPhotos/{photoId}": { "schema": "CampusPhoto", "description": "Official campus gallery photos" }
+    "/campusPhotos/{photoId}": { "schema": "CampusPhoto", "description": "Official campus gallery photos" },
+    "/evangelismPosts/{postId}": { "schema": "EvangelismPost", "description": "Gospel messages, sermons, photos, and downloadable videos" }
   }
 }

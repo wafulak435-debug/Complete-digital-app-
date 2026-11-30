@@ -1,5 +1,11 @@
 import React, { useState } from "react";
 import { Camera, ZoomIn, X, MapPin, Sparkles } from "lucide-react";
+import heroCampusImg from "../assets/images/hero_cream_spine_1795421934538.jpg";
+import leadershipSeminarImg from "../assets/images/slide_leadership_seminar_1795421934895.jpg";
+import bibleSchoolImg from "../assets/images/slide_bible_school_1795421934851.jpg";
+import computerAcademyImg from "../assets/images/slide_computer_academy_1795421934691.jpg";
+import bookstoreVolumesImg from "../assets/images/slide_bookstore_volumes_1795421934714.jpg";
+import sermonMediaImg from "../assets/images/slide_sermon_media_1795421934360.jpg";
 
 interface CampusPhoto {
   id: string;
@@ -15,7 +21,7 @@ const ZION_CAMPUS_PHOTOS: CampusPhoto[] = [
     id: "photo_1",
     title: "Main Administration & Lecture Block",
     category: "Campus Buildings",
-    url: "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80",
+    url: leadershipSeminarImg,
     location: "Kanduyi Main Campus, Bungoma",
     description: "State-of-the-art academic administration building housing leadership seminar halls, registrar offices, and executive boardrooms."
   },
@@ -23,7 +29,7 @@ const ZION_CAMPUS_PHOTOS: CampusPhoto[] = [
     id: "photo_2",
     title: "Zion Digital Reference Library",
     category: "ICT & Library",
-    url: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=1200&q=80",
+    url: bookstoreVolumesImg,
     location: "Bungoma Library Wing",
     description: "Extensive theological, computer science, and leadership book collections with quiet reading carrels and high-speed fibre internet."
   },
@@ -31,7 +37,7 @@ const ZION_CAMPUS_PHOTOS: CampusPhoto[] = [
     id: "photo_3",
     title: "Advanced Computer & Coding Lab",
     category: "ICT & Library",
-    url: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80",
+    url: computerAcademyImg,
     location: "Computer School Complex",
     description: "Equipped with modern workstations, dual monitors, and coding suites where students build mobile apps and web platforms."
   },
@@ -39,7 +45,7 @@ const ZION_CAMPUS_PHOTOS: CampusPhoto[] = [
     id: "photo_4",
     title: "Chapel & Bible Study Sanctuary",
     category: "Fellowship & Seminars",
-    url: "https://images.unsplash.com/photo-1543807535-eceef0bc6599?auto=format&fit=crop&w=1200&q=80",
+    url: bibleSchoolImg,
     location: "Bible School Grounds",
     description: "A serene spiritual sanctuary dedicated to daily devotions, worship sessions, pastoral mentorship, and theological symposia."
   },
@@ -47,7 +53,7 @@ const ZION_CAMPUS_PHOTOS: CampusPhoto[] = [
     id: "photo_5",
     title: "Student Leadership Cohort & Seminars",
     category: "Students & Graduation",
-    url: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80",
+    url: sermonMediaImg,
     location: "Main Auditorium, Bungoma",
     description: "Engaged theological and leadership scholars participating in collaborative workshops and community service planning."
   },
@@ -55,7 +61,7 @@ const ZION_CAMPUS_PHOTOS: CampusPhoto[] = [
     id: "photo_6",
     title: "Annual Graduation & Convocation Grounds",
     category: "Students & Graduation",
-    url: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80",
+    url: heroCampusImg,
     location: "Ceremonial Grounds, Kanduyi",
     description: "Celebrating graduating cohorts in Leadership, Computer Science, and Biblical Studies ready to transform African communities."
   }

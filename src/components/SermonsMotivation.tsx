@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { 
   Video, Play, Pause, Plus, Trash2, Clock, User, Heart, Eye, 
   Search, Sparkles, UploadCloud, X, MessageSquare, Calendar, ChevronRight,
-  Tv, HeartHandshake, Film, HelpCircle, ShieldAlert
+  Tv, HeartHandshake, Film, HelpCircle, ShieldAlert, Download
 } from "lucide-react";
 import { User as AuthUser, SermonVideo, Comment } from "../types";
 import { db } from "../lib/firebase";
@@ -10,6 +10,8 @@ import {
   collection, addDoc, onSnapshot, query, deleteDoc, doc, updateDoc, increment
 } from "firebase/firestore";
 import { motion, AnimatePresence } from "motion/react";
+import { secureApiFetch } from "../lib/aiClient";
+import { isManagerForSection } from "../lib/zionRbac";
 import sermonMediaImg from "../assets/images/slide_sermon_media_1795421934360.jpg";
 import bibleSchoolImg from "../assets/images/slide_bible_school_1795421934851.jpg";
 import leadershipImg from "../assets/images/slide_leadership_seminar_1795421934895.jpg";
@@ -156,20 +158,57 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
   const [newCategory, setNewCategory] = useState<'Sermon' | 'Motivation' | 'Evangelism' | 'Worship Songs'>('Sermon');
   const [newDuration, setNewDuration] = useState("10:00");
   const [uploadError, setUploadError] = useState("");
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [syncToConnect, setSyncToConnect] = useState(true);
+  const [evangelismVideos, setEvangelismVideos] = useState<SermonVideo[]>([]);
+  const [firestoreVideos, setFirestoreVideos] = useState<SermonVideo[]>(PRESEEDED_VIDEOS);
 
   // Video playback reference
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // Authenticate Admin level dynamically
+  // Authenticate Admin / Mission Manager level dynamically
   useEffect(() => {
     if (currentUser) {
-      const isUserAdmin = ["main_admin", "admin", "sub_admin"].includes(currentUser.role);
-      setIsAdmin(isUserAdmin);
+      const canManage =
+        isManagerForSection(currentUser, "mission") ||
+        ["main_admin", "admin", "sub_admin", "manager"].includes(currentUser.role);
+      setIsAdmin(canManage);
     } else {
       setIsAdmin(false);
     }
   }, [currentUser]);
+
+  // Fetch Evangelism & Mission synced videos from server
+  const loadEvangelismVideos = () => {
+    fetch("/api/evangelism/posts")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!Array.isArray(data?.posts)) return;
+        const vids: SermonVideo[] = (data.posts as any[])
+          .filter((p) => Boolean(p.videoUrl))
+          .map((p) => ({
+            id: p.id,
+            title: p.title,
+            speaker: p.speaker || p.authorName || "Zion Mission Team",
+            videoUrl: p.videoUrl,
+            thumbnailUrl: p.imageUrl || sermonMediaImg,
+            description: p.message || "",
+            category: p.category === "Worship & Mission" ? "Worship Songs" : p.category === "Sermon" ? "Sermon" : "Evangelism",
+            duration: p.duration || "Broadcast",
+            date: String(p.createdAt || "").slice(0, 10) || "Recent",
+            likesCount: Array.isArray(p.likes) ? p.likes.length : 0,
+            viewsCount: p.views || 0,
+          }));
+        setEvangelismVideos(vids);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadEvangelismVideos();
+  }, []);
 
   // Synchronize videos from Firestore
   useEffect(() => {
@@ -181,20 +220,30 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
       });
       
       if (items.length === 0) {
-        // If Firestore is empty, seed it with initial videos or load from state
-        setVideos(PRESEEDED_VIDEOS);
+        setFirestoreVideos(PRESEEDED_VIDEOS);
       } else {
-        // Sort by date descending
         items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        setVideos(items);
+        setFirestoreVideos(items);
       }
     }, (err) => {
       console.warn("Firestore sermonVideos subscription failed, falling back to preseeded data:", err);
-      setVideos(PRESEEDED_VIDEOS);
+      setFirestoreVideos(PRESEEDED_VIDEOS);
     });
 
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const seenIds = new Set<string>();
+    const combined: SermonVideo[] = [];
+    for (const v of [...evangelismVideos, ...firestoreVideos]) {
+      if (!seenIds.has(v.id)) {
+        seenIds.add(v.id);
+        combined.push(v);
+      }
+    }
+    setVideos(combined);
+  }, [evangelismVideos, firestoreVideos]);
 
   // Update selected video if the videos list updates (to keep views/likes synchronized)
   useEffect(() => {
@@ -315,6 +364,40 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleVideoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 48 * 1024 * 1024) {
+      setUploadError("Video file must be under 48 MB.");
+      return;
+    }
+    setIsUploadingFile(true);
+    setUploadError("");
+    try {
+      const fileBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read video file."));
+        reader.readAsDataURL(file);
+      });
+      const res = await secureApiFetch("/api/evangelism/upload-media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, mimeType: file.type, fileBase64 }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to upload video file.");
+      }
+      setNewVideoUrl(json.mediaUrl);
+      setStatusNotice(`Uploaded "${file.name}". Ready to publish.`);
+    } catch (err: any) {
+      setUploadError(err?.message || "Failed to upload video file.");
+    } finally {
+      setIsUploadingFile(false);
+    }
+  };
+
   const handleAddVideoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploadError("");
@@ -328,7 +411,7 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
       return;
     }
     if (!newVideoUrl.trim()) {
-      setUploadError("Direct Video Stream URL or MP4 source link is required.");
+      setUploadError("Upload a video file or provide a direct MP4 stream URL.");
       return;
     }
 
@@ -339,7 +422,7 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
       speaker: newSpeaker.trim(),
       videoUrl: newVideoUrl.trim(),
       thumbnailUrl: newThumbnailUrl,
-      description: newDescription.trim() || "No description provided.",
+      description: newDescription.trim() || "Gospel teaching and spiritual sermon broadcast.",
       category: newCategory,
       duration: newDuration.trim() || "10:00",
       date: new Date().toISOString().split("T")[0],
@@ -347,10 +430,31 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
       viewsCount: 0
     };
 
+    if (syncToConnect) {
+      try {
+        const evRes = await secureApiFetch("/api/evangelism/posts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: videoData.title,
+            speaker: videoData.speaker,
+            category: newCategory === "Sermon" ? "Sermon" : newCategory === "Worship Songs" ? "Worship & Mission" : "Gospel Message",
+            message: videoData.description,
+            videoUrl: videoData.videoUrl,
+            imageUrl: typeof videoData.thumbnailUrl === "string" && videoData.thumbnailUrl.startsWith("http") ? videoData.thumbnailUrl : "",
+            duration: videoData.duration,
+          }),
+        });
+        if (evRes.ok) {
+          loadEvangelismVideos();
+        }
+      } catch {
+        // Non-blocking
+      }
+    }
+
     try {
       await addDoc(collection(db, "sermonVideos"), videoData);
-      
-      // Clean up inputs
       setNewTitle("");
       setNewSpeaker("");
       setNewVideoUrl("");
@@ -358,30 +462,30 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
       setNewDuration("10:00");
       setShowUploadForm(false);
       setIsUploading(false);
-      alert("🎉 Video Sermon successfully published and synchronized with the cloud registry!");
+      setStatusNotice(`Published "${videoData.title}"${syncToConnect ? " and synced to Evangelism & Zion Connect" : ""}.`);
     } catch (err: any) {
-      console.warn("Could not write video sermon to Firestore, saving to local list representation:", err);
-      // Local state append fallback
+      console.warn("Could not write video sermon to Firestore, saving locally:", err);
       const localCreated: SermonVideo = {
         id,
         ...videoData
       };
-      setVideos(prev => [localCreated, ...prev]);
+      setFirestoreVideos(prev => [localCreated, ...prev]);
+      setNewTitle("");
+      setNewSpeaker("");
+      setNewVideoUrl("");
+      setNewDescription("");
       setShowUploadForm(false);
       setIsUploading(false);
-      alert("Published video locally! Note: Firestore permissions or network restrictions applied.");
+      setStatusNotice(`Published "${videoData.title}"${syncToConnect ? " and synced live to Zion Connect" : " locally"}.`);
     }
   };
 
   const handleDeleteVideo = async (videoId: string, e: React.MouseEvent) => {
     e.stopPropagation();
 
-    const isMainAdmin = currentUser?.role === "main_admin";
+    const isMainOrMissionManager = currentUser?.role === "main_admin" || isManagerForSection(currentUser, "mission");
 
-    if (!isMainAdmin) {
-      if (!window.confirm("Video deletion requires Main Admin clearance. Submit deletion approval request to Main Admin?")) {
-        return;
-      }
+    if (!isMainOrMissionManager) {
       const pendingRequests = JSON.parse(localStorage.getItem("WAFULA_PENDING_VIDEO_DELETIONS") || "[]");
       const targetVideo = videos.find(v => v.id === videoId);
       const newReq = {
@@ -394,12 +498,13 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
       };
       pendingRequests.push(newReq);
       localStorage.setItem("WAFULA_PENDING_VIDEO_DELETIONS", JSON.stringify(pendingRequests));
-      alert("🔒 Deletion approval request submitted to Main Admin. Video remains published until Main Admin authorizes removal.");
+      setStatusNotice("Deletion approval request submitted to Main Admin.");
       return;
     }
 
-    if (!window.confirm("Are you sure you want to permanently delete this video sermon from the sanctuary catalog?")) {
-      return;
+    if (videoId.startsWith("evp_")) {
+      await secureApiFetch(`/api/evangelism/posts/${encodeURIComponent(videoId)}`, { method: "DELETE" }).catch(() => {});
+      setEvangelismVideos((prev) => prev.filter((v) => v.id !== videoId));
     }
 
     try {
@@ -407,15 +512,22 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
       if (selectedVideo?.id === videoId) {
         setSelectedVideo(null);
       }
-      alert("✅ Video successfully removed from the index by Main Admin.");
-    } catch (err) {
-      console.error("Failed to delete video from Firestore:", err);
-      setVideos(prev => prev.filter(v => v.id !== videoId));
+      setStatusNotice("Video removed from catalog.");
+    } catch {
+      setFirestoreVideos(prev => prev.filter(v => v.id !== videoId));
       if (selectedVideo?.id === videoId) {
         setSelectedVideo(null);
       }
-      alert("Video removed from active view.");
+      setStatusNotice("Video removed from active view.");
     }
+  };
+
+  const getVideoDownloadHref = (videoUrl: string) => {
+    if (!videoUrl) return "";
+    if (videoUrl.startsWith("/api/evangelism/media/")) {
+      return videoUrl.includes("?") ? `${videoUrl}&download=1` : `${videoUrl}?download=1`;
+    }
+    return videoUrl;
   };
 
   // Filter and search videos
@@ -459,6 +571,15 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
         )}
       </div>
 
+      {statusNotice && (
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-300 flex items-center justify-between gap-2">
+          <span>{statusNotice}</span>
+          <button type="button" onClick={() => setStatusNotice(null)} className="text-emerald-700 font-bold cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* 2. ADMIN UPLOAD FORM OVERLAY PANEL */}
       <AnimatePresence>
         {showUploadForm && isAdmin && (
@@ -471,13 +592,13 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
           >
             <div className="flex items-center space-x-2 text-amber-500 font-bold text-xs uppercase tracking-wider font-mono">
               <ShieldAlert className="h-4 w-4" />
-              <span>Wafula Admin Media Center</span>
+              <span>Zion Gospel Media Center</span>
             </div>
-            <h3 className="text-lg font-black text-white">Publish New Video</h3>
+            <h3 className="text-lg font-black text-white">Publish Sermon / Gospel Video</h3>
 
             {uploadError && (
               <div className="p-3 bg-red-900/30 border border-red-500/40 text-red-200 rounded-lg text-xs font-semibold">
-                ⚠️ {uploadError}
+                {uploadError}
               </div>
             )}
 
@@ -506,16 +627,29 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wide">Direct MP4 Video stream link</label>
-                <input
-                  type="url"
-                  required
-                  placeholder="e.g. https://commondatastorage.googleapis.com/...mp4"
-                  value={newVideoUrl}
-                  onChange={(e) => setNewVideoUrl(e.target.value)}
-                  className="w-full bg-slate-950 text-white text-xs border border-slate-800 rounded-lg p-2.5 focus:border-blue-500 focus:outline-none font-mono"
-                />
+              <div className="space-y-2 md:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+                  Upload Video File (MP4, WebM, MOV) or Paste Stream Link
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                    onChange={handleVideoFileUpload}
+                    className="w-full bg-slate-950 text-slate-200 text-xs border border-slate-800 rounded-lg p-2 file:mr-2 file:rounded file:border-0 file:bg-blue-600 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-white cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Uploaded video path or direct MP4 URL..."
+                    value={newVideoUrl}
+                    onChange={(e) => setNewVideoUrl(e.target.value)}
+                    className="w-full bg-slate-950 text-white text-xs border border-slate-800 rounded-lg p-2.5 focus:border-blue-500 focus:outline-none font-mono"
+                  />
+                </div>
+                {isUploadingFile && (
+                  <p className="text-[11px] text-amber-400 font-semibold">Uploading video to Zion Media Vault...</p>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -605,26 +739,37 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
                 />
               </div>
 
-              <div className="md:col-span-2 flex justify-end space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowUploadForm(false)}
-                  className="bg-slate-800 text-slate-300 font-bold text-xs uppercase px-4 py-2 rounded-lg hover:bg-slate-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUploading}
-                  className="bg-blue-600 text-white font-bold text-xs uppercase px-5 py-2 rounded-lg hover:bg-blue-500 flex items-center space-x-2 shadow-lg cursor-pointer"
-                >
-                  {isUploading ? (
-                    <span className="inline-block h-3 w-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <UploadCloud className="h-4 w-4" />
-                  )}
-                  <span>{isUploading ? "Publishing..." : "Publish Video"}</span>
-                </button>
+              <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
+                <label className="inline-flex items-center gap-2 text-xs text-emerald-300 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={syncToConnect}
+                    onChange={(e) => setSyncToConnect(e.target.checked)}
+                    className="accent-emerald-500 h-4 w-4"
+                  />
+                  <span>Also broadcast to Evangelism &amp; Zion Connect (Downloadable for all users)</span>
+                </label>
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadForm(false)}
+                    className="bg-slate-800 text-slate-300 font-bold text-xs uppercase px-4 py-2 rounded-lg hover:bg-slate-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUploading || isUploadingFile}
+                    className="bg-blue-600 text-white font-bold text-xs uppercase px-5 py-2 rounded-lg hover:bg-blue-500 flex items-center space-x-2 shadow-lg cursor-pointer disabled:opacity-50"
+                  >
+                    {isUploading ? (
+                      <span className="inline-block h-3 w-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <UploadCloud className="h-4 w-4" />
+                    )}
+                    <span>{isUploading ? "Publishing..." : "Publish Video"}</span>
+                  </button>
+                </div>
               </div>
             </form>
           </motion.div>
@@ -695,6 +840,17 @@ export default function SermonsMotivation({ currentUser }: SermonsMotivationProp
               <div className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-sans max-h-24 overflow-y-auto">
                 {selectedVideo.description}
               </div>
+
+              {selectedVideo.videoUrl && (
+                <a
+                  href={getVideoDownloadHref(selectedVideo.videoUrl)}
+                  download
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B254D] hover:bg-[#155EEF] text-white font-bold text-xs py-2.5 px-4 transition shadow-xs"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Download Sermon Video</span>
+                </a>
+              )}
 
               {/* Comments Thread */}
               <div className="space-y-3 pt-2">

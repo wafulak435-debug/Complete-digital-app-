@@ -1,5 +1,11 @@
 import { collection, doc, getDocs, setDoc, deleteDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import heroCampusImg from "../assets/images/hero_cream_spine_1795421934538.jpg";
+import leadershipSeminarImg from "../assets/images/slide_leadership_seminar_1795421934895.jpg";
+import bibleSchoolImg from "../assets/images/slide_bible_school_1795421934851.jpg";
+import computerAcademyImg from "../assets/images/slide_computer_academy_1795421934691.jpg";
+import bookstoreVolumesImg from "../assets/images/slide_bookstore_volumes_1795421934714.jpg";
+import sermonMediaImg from "../assets/images/slide_sermon_media_1795421934360.jpg";
 
 export interface CampusBuildingPhoto {
   id: string;
@@ -23,7 +29,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bungoma Kanduyi Main Campus (HQ)",
     libraryCategory: "Leadership",
     category: "Campus Buildings",
-    url: "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80",
+    url: leadershipSeminarImg,
     location: "Kanduyi Hub, Bungoma-Malaba Highway, Bungoma",
     description: "The primary architectural beacon of Zion Digital in Bungoma, housing executive administration, academic registrar suites, and high-capacity leadership lecture halls equipped with digital presentation podiums.",
     features: ["500-Seat Lecture Hall", "Executive Boardroom", "Solar Backup Power", "Admissions Gateway"],
@@ -36,7 +42,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bungoma Kanduyi Main Campus (HQ)",
     libraryCategory: "Education",
     category: "ICT & Library",
-    url: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=1200&q=80",
+    url: bookstoreVolumesImg,
     location: "Academic Quadrangle, Kanduyi, Bungoma",
     description: "Multi-level academic reading wing housing thousands of physical volumes, Christian literature, and digital study terminals with high-speed optical fiber connectivity.",
     features: ["Quiet Reading Carrels", "Digital Archive Terminals", "Fibre Internet", "E-Book Sync Hub"],
@@ -49,7 +55,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bible School Grounds, Bungoma",
     libraryCategory: "Christian Books",
     category: "Fellowship & Seminars",
-    url: "https://images.unsplash.com/photo-1543807535-eceef0bc6599?auto=format&fit=crop&w=1200&q=80",
+    url: bibleSchoolImg,
     location: "Zion Prayer Hill, Kanduyi, Bungoma",
     description: "A serene prayer chapel and biblical study sanctuary dedicated to pastoral mentorship, daily morning devotionals, theological defense seminars, and spiritual retreats.",
     features: ["Acoustic Worship Hall", "Pastoral Counseling Suites", "Scripture Study Desks", "Baptismal Pavilion"],
@@ -62,7 +68,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bungoma Kanduyi Main Campus (HQ)",
     libraryCategory: "Computer",
     category: "ICT & Library",
-    url: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80",
+    url: computerAcademyImg,
     location: "Technology Wing, Second Floor, Bungoma",
     description: "State-of-the-art computer laboratories outfitted with development workstations, server racks, and high-speed local intranet where students build web, mobile, and AI solutions.",
     features: ["Dual-Monitor Coding Desks", "Dedicated Cloud Server Rack", "AI Research Lab", "High-Speed Wi-Fi"],
@@ -75,7 +81,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bungoma Kanduyi Main Campus (HQ)",
     libraryCategory: "Mathematics",
     category: "Lecture Halls",
-    url: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1200&q=80",
+    url: heroCampusImg,
     location: "CBC & Sciences Wing, Bungoma",
     description: "Dedicated science and mathematical analytics hall facilitating 8-4-4, CBC, and university-level computational workshops with smart interactive digital whiteboards.",
     features: ["Smart Whiteboards", "Computational Math Workstations", "CBC Demonstration Lab"],
@@ -88,7 +94,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bungoma Kanduyi Main Campus (HQ)",
     libraryCategory: "Business",
     category: "Campus Buildings",
-    url: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",
+    url: leadershipSeminarImg,
     location: "Enterprise Hall, West Wing, Bungoma",
     description: "Collaborative incubator where scholars formulate community transformation projects, M-Pesa enterprise models, and Christian business stewardship ventures.",
     features: ["Co-Working Desks", "Conference Facilities", "Presentation Screens", "Venture Mentorship"],
@@ -101,7 +107,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bungoma Kanduyi Main Campus (HQ)",
     libraryCategory: "Personal Development",
     category: "Students & Graduation",
-    url: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80",
+    url: heroCampusImg,
     location: "Main Ceremonial Grounds, Bungoma",
     description: "Landscaped open-air graduation grounds and ceremonial lawns where Zion Digital confers diplomas, certificates, and hosts regional Christian leadership conferences.",
     features: ["2,000 Capacity Lawn", "Covered Ceremonial Stage", "Broadcast Video Setup"],
@@ -114,7 +120,7 @@ export const OFFICIAL_BUNGOMA_CAMPUS_PHOTOS: CampusBuildingPhoto[] = [
     campusName: "Bungoma Kanduyi Main Campus (HQ)",
     libraryCategory: "All",
     category: "Fellowship & Seminars",
-    url: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80",
+    url: sermonMediaImg,
     location: "Central Campus Quad, Bungoma",
     description: "Lush gardens with shaded gazebo discussion alcoves where students gather between lectures for prayer, collaborative study, and peer fellowship.",
     features: ["Outdoor Wi-Fi Access", "Solar Gazebos", "Student Cafe Patio"],
@@ -131,7 +137,19 @@ export function getLocalCampusPhotos(): CampusBuildingPhoto[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        let changed = false;
+        const sanitized = parsed.map((item: CampusBuildingPhoto, idx: number) => {
+          if (typeof item?.url === "string" && item.url.includes("images.unsplash.com")) {
+            changed = true;
+            const fallback = OFFICIAL_BUNGOMA_CAMPUS_PHOTOS.find((p) => p.id === item.id) || OFFICIAL_BUNGOMA_CAMPUS_PHOTOS[idx % OFFICIAL_BUNGOMA_CAMPUS_PHOTOS.length];
+            return { ...item, url: fallback.url };
+          }
+          return item;
+        });
+        if (changed) {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sanitized));
+        }
+        return sanitized;
       }
     }
   } catch (_) {}

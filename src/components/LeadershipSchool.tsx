@@ -19,12 +19,13 @@ import {
   Tooltip,
 } from "recharts";
 import { User, Book } from "../types";
-import { PREBUILT_LESSONS, BIBLE_LESSONS, Lesson, AssessmentQuestion } from "../schoolCurriculum";
+import { PREBUILT_LESSONS, COMPUTER_LESSONS, BIBLE_LESSONS, Lesson, AssessmentQuestion } from "../schoolCurriculum";
 import { collection, doc, setDoc } from "firebase/firestore";
 import { db, auth } from "../lib/firebase";
 import { generateAccreditedCertificatePdf } from "../utils/pdfGenerator";
 import { QRCodeGenerator } from "../utils/qrCode";
 import AIChat from "./AIChat";
+import BibleSchoolEnvironment from "./BibleSchoolEnvironment";
 import GoogleWorkspaceSchoolHub from "./GoogleWorkspaceSchoolHub";
 import ZionCampus3DView from "./ZionCampus3DView";
 import { invokeGeminiAction, secureApiFetch } from "../lib/aiClient";
@@ -48,6 +49,7 @@ interface LeadershipSchoolProps {
   onNavigate?: (view: string) => void;
   books?: Book[];
   onAddNewBookDoc?: (book: Book) => void;
+  initialSchool?: "all" | "leadership" | "computer" | "bible" | "academics";
 }
 
 export default function LeadershipSchool({ 
@@ -57,7 +59,8 @@ export default function LeadershipSchool({
   unlockedBadges,
   onNavigate,
   books = [],
-  onAddNewBookDoc
+  onAddNewBookDoc,
+  initialSchool
 }: LeadershipSchoolProps) {
   // Check registration / admission status
   const [isAdmitted, setIsAdmitted] = useState<boolean>(() => {
@@ -82,6 +85,8 @@ export default function LeadershipSchool({
     childIds: string[];
   }>({ institutions: [], classes: [], terms: [], students: [], childIds: [] });
   const [academicMsg, setAcademicMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [aiNotice, setAiNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [bibleSubView, setBibleSubView] = useState<"lessons" | "seminary">("lessons");
   const [schoolMetrics, setSchoolMetrics] = useState<{
     studentsCount: number;
     teachersCount: number;
@@ -359,10 +364,11 @@ export default function LeadershipSchool({
 
   const handleCompileAILessonQuestions = async () => {
     if (!teacherLessonTopic.trim() || !teacherLessonNotes.trim()) {
-      alert("Please enter the Topic Title and Lecture Notes first.");
+      setAiNotice({ type: "err", text: "Please enter the Topic Title and Lecture Notes first." });
       return;
     }
     setIsCompilingAILesson(true);
+    setAiNotice(null);
     try {
       const data = await invokeGeminiAction("compile-lecture-questions", "/api/ai/compile-lecture-questions", {
         topic: teacherLessonTopic,
@@ -382,13 +388,13 @@ export default function LeadershipSchool({
         });
         setTeacherCustomQuestions(sanitized);
         setTeacherDraftAnswerKeys(keyMap);
-        alert("Success: Compiled 3 quiz questions for this lecture draft.");
+        setAiNotice({ type: "ok", text: `Compiled ${sanitized.length} assessment questions for "${teacherLessonTopic}".` });
       } else {
-        alert("Could not automatically compile quiz questions. Falling back to default assessments.");
+        setAiNotice({ type: "err", text: data?.error || "Could not compile quiz questions. Using default template questions." });
       }
     } catch (e: any) {
       console.error(e);
-      alert("Error compiling questions with AI.");
+      setAiNotice({ type: "err", text: e?.message || "Error contacting the school AI service while compiling questions." });
     } finally {
       setIsCompilingAILesson(false);
     }
@@ -507,11 +513,27 @@ export default function LeadershipSchool({
   }, [isLibraryPaid]);
 
   // Lesson states
-  const [activeSchool, setActiveSchool] = useState<"leadership" | "bible" | "all">(() => {
+  const [activeSchool, setActiveSchool] = useState<"all" | "leadership" | "computer" | "bible" | "academics">(() => {
+    if (initialSchool) return initialSchool;
     const saved = localStorage.getItem("WAFULA_ACTIVE_SCHOOL");
-    if (saved === "bible" || saved === "all") return saved;
+    if (saved === "all" || saved === "leadership" || saved === "computer" || saved === "bible" || saved === "academics") return saved;
     return "leadership";
   });
+
+  useEffect(() => {
+    if (!initialSchool) return;
+    setActiveSchool(initialSchool);
+    localStorage.setItem("WAFULA_ACTIVE_SCHOOL", initialSchool);
+    if (initialSchool === "academics") {
+      setActivePortal("academics");
+    } else if (initialSchool === "bible") {
+      setActivePortal("student");
+      setBibleSubView("seminary");
+    } else {
+      setActivePortal("student");
+    }
+  }, [initialSchool]);
+
   const activeLessonsList = (() => {
     let customLessons: Lesson[] = [];
     try {
@@ -520,9 +542,13 @@ export default function LeadershipSchool({
 
     let base: Lesson[] = [];
     if (activeSchool === "all") {
-      base = [...PREBUILT_LESSONS, ...BIBLE_LESSONS];
+      base = [...PREBUILT_LESSONS, ...COMPUTER_LESSONS, ...BIBLE_LESSONS];
+    } else if (activeSchool === "computer") {
+      base = [...COMPUTER_LESSONS];
     } else if (activeSchool === "bible") {
       base = [...BIBLE_LESSONS];
+    } else if (activeSchool === "academics") {
+      base = [...PREBUILT_LESSONS, ...COMPUTER_LESSONS];
     } else {
       base = [...PREBUILT_LESSONS];
     }
@@ -945,7 +971,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       return;
     }
 
-    const selectedCourse = [...PREBUILT_LESSONS, ...BIBLE_LESSONS].find(c => c.id === enrolmentSelectedCourseId);
+    const selectedCourse = [...PREBUILT_LESSONS, ...COMPUTER_LESSONS, ...BIBLE_LESSONS].find(c => c.id === enrolmentSelectedCourseId);
     if (!selectedCourse) {
       alert("Selected academy course could not be located in syllabus catalog.");
       return;
@@ -1031,14 +1057,20 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   // 1. AI Teacher - Master Course Topic & Assessments Generator (Full-Stack Powered)
   const handleGenerateCustom = async () => {
     if (!customTopic.trim()) return;
+    if (!currentUser || currentUser.role === "guest") {
+      setAiNotice({ type: "err", text: "Please sign in to generate AI courses and study notes." });
+      onLogIn();
+      return;
+    }
     setIsGeneratingCustom(true);
+    setAiNotice(null);
     setSelectedLesson(null);
     setStudentAnswers({});
     setShowAssessment(false);
     setAssessmentResult(null);
     setDetailedStudyNotes(null);
 
-    const targetSchool = activeSchool;
+    const targetSchool = activeSchool === "academics" || activeSchool === "all" ? "leadership" : activeSchool;
 
     try {
       const data = await invokeGeminiAction("generate-class", "/api/school/generate-class", {
@@ -1058,6 +1090,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
         setSelectedLesson(generated);
         onUnlockBadge("badge_3");
+        setAiNotice({ type: "ok", text: `Generated course "${generated.topic}" using Gemini Hydrogen 4.` });
 
         // trigger companion photo generation in background matching the prompt!
         if (generated.illustrationPrompt) {
@@ -1083,11 +1116,11 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           }
         }
       } else {
-        alert("The AI Classroom cluster returned an error. Please try again.");
+        setAiNotice({ type: "err", text: data?.error || "The AI Classroom service could not compile that topic. Please try again." });
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      alert("Error contacting the school AI servers. Operating off-the-grid fallbacks.");
+      setAiNotice({ type: "err", text: e?.message || "Error contacting the school AI servers. Please verify your sign-in and connection." });
     } finally {
       setIsGeneratingCustom(false);
     }
@@ -1097,6 +1130,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   const handleGenerateDetailedNotes = async () => {
     if (!selectedLesson) return;
     setIsGeneratingNotes(true);
+    setAiNotice(null);
     setDetailedStudyNotes(null);
 
     try {
@@ -1110,18 +1144,19 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         {
           saveHistory: true,
           historyTitle: `School Notes: ${selectedLesson.topic}`,
-          historyCategory: "Leadership & Bible School",
+          historyCategory: "Zion Unified School",
         }
       );
       if (data.success && data.notes) {
         setDetailedStudyNotes(data.notes);
       } else {
-        alert("Failed to generate comprehensive notes. Falling back to offline study notes.");
-        setDetailedStudyNotes(`## OFFLINE STUDY NOTES: ${selectedLesson.topic.toUpperCase()}\n\nUnable to reach live neural network servers. Please check your connection status.`);
+        setAiNotice({ type: "err", text: data?.error || "Could not reach live AI notes generator; displaying offline summary." });
+        setDetailedStudyNotes(`## OFFLINE STUDY NOTES: ${selectedLesson.topic.toUpperCase()}\n\nUnable to reach live AI servers. Core overview: ${selectedLesson.intro}`);
       }
     } catch (err: any) {
       console.warn("Notes generation net error:", err);
-      setDetailedStudyNotes(`## OFFLINE STUDY NOTES: ${selectedLesson.topic.toUpperCase()}\n\nFailed to establish online network trace to Bungoma servers. Ready offline.`);
+      setAiNotice({ type: "err", text: err?.message || "Network error contacting school AI notes generator." });
+      setDetailedStudyNotes(`## OFFLINE STUDY NOTES: ${selectedLesson.topic.toUpperCase()}\n\nUnable to reach live school AI servers. Core overview: ${selectedLesson.intro}`);
     } finally {
       setIsGeneratingNotes(false);
     }
@@ -1131,6 +1166,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
     if (!selectedLesson) return;
     const sectionKey = `${selectedLesson.id}_${idx}`;
     setGeneratingSectionKey(sectionKey);
+    setAiNotice(null);
 
     const sectionTitle = pt.split(":")[0];
     const sectionBrief = pt.split(":").slice(1).join(":") || pt;
@@ -1149,17 +1185,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           [sectionKey]: data.notes
         }));
       } else {
-        alert("Failed to generate comprehensive section notes. Readying fallback offline notes.");
+        setAiNotice({ type: "err", text: data?.error || "Live section notes failed; showing offline study guide." });
         setGeneratedSectionNotes(prev => ({
           ...prev,
-          [sectionKey]: `### Fallback Offline Study Guide: ${sectionTitle}\n\nUnable to reach live AI professor. Focus on: ${sectionBrief}`
+          [sectionKey]: `### Offline Study Guide: ${sectionTitle}\n\nFocus on: ${sectionBrief}`
         }));
       }
-    } catch (err) {
+    } catch (err: any) {
       console.warn("Section notes generation network error:", err);
+      setAiNotice({ type: "err", text: err?.message || "Connection error while generating section notes." });
       setGeneratedSectionNotes(prev => ({
         ...prev,
-        [sectionKey]: `### Fallback Offline Study Guide: ${sectionTitle}\n\nConnection disrupted. Core summary: ${sectionBrief}`
+        [sectionKey]: `### Offline Study Guide: ${sectionTitle}\n\nCore summary: ${sectionBrief}`
       }));
     } finally {
       setGeneratingSectionKey(null);
@@ -1219,7 +1256,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   // 2. AI General Help Resolver
   const handleAskQuestion = async () => {
     if (!aiTeacherQuestion.trim()) return;
+    if (!currentUser || currentUser.role === "guest") {
+      setAiNotice({ type: "err", text: "Please sign in to ask the AI Problem Solver." });
+      onLogIn();
+      return;
+    }
     setIsAskingAi(true);
+    setAiNotice(null);
     setAiTeacherAnswer("");
 
     try {
@@ -1233,15 +1276,17 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         {
           saveHistory: true,
           historyTitle: `School Q&A: ${aiTeacherQuestion.slice(0, 60)}`,
-          historyCategory: "Leadership & Bible School",
+          historyCategory: "Zion Unified School",
         }
       );
-      if (data.success) {
+      if (data.success && data.text) {
         setAiTeacherAnswer(data.text);
+      } else {
+        setAiNotice({ type: "err", text: data?.error || "AI Problem Solver did not return a response. Please try again." });
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      setAiTeacherAnswer(`📌 Offline Buffer: We noted offline fallback mode for: "${aiTeacherQuestion}".\n\nA Zion scholar handles strategic questions by creating strict logical partitions, assigning delegated roles to competent sub-officers, and keeping secure record entries in LocalStorage.`);
+      setAiNotice({ type: "err", text: e?.message || "Unable to reach the AI Problem Solver right now." });
     } finally {
       setIsAskingAi(false);
     }
@@ -1379,6 +1424,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   const handleGenerateQuiz10 = async () => {
     if (!selectedLesson) return;
     setIsGeneratingQuiz(true);
+    setAiNotice(null);
     setStudentAnswers({});
     setAssessmentResult(null);
 
@@ -1398,12 +1444,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           return prev;
         });
         setShowAssessment(true);
-        alert(`🎓 SCHOLAR SUCCESS! Wafula AI Examiner successfully loaded 10 comprehensive academic questions for ${selectedLesson.topic}!`);
+        setAiNotice({ type: "ok", text: `AI Examiner loaded ${data.questions.length} assessment questions for ${selectedLesson.topic}.` });
       } else {
-        alert("Failed to render AI Quiz. Using high-caliber system fallbacks.");
+        setAiNotice({ type: "err", text: data?.error || "Could not generate 10-question AI quiz right now." });
       }
-    } catch (e) {
+    } catch (e: any) {
       console.warn("AI generation offline or connection failed:", e);
+      setAiNotice({ type: "err", text: e?.message || "Connection failed while generating AI exam." });
     } finally {
       setIsGeneratingQuiz(false);
     }
@@ -1778,9 +1825,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           { id: "certificate", label: "Certificates & Grades", sub: headCertificate, icon: Award },
         ]
       : []),
-    ...(!isStudent
-      ? [{ id: "aichat", label: "AI Chat & Live Voice", sub: "Gemini 4 & Note Generation", icon: Bot }]
-      : []),
+    { id: "aichat", label: "AI Chat & Live Voice", sub: "Gemini Hydrogen 4 Tutor", icon: Bot },
     { id: "performance", label: "Student Performance", sub: "Progress, grades & assignments", icon: Award },
     { id: "calendar", label: "Assignment Calendar", sub: "Due dates & Meet sessions", icon: Calendar },
     { id: "campus-3d", label: "3D Campus Tour", sub: "Interactive 3D Bungoma Hall", icon: Compass },
@@ -1915,6 +1960,71 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
         {/* RIGHT MAIN CONTENT COLUMN */}
         <div className="flex-1 min-w-0 w-full space-y-6">
+          {/* UNIFIED CONSTITUENT SCHOOLS SWITCHER */}
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div className="flex items-center gap-2 px-2">
+              <GraduationCap className="h-4 w-4 text-[#155EEF]" />
+              <span className="text-xs font-bold text-[#0B254D] dark:text-white uppercase tracking-wider">
+                Zion Unified Schools
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {([
+                { id: "all", label: "All Schools", portal: "student" },
+                { id: "leadership", label: "Leadership Academy", portal: "student" },
+                { id: "computer", label: "Computer & ICT", portal: "student" },
+                { id: "bible", label: "Bible Seminary", portal: "student" },
+                { id: "academics", label: "8-4-4 & CBC Academics", portal: "academics" },
+              ] as const).map((sch) => {
+                const isSelected = activeSchool === sch.id;
+                return (
+                  <button
+                    key={sch.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveSchool(sch.id);
+                      localStorage.setItem("WAFULA_ACTIVE_SCHOOL", sch.id);
+                      setSelectedLesson(null);
+                      setShowAssessment(false);
+                      setAssessmentResult(null);
+                      if (sch.portal === "academics") {
+                        setActivePortal("academics");
+                      } else {
+                        setActivePortal("student");
+                      }
+                    }}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      isSelected
+                        ? "bg-[#0B254D] text-white shadow-xs"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#EFF6FF] hover:text-[#155EEF]"
+                    }`}
+                  >
+                    {sch.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {aiNotice && (
+            <div
+              className={`rounded-xl border px-4 py-3 text-xs font-medium flex items-center justify-between gap-2 no-print ${
+                aiNotice.type === "ok"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200 dark:border-emerald-800"
+                  : "border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200 dark:border-rose-800"
+              }`}
+            >
+              <span>{aiNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setAiNotice(null)}
+                className="font-semibold underline cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {/* OVERVIEW DASHBOARD (Matching Screenshot School Panel) */}
           {activePortal === "overview" && (
             <div className="space-y-6 text-left">
@@ -2284,9 +2394,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   {[
-                    { title: "Leadership Classrooms", sub: "Cohort lectures & mentoring", img: schoolHeroImg, action: () => setActivePortal("student") },
-                    { title: "Bible & Theology Wing", sub: "Scripture & covenant ministry", img: bibleImg, action: () => { setActiveSchool("bible"); setActivePortal("student"); } },
-                    { title: "ICT & Computing Labs", sub: "Practical digital skillsets", img: computerImg, action: () => { setOperationsTab("assignments"); setActivePortal("operations"); } },
+                    { title: "Leadership Classrooms", sub: "Cohort lectures & mentoring", img: schoolHeroImg, action: () => { setActiveSchool("leadership"); localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "leadership"); setActivePortal("student"); } },
+                    { title: "Bible & Theology Wing", sub: "Scripture & covenant ministry", img: bibleImg, action: () => { setActiveSchool("bible"); localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "bible"); setBibleSubView("seminary"); setActivePortal("student"); } },
+                    { title: "ICT & Computing Labs", sub: "Practical digital skillsets", img: computerImg, action: () => { setActiveSchool("computer"); localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "computer"); setActivePortal("student"); } },
                     { title: "Academic Reference Library", sub: "Books, guides & study texts", img: bookstoreImg, action: () => setActivePortal("library") },
                   ].map((space) => (
                     <button
@@ -2475,7 +2585,22 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   activeSchool === "leadership" ? "text-[#155EEF] border-[#155EEF] font-black dark:text-blue-400 dark:border-blue-400" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
                 }`}
               >
-                🎓 Leadership
+                Leadership
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSchool("computer");
+                  localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "computer");
+                  setSelectedLesson(null);
+                  setShowAssessment(false);
+                  setAssessmentResult(null);
+                }}
+                className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
+                  activeSchool === "computer" ? "text-emerald-700 border-emerald-600 font-black dark:text-emerald-400 dark:border-emerald-400" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                Computer &amp; ICT
               </button>
               <button
                 type="button"
@@ -2490,7 +2615,20 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   activeSchool === "bible" ? "text-amber-600 border-[#F5B82E] font-black dark:text-[#F5B82E] dark:border-[#F5B82E]" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
                 }`}
               >
-                📖 Bible School
+                Bible School
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSchool("academics");
+                  localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "academics");
+                  setActivePortal("academics");
+                }}
+                className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
+                  activeSchool === "academics" ? "text-indigo-700 border-indigo-600 font-black" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                8-4-4 &amp; CBC
               </button>
               <button
                 type="button"
@@ -2505,13 +2643,44 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   activeSchool === "all" ? "text-[#0B254D] border-[#0B254D] font-black dark:text-blue-300 dark:border-blue-300" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
                 }`}
               >
-                🪐 All
+                All Schools
               </button>
             </div>
 
+            {activeSchool === "bible" && (
+              <div className="mb-3 flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setBibleSubView("lessons")}
+                  className={`flex-1 rounded-lg py-1.5 transition cursor-pointer ${
+                    bibleSubView === "lessons" ? "bg-white dark:bg-slate-800 text-[#0B254D] dark:text-white shadow-2xs" : "text-slate-500"
+                  }`}
+                >
+                  Syllabus Modules
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBibleSubView("seminary")}
+                  className={`flex-1 rounded-lg py-1.5 transition cursor-pointer ${
+                    bibleSubView === "seminary" ? "bg-white dark:bg-slate-800 text-[#0B254D] dark:text-white shadow-2xs" : "text-slate-500"
+                  }`}
+                >
+                  11-Track Seminary
+                </button>
+              </div>
+            )}
+
             <h3 className="font-display text-xs font-extrabold text-[#0B254D] dark:text-slate-100 mb-4 flex items-center space-x-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-              <BookCheck className={`h-4 w-4 ${activeSchool === "all" ? "text-[#0B254D] dark:text-blue-300" : (activeSchool === "bible" ? "text-amber-600 dark:text-[#F5B82E]" : "text-[#155EEF] dark:text-blue-400")}`} />
-              <span>{activeSchool === "all" ? "Combined Syllabus Core" : (activeSchool === "bible" ? "Bible School Theological Syllabus" : "Leadership Core Syllabus")}</span>
+              <BookCheck className={`h-4 w-4 ${activeSchool === "all" ? "text-[#0B254D] dark:text-blue-300" : activeSchool === "bible" ? "text-amber-600 dark:text-[#F5B82E]" : activeSchool === "computer" ? "text-emerald-600 dark:text-emerald-400" : "text-[#155EEF] dark:text-blue-400"}`} />
+              <span>
+                {activeSchool === "all"
+                  ? "Combined Unified Syllabus (All Schools)"
+                  : activeSchool === "computer"
+                  ? "Computer Science & ICT Academy"
+                  : activeSchool === "bible"
+                  ? "Bible School Theological Syllabus"
+                  : "Leadership Core Syllabus"}
+              </span>
             </h3>
 
             <div className="space-y-2 max-h-[350px] overflow-y-auto pr-1">
@@ -2564,7 +2733,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   }}
                   className="w-full py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition cursor-pointer text-center block shadow-sm border border-blue-800/20"
                 >
-                  📝 Open Enrollment Form
+                  Open Enrollment Form
                 </button>
               </div>
 
@@ -2591,25 +2760,32 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             </div>
           </div>
 
-          {/* AI Teacher Custom Topic Generator (Completely Overhauled - Teacher restricted block) */}
+          {/* AI Course Topic Generator (Available to Signed-In Students & Faculty) */}
           <div className="rounded-2xl border border-stone-250 bg-gradient-to-br from-stone-50 to-white p-5 text-left space-y-4 shadow-sm transition-colors light-only">
             <div className="flex items-center space-x-1.5 text-red-700 font-bold text-xs uppercase tracking-wider">
               <Sparkles className="h-4 w-4" />
-              <span>AI Elite Course Generator</span>
+              <span>AI Course Generator (Gemini Hydrogen 4)</span>
             </div>
             
-            {!isAuthorizedTeacher ? (
-              <div className="p-3 bg-stone-50 border rounded-xl text-center space-y-1.5">
-                <ShieldAlert className="h-5 w-5 text-red-700 mx-auto animate-pulse" />
-                <span className="text-[10px] font-bold text-stone-700 block uppercase tracking-wide">FACULTY ONLY AI TOOL</span>
+            {!currentUser || currentUser.role === "guest" ? (
+              <div className="p-3 bg-stone-50 border rounded-xl text-center space-y-2">
+                <ShieldAlert className="h-5 w-5 text-[#155EEF] mx-auto" />
+                <span className="text-[10px] font-bold text-stone-700 block uppercase tracking-wide">Sign In Required</span>
                 <p className="text-[10px] text-stone-500 leading-relaxed">
-                  Only premium teachers and lead VC chancellors are authorized to run custom AI subject compilers in Zion.
+                  Sign in as a student, tutor, or manager to generate custom lessons, study notes, and practice quizzes.
                 </p>
+                <button
+                  type="button"
+                  onClick={onLogIn}
+                  className="rounded-lg bg-[#0B254D] hover:bg-[#155EEF] text-white px-3.5 py-1.5 text-[11px] font-bold cursor-pointer"
+                >
+                  Sign In to Use AI
+                </button>
               </div>
             ) : (
               <>
                 <p className="text-[11px] text-stone-500 leading-relaxed font-sans">
-                  Enter any leadership challenge or custom technology platform. The high-capacity AI will build comprehensive detailed notes and a dynamic 5-question automated marked assessment. <strong className="text-emerald-600 block mt-1">✓ Unlimited Free AI: All companion illustrations and lessons generated by the school AI are 100% free with no limits.</strong>
+                  Enter any leadership, computing, or theological topic. Gemini Hydrogen 4 builds full study notes and a 5-question graded assessment.
                 </p>
 
                 <div className="space-y-2">
@@ -2651,26 +2827,33 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           <div className="rounded-2xl border border-stone-250 bg-white p-5 shadow-xs transition-colors light-only">
             <h3 className="font-display text-xs font-extrabold uppercase text-red-700 tracking-wider flex items-center mb-3">
               <Sparkle className="h-4.5 w-4.5 mr-1 text-red-700 shrink-0" />
-              <span>AI Problem Solver & Classroom Tutor</span>
+              <span>AI Problem Solver &amp; Classroom Tutor</span>
             </h3>
 
-            {!isAuthorizedTeacher ? (
-              <div className="p-4 bg-stone-50 border border-dashed rounded-xl text-center space-y-1">
-                <ShieldAlert className="h-5 w-5 text-red-650 mx-auto animate-pulse" />
-                <span className="text-[10.5px] font-bold text-stone-700 block uppercase">SECURE TUTOR ENCRYPTED</span>
+            {!currentUser || currentUser.role === "guest" ? (
+              <div className="p-4 bg-stone-50 border border-dashed rounded-xl text-center space-y-2">
+                <ShieldAlert className="h-5 w-5 text-[#155EEF] mx-auto" />
+                <span className="text-[10.5px] font-bold text-stone-700 block uppercase">Sign In To Ask The AI Tutor</span>
                 <p className="text-[10px] text-stone-500 leading-relaxed">
-                  Active AI classroom tutoring and smart analytical guidance are reserved exclusively for school teachers, VC Chancellor, and senior coordinators.
+                  Students and faculty can ask study, theology, ICT, and leadership questions once signed in.
                 </p>
+                <button
+                  type="button"
+                  onClick={onLogIn}
+                  className="rounded-lg bg-[#0B254D] hover:bg-[#155EEF] text-white px-3.5 py-1.5 text-[11px] font-bold cursor-pointer"
+                >
+                  Sign In
+                </button>
               </div>
             ) : (
               <>
                 <p className="text-xs text-stone-500 leading-relaxed mb-4 font-sans">
-                  Solve complex coding loops, organization conflicts, mathematical formulations, or seek administrative guidance instantly.
+                  Solve complex coding loops, organization conflicts, biblical questions, mathematical formulations, or seek administrative guidance instantly.
                 </p>
                 <div className="flex gap-2.5">
                   <input 
                     type="text"
-                    placeholder="Ask teacher a custom leadership or technical question..."
+                    placeholder="Ask AI tutor a leadership, computing, or biblical question..."
                     value={aiTeacherQuestion}
                     onChange={(e) => setAiTeacherQuestion(e.target.value)}
                     className="flex-grow text-xs rounded-xl border border-stone-250 bg-stone-50 px-4 py-3 cursor-text text-stone-905 focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-700"
@@ -2686,7 +2869,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
                 {aiTeacherAnswer && (
                   <div className="mt-4 p-4 rounded-xl bg-orange-50/40 border border-orange-200/35 text-xs text-stone-800 whitespace-pre-wrap leading-relaxed">
-                    <span className="font-bold text-orange-950 block mb-1">🎓 AI Teacher Solver:</span>
+                    <span className="font-bold text-orange-950 block mb-1">AI Teacher Solver:</span>
                     {aiTeacherAnswer}
                   </div>
                 )}
@@ -2694,8 +2877,15 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             )}
           </div>
 
-          {/* Main Study Desk Panel */}
-          {selectedLesson ? (
+          {activeSchool === "bible" && bibleSubView === "seminary" && !selectedLesson ? (
+            <div className="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 sm:p-5">
+              <BibleSchoolEnvironment
+                currentUser={currentUser}
+                onLogIn={onLogIn}
+                onNavigate={onNavigate}
+              />
+            </div>
+          ) : selectedLesson ? (
             <div className="rounded-2xl border border-stone-250 dark:border-stone-805 bg-white dark:bg-stone-950 p-6 shadow-sm space-y-6 transition-colors">
               
                {/* Slogan Title banner */}
@@ -3853,15 +4043,15 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       )}
 
       {/* --- REVOLUTIONARY AI SUPPORT CHAT PORTAL --- */}
-      {!isStudent && activePortal === "aichat" && (
+      {activePortal === "aichat" && (
         <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-850 space-y-4 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
             <div>
-              <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">Zion Faculty Companion Neural Engine</span>
-              <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Permanent Neural Research Terminal</h3>
-              <p className="text-xs text-stone-550 dark:text-stone-300 mt-1">This terminal preserves your search history permanently and supports professional publication formatting and media extraction.</p>
+              <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">Zion Study Companion &amp; Research Engine</span>
+              <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">School AI Research Terminal</h3>
+              <p className="text-xs text-stone-550 dark:text-stone-300 mt-1">Ask study questions, draft outlines, and explore syllabus concepts with Gemini Hydrogen 4.</p>
             </div>
-            <span className="bg-red-50 text-red-750 dark:bg-red-950/40 dark:text-red-300 border border-red-200 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">ACTIVE INTELLIGENT COMPANION</span>
+            <span className="bg-red-50 text-red-750 dark:bg-red-950/40 dark:text-red-300 border border-red-200 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">ACTIVE AI COMPANION</span>
           </div>
 
           <div className="p-1.5 border border-stone-150 dark:border-stone-800 rounded-2xl bg-stone-50/40 dark:bg-stone-900/10">
@@ -3972,7 +4162,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             <span className="text-[9.5px] tracking-widest font-mono font-bold text-red-700 dark:text-rose-400 uppercase">ACADEMIC RESOURCE ARCHIVE</span>
             <h3 className="font-display text-2xl font-black text-stone-900 dark:text-white">Classroom Reference Bookshelf</h3>
             <p className="text-xs text-stone-500 leading-relaxed max-w-xl">
-              Study official syllabus manuals, student-contributed whitepapers, and accredited textbooks curated specifically for {activeSchool === "both" ? "both academic divisions" : (activeSchool === "computer" ? "Computer Science & Information Technology" : "Ethical Leadership & Strategic Public Service")}.
+              Study official syllabus manuals, student-contributed whitepapers, and accredited textbooks curated for {activeSchool === "all" ? "all academic schools" : activeSchool === "computer" ? "Computer Science & Information Technology" : activeSchool === "bible" ? "Bible School & Theology" : "Ethical Leadership & Strategic Public Service"}.
             </p>
           </div>
           
@@ -4139,7 +4329,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               <div className="flex items-center space-x-2 text-[11px]">
                 <span className="font-mono text-stone-400 font-bold uppercase tracking-wider hidden sm:inline">Active Track Filter:</span>
                 <span className="font-bold text-stone-700 dark:text-stone-300 font-mono text-[10.5px] bg-stone-200/50 dark:bg-stone-800 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-750">
-                  {activeSchool === "both" ? "Dual Syllabus Library" : (activeSchool === "computer" ? "Computer IT Library Only" : "Leadership Library Only")}
+                  {activeSchool === "all" ? "All Schools Library" : activeSchool === "computer" ? "Computer IT Library" : activeSchool === "bible" ? "Bible School Library" : "Leadership Library"}
                 </span>
               </div>
             </div>

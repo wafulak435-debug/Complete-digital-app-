@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -27,6 +27,10 @@ import {
   UserMinus,
   Zap,
   History,
+  Upload,
+  Video,
+  Image as ImageIcon,
+  Radio,
 } from "lucide-react";
 import {
   User,
@@ -44,6 +48,8 @@ import {
 } from "../types";
 import { ZionButton, ZionCard, ZionAlert, ZionInput, ZionModal } from "./ZionDesignSystem";
 import { exportPDF } from "../lib/docExporter";
+import { secureApiFetch } from "../lib/aiClient";
+import { savePdfToOfflineDb } from "../utils/pdfDb";
 import {
   isSuperAdmin as checkSuperAdmin,
   isManager as checkManager,
@@ -294,6 +300,36 @@ export default function ZionAdminPortal({
   const [bookCategory, setBookCategory] = useState("Leadership");
   const [bookDesc, setBookDesc] = useState("");
   const [bookIsPhysical, setBookIsPhysical] = useState(true);
+  const [bookPdfDataUrl, setBookPdfDataUrl] = useState<string | null>(null);
+  const [bookPdfFile, setBookPdfFile] = useState<File | null>(null);
+  const [bookPdfName, setBookPdfName] = useState("");
+  const [bookPdfBytes, setBookPdfBytes] = useState(0);
+  const [bookCoverDataUrl, setBookCoverDataUrl] = useState<string | null>(null);
+  const [isSavingBook, setIsSavingBook] = useState(false);
+
+  // Evangelism & Mission Gospel Broadcast Publisher State (Synced to Zion Connect)
+  const [evangelismPosts, setEvangelismPosts] = useState<any[]>([]);
+  const [bTitle, setBTitle] = useState("");
+  const [bSpeaker, setBSpeaker] = useState(currentUser?.name || "Kelvin Opara Wafula");
+  const [bScripture, setBScripture] = useState("");
+  const [bCategory, setBCategory] = useState<"Gospel Message" | "Sermon" | "Testimony" | "Outreach Photo" | "Worship & Mission">("Gospel Message");
+  const [bMessage, setBMessage] = useState("");
+  const [bImageUrl, setBImageUrl] = useState("");
+  const [bVideoUrl, setBVideoUrl] = useState("");
+  const [bDuration, setBDuration] = useState("");
+  const [isUploadingMissionMedia, setIsUploadingMissionMedia] = useState(false);
+  const [isPublishingBroadcast, setIsPublishingBroadcast] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/evangelism/posts")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data?.posts)) {
+          setEvangelismPosts(data.posts);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [showEventModal, setShowEventModal] = useState(false);
   const [eventTitle, setEventTitle] = useState("");
@@ -569,9 +605,53 @@ export default function ZionAdminPortal({
     flashNotice(`Enrollment for ${target.studentName} marked as ${status}.`);
   };
 
-  // -------------------------------------------------------------------------
-  // BOOKSTORE CRUD HANDLERS
-  // -------------------------------------------------------------------------
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Could not read file."));
+      reader.readAsDataURL(file);
+    });
+
+  const handleBookPdfSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setErrorBanner("Please select a valid .pdf document file.");
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      setErrorBanner("PDF file must be under 30 MB.");
+      return;
+    }
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setBookPdfDataUrl(dataUrl);
+      setBookPdfFile(file);
+      setBookPdfName(file.name);
+      setBookPdfBytes(file.size);
+      setErrorBanner(null);
+    } catch {
+      setErrorBanner("Failed to read selected PDF file.");
+    }
+  };
+
+  const handleBookCoverSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorBanner("Cover image must be under 5 MB.");
+      return;
+    }
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setBookCoverDataUrl(dataUrl);
+      setErrorBanner(null);
+    } catch {
+      setErrorBanner("Failed to read cover photo.");
+    }
+  };
+
   const openCreateBook = () => {
     setEditingBookId(null);
     setBookTitle("");
@@ -581,6 +661,11 @@ export default function ZionAdminPortal({
     setBookCategory("Leadership");
     setBookDesc("");
     setBookIsPhysical(true);
+    setBookPdfDataUrl(null);
+    setBookPdfFile(null);
+    setBookPdfName("");
+    setBookPdfBytes(0);
+    setBookCoverDataUrl(null);
     setShowBookModal(true);
   };
 
@@ -593,62 +678,128 @@ export default function ZionAdminPortal({
     setBookCategory(b.category);
     setBookDesc(b.description);
     setBookIsPhysical(b.isPhysical ?? true);
+    setBookPdfDataUrl(null);
+    setBookPdfFile(null);
+    setBookPdfName(b.pdfUrl ? "Existing PDF attached (upload new to replace)" : "");
+    setBookPdfBytes(0);
+    setBookCoverDataUrl(null);
     setShowBookModal(true);
   };
 
-  const handleSaveBook = (e: React.FormEvent) => {
+  const handleSaveBook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isManagerForSection(effectiveUser, "bookstore") || !bookTitle.trim()) return;
 
-    if (editingBookId) {
-      const updated = booksToDisplay.map((b) =>
-        b.id === editingBookId
-          ? {
-              ...b,
-              title: bookTitle.trim(),
-              author: bookAuthor.trim() || b.author,
-              price: Number(bookPrice) || 0,
-              stockQuantity: Number(bookStock) || 0,
-              isPhysical: bookIsPhysical,
-              category: bookCategory as any,
-              description: bookDesc.trim(),
-            }
-          : b
-      );
-      setLocalBooks(updated);
-      saveStoredBooks(updated);
-      recordAudit("bookstore", "update", `Book: ${bookTitle.trim()}`, `KES ${bookPrice} | Stock: ${bookStock}`, editingBookId);
-      flashNotice(`Updated book "${bookTitle.trim()}".`);
-    } else {
-      const newBook: Book = {
-        id: `bk-${Date.now()}`,
-        title: bookTitle.trim(),
-        author: bookAuthor.trim() || "Zion Academic Press",
-        price: Number(bookPrice) || 1000,
-        stockQuantity: Number(bookStock) || 25,
-        isPhysical: bookIsPhysical,
-        category: bookCategory as any,
-        description: bookDesc.trim() || "Official Zion Digital catalog publication.",
-        coverImage: BOOKS_DEFAULT_COVER,
-        fileSize: "4.5MB",
-        pages: 180,
-        publishedDate: new Date().toISOString().split("T")[0],
-        isFeatured: false,
-        status: "active",
-        rating: 5,
-        reviewsCount: 1,
-        created_by: effectiveUser?.name || "Manager",
-        created_by_id: effectiveUser?.email || "system",
-        created_at: new Date().toISOString(),
-      };
-      if (onAddNewBookDoc) onAddNewBookDoc(newBook);
-      const updated = [newBook, ...localBooks];
-      setLocalBooks(updated);
-      saveStoredBooks(updated);
-      recordAudit("bookstore", "create", `Book: ${newBook.title}`, `KES ${newBook.price} | Stock: ${newBook.stockQuantity}`, newBook.id);
-      flashNotice(`Published "${newBook.title}" to Bookstore.`);
+    setIsSavingBook(true);
+    setErrorBanner(null);
+
+    try {
+      const targetId = editingBookId || `book_${Date.now()}`;
+      const existingBook = editingBookId ? booksToDisplay.find((b) => b.id === editingBookId) : undefined;
+      let resolvedPdfUrl = existingBook?.pdfUrl;
+      let resolvedFileSize = existingBook?.fileSize || "4.5MB";
+
+      // 1. Register book metadata on server
+      const metaRes = await secureApiFetch("/api/books", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: targetId,
+          title: bookTitle.trim(),
+          author: bookAuthor.trim() || existingBook?.author || "Zion Academic Press",
+          price: Number(bookPrice) || 0,
+          status: "active",
+          category: bookCategory,
+          allowPreview: true,
+          previewDuration: 30,
+          content: bookDesc.trim() || existingBook?.description || "Official Zion Digital catalog publication.",
+          pdfUrl: resolvedPdfUrl,
+        }),
+      });
+      if (!metaRes.ok) {
+        const errJson = await metaRes.json().catch(() => null);
+        throw new Error(errJson?.error || "Could not save book catalog metadata.");
+      }
+
+      // 2. Upload actual PDF file to server + IndexedDB if provided
+      if (bookPdfDataUrl) {
+        const pdfRes = await secureApiFetch("/api/books/pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: targetId,
+            pdfBase64: bookPdfDataUrl,
+          }),
+        });
+        const pdfJson = await pdfRes.json().catch(() => null);
+        if (!pdfRes.ok || !pdfJson?.success) {
+          throw new Error(pdfJson?.error || "PDF upload failed validation on server.");
+        }
+        resolvedPdfUrl = pdfJson.url || `/api/books/pdf/${targetId}`;
+        resolvedFileSize = `${Math.max(0.1, bookPdfBytes / (1024 * 1024)).toFixed(1)}MB`;
+        if (bookPdfFile) {
+          await savePdfToOfflineDb(targetId, bookPdfFile).catch(() => {});
+        }
+      }
+
+      if (editingBookId) {
+        const updated = booksToDisplay.map((b) =>
+          b.id === editingBookId
+            ? {
+                ...b,
+                title: bookTitle.trim(),
+                author: bookAuthor.trim() || b.author,
+                price: Number(bookPrice) || 0,
+                stockQuantity: Number(bookStock) || 0,
+                isPhysical: bookIsPhysical,
+                category: bookCategory as any,
+                description: bookDesc.trim(),
+                coverImage: bookCoverDataUrl || b.coverImage,
+                pdfUrl: resolvedPdfUrl,
+                fileSize: resolvedFileSize,
+              }
+            : b
+        );
+        setLocalBooks(updated);
+        saveStoredBooks(updated);
+        recordAudit("bookstore", "update", `Book: ${bookTitle.trim()}`, `KES ${bookPrice} | Stock: ${bookStock}`, editingBookId);
+        flashNotice(`Updated "${bookTitle.trim()}"${bookPdfDataUrl ? " with new protected PDF" : ""}.`);
+      } else {
+        const newBook: Book = {
+          id: targetId,
+          title: bookTitle.trim(),
+          author: bookAuthor.trim() || "Zion Academic Press",
+          price: Number(bookPrice) || 1000,
+          stockQuantity: Number(bookStock) || 25,
+          isPhysical: bookIsPhysical,
+          category: bookCategory as any,
+          description: bookDesc.trim() || "Official Zion Digital catalog publication.",
+          coverImage: bookCoverDataUrl || BOOKS_DEFAULT_COVER,
+          pdfUrl: resolvedPdfUrl,
+          fileSize: resolvedFileSize,
+          pages: 180,
+          publishedDate: new Date().toISOString().split("T")[0],
+          isFeatured: false,
+          status: "active",
+          rating: 5,
+          reviewsCount: 1,
+          created_by: effectiveUser?.name || "Manager",
+          created_by_id: effectiveUser?.email || "system",
+          created_at: new Date().toISOString(),
+        };
+        if (onAddNewBookDoc) onAddNewBookDoc(newBook);
+        const updated = [newBook, ...localBooks];
+        setLocalBooks(updated);
+        saveStoredBooks(updated);
+        recordAudit("bookstore", "create", `Book: ${newBook.title}`, `KES ${newBook.price} | Stock: ${newBook.stockQuantity}`, newBook.id);
+        flashNotice(`Published "${newBook.title}" to Bookstore${resolvedPdfUrl ? " with Protected Online-Only PDF" : ""}.`);
+      }
+      setShowBookModal(false);
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Failed to upload book volume.");
+    } finally {
+      setIsSavingBook(false);
     }
-    setShowBookModal(false);
   };
 
   const handleDeleteBook = (b: Book) => {
@@ -659,6 +810,106 @@ export default function ZionAdminPortal({
     saveStoredBooks(updated);
     recordAudit("bookstore", "delete", `Deleted Book: ${b.title}`, undefined, b.id);
     flashNotice(`Deleted book "${b.title}".`);
+  };
+
+  // -------------------------------------------------------------------------
+  // EVANGELISM & MISSION GOSPEL BROADCAST HANDLERS (Synced to Zion Connect)
+  // -------------------------------------------------------------------------
+  const handleUploadBroadcastMedia = async (e: React.ChangeEvent<HTMLInputElement>, expectedKind: "image" | "video") => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 48 * 1024 * 1024) {
+      setErrorBanner("Media file must be under 48 MB.");
+      return;
+    }
+    setIsUploadingMissionMedia(true);
+    setErrorBanner(null);
+    try {
+      const fileBase64 = await readFileAsDataUrl(file);
+      const res = await secureApiFetch("/api/evangelism/upload-media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType: file.type,
+          fileBase64,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to upload media file.");
+      }
+      if (expectedKind === "video" || json.mediaType === "video") {
+        setBVideoUrl(json.mediaUrl);
+      } else {
+        setBImageUrl(json.mediaUrl);
+      }
+      flashNotice(`Uploaded ${expectedKind} (${file.name}) ready for Gospel broadcast.`);
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Media upload failed.");
+    } finally {
+      setIsUploadingMissionMedia(false);
+    }
+  };
+
+  const handlePublishGospelBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isManagerForSection(effectiveUser, "mission")) return;
+    if (!bTitle.trim() || !bMessage.trim()) {
+      setErrorBanner("Broadcast title and Gospel message text are required.");
+      return;
+    }
+    setIsPublishingBroadcast(true);
+    setErrorBanner(null);
+    try {
+      const res = await secureApiFetch("/api/evangelism/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: bTitle.trim(),
+          speaker: bSpeaker.trim() || effectiveUser?.name || "Mission Director",
+          scripture: bScripture.trim(),
+          category: bCategory,
+          message: bMessage.trim(),
+          imageUrl: bImageUrl.trim(),
+          videoUrl: bVideoUrl.trim(),
+          duration: bDuration.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to publish Gospel broadcast.");
+      }
+      setEvangelismPosts((prev) => [json.post, ...prev]);
+      recordAudit("mission", "create", `Gospel Broadcast: ${bTitle.trim()}`, `${bCategory} synced to Zion Connect`, json.post?.id);
+      setBTitle("");
+      setBScripture("");
+      setBMessage("");
+      setBImageUrl("");
+      setBVideoUrl("");
+      setBDuration("");
+      flashNotice("Published Gospel broadcast and synced live to Evangelism & Zion Connect.");
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Could not publish broadcast.");
+    } finally {
+      setIsPublishingBroadcast(false);
+    }
+  };
+
+  const handleDeleteGospelBroadcast = async (postId: string, title: string) => {
+    if (!isManagerForSection(effectiveUser, "mission")) return;
+    try {
+      const res = await secureApiFetch(`/api/evangelism/posts/${encodeURIComponent(postId)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setEvangelismPosts((prev) => prev.filter((p) => p.id !== postId));
+        recordAudit("mission", "delete", `Removed Gospel Broadcast: ${title}`, undefined, postId);
+        flashNotice(`Removed broadcast "${title}" from Evangelism and Zion Connect.`);
+      }
+    } catch {
+      setErrorBanner("Could not delete broadcast.");
+    }
   };
 
   // -------------------------------------------------------------------------
@@ -1507,6 +1758,181 @@ export default function ZionAdminPortal({
           ) : (
             <>
               <ZionCard
+                title="Gospel Broadcast Publisher (Messages, Sermons, Photos & Videos)"
+                subtitle="Every sermon, Gospel message, photo, or video posted here is synced live to Evangelism & Missions and Zion Connect for everyone to view and download"
+              >
+                <form onSubmit={handlePublishGospelBroadcast} className="space-y-4">
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <ZionInput
+                      label="Message / Sermon Title"
+                      placeholder="e.g. Salvation and Hope in Christ"
+                      value={bTitle}
+                      onChange={(e) => setBTitle(e.target.value)}
+                      required
+                    />
+                    <ZionInput
+                      label="Preacher / Author"
+                      value={bSpeaker}
+                      onChange={(e) => setBSpeaker(e.target.value)}
+                    />
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold uppercase text-stone-600 dark:text-stone-400">
+                        Broadcast Type
+                      </label>
+                      <select
+                        value={bCategory}
+                        onChange={(e) => setBCategory(e.target.value as any)}
+                        className="w-full rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 p-2.5 text-xs outline-none"
+                      >
+                        <option value="Gospel Message">Gospel Message</option>
+                        <option value="Sermon">Sermon</option>
+                        <option value="Outreach Photo">Outreach Photo</option>
+                        <option value="Testimony">Testimony</option>
+                        <option value="Worship & Mission">Worship &amp; Mission</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <ZionInput
+                      label="Scripture Reference (Optional)"
+                      placeholder="e.g. John 3:16, Romans 10:9"
+                      value={bScripture}
+                      onChange={(e) => setBScripture(e.target.value)}
+                    />
+                    <ZionInput
+                      label="Video Duration (Optional)"
+                      placeholder="e.g. 18:45"
+                      value={bDuration}
+                      onChange={(e) => setBDuration(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold uppercase text-stone-600 dark:text-stone-400">
+                      Gospel Teaching &amp; Message
+                    </label>
+                    <textarea
+                      rows={3}
+                      required
+                      placeholder="Write the Gospel message, sermon notes, or outreach invitation..."
+                      value={bMessage}
+                      onChange={(e) => setBMessage(e.target.value)}
+                      className="w-full rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 p-3 text-xs outline-none"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="rounded-xl border border-dashed border-stone-300 dark:border-stone-700 p-3 space-y-2 bg-stone-50 dark:bg-stone-950">
+                      <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-stone-700 dark:text-stone-300">
+                        <ImageIcon className="h-3.5 w-3.5 text-[#155EEF]" />
+                        <span>Upload Photo / Poster (PNG, JPG, WebP)</span>
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => handleUploadBroadcastMedia(e, "image")}
+                        className="block w-full text-xs text-stone-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#0B254D] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Or paste image URL..."
+                        value={bImageUrl}
+                        onChange={(e) => setBImageUrl(e.target.value)}
+                        className="w-full rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+
+                    <div className="rounded-xl border border-dashed border-stone-300 dark:border-stone-700 p-3 space-y-2 bg-stone-50 dark:bg-stone-950">
+                      <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-stone-700 dark:text-stone-300">
+                        <Video className="h-3.5 w-3.5 text-[#155EEF]" />
+                        <span>Upload Sermon Video (MP4, WebM, MOV - Downloadable)</span>
+                      </label>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                        onChange={(e) => handleUploadBroadcastMedia(e, "video")}
+                        className="block w-full text-xs text-stone-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#155EEF] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Or paste direct MP4 video URL..."
+                        value={bVideoUrl}
+                        onChange={(e) => setBVideoUrl(e.target.value)}
+                        className="w-full rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+                      <Radio className="h-3.5 w-3.5" />
+                      <span>Auto-syncs to Zion Connect Feed, #Evangelism &amp; Mission channel, and Reels</span>
+                    </span>
+                    <ZionButton variant="primary" type="submit" disabled={isUploadingMissionMedia || isPublishingBroadcast}>
+                      <Upload className="h-4 w-4" />
+                      <span>
+                        {isUploadingMissionMedia
+                          ? "Uploading Media..."
+                          : isPublishingBroadcast
+                          ? "Publishing Broadcast..."
+                          : "Publish to Evangelism & Zion Connect"}
+                      </span>
+                    </ZionButton>
+                  </div>
+                </form>
+
+                {evangelismPosts.length > 0 && (
+                  <div className="pt-5 mt-5 border-t border-stone-200 dark:border-stone-800 space-y-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
+                      Published Gospel Broadcasts ({evangelismPosts.length})
+                    </h4>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {evangelismPosts.map((post) => (
+                        <div
+                          key={post.id}
+                          className="p-3.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
+                                {post.category} - Synced to Zion Connect
+                              </span>
+                              <h5 className="font-bold text-xs text-stone-900 dark:text-white mt-1">{post.title}</h5>
+                              <p className="text-[10px] text-stone-500">
+                                {post.speaker} {post.scripture ? `| ${post.scripture}` : ""}
+                              </p>
+                            </div>
+                            <ZionButton
+                              variant="outline"
+                              className="px-2 py-1 text-[11px]"
+                              onClick={() => handleDeleteGospelBroadcast(post.id, post.title)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                            </ZionButton>
+                          </div>
+                          <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2">{post.message}</p>
+                          {post.videoUrl && (
+                            <div className="flex items-center justify-between pt-1">
+                              <span className="text-[10px] font-semibold text-[#155EEF]">Video attached</span>
+                              <a
+                                href={post.downloadUrl || post.videoUrl}
+                                download
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0B254D] dark:text-[#F5B82E] hover:underline"
+                              >
+                                <Download className="h-3 w-3" />
+                                <span>Download Video</span>
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </ZionCard>
+
+              <ZionCard
                 title="Outreach Schedules &amp; Mission Trips"
                 subtitle="Publish crusades, cross-border trips, and volunteer deployments"
               >
@@ -2071,6 +2497,36 @@ export default function ZionAdminPortal({
             value={bookCategory}
             onChange={(e) => setBookCategory(e.target.value)}
           />
+          <div className="rounded-xl border border-dashed border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 p-3 space-y-2">
+            <label className="block text-[11px] font-bold uppercase text-stone-700 dark:text-stone-300">
+              Upload Book PDF File (Protected Online-Only Reader)
+            </label>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={handleBookPdfSelect}
+              className="block w-full text-xs text-stone-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0B254D] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+            />
+            {bookPdfName && (
+              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                Selected PDF: {bookPdfName} {bookPdfBytes > 0 ? `(${(bookPdfBytes / (1024 * 1024)).toFixed(2)} MB)` : ""}
+              </p>
+            )}
+            <p className="text-[10px] text-stone-500">
+              Protected Online-Only Reader PDF: Students and readers view inside Zion Online Reader with downloads and sharing disabled. Managers and Admins retain archive download access.
+            </p>
+          </div>
+          <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 p-3 space-y-1.5">
+            <label className="block text-[11px] font-bold uppercase text-stone-700 dark:text-stone-300">
+              Upload Cover Image (Optional)
+            </label>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleBookCoverSelect}
+              className="block w-full text-xs text-stone-600 file:mr-2 file:rounded-lg file:border-0 file:bg-stone-700 file:px-2.5 file:py-1 file:text-xs file:font-bold file:text-white cursor-pointer"
+            />
+          </div>
           <div className="space-y-1">
             <label className="block text-[11px] font-bold uppercase text-stone-600">
               Description
@@ -2086,8 +2542,8 @@ export default function ZionAdminPortal({
             <ZionButton variant="outline" onClick={() => setShowBookModal(false)}>
               Cancel
             </ZionButton>
-            <ZionButton variant="primary" type="submit">
-              Save Book
+            <ZionButton variant="primary" type="submit" disabled={isSavingBook}>
+              {isSavingBook ? "Uploading PDF & Saving..." : "Save Book"}
             </ZionButton>
           </div>
         </form>

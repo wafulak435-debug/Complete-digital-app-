@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { SavedDocument } from "../types";
 
 function escapeHtml(raw: string): string {
   return String(raw || "")
@@ -314,3 +315,322 @@ export function exportSheetCsv(title: string, content: string) {
   const safeFilename = safeTitle.toLowerCase().replace(/[^a-z0-9]/g, "_") + "_sheet.csv";
   triggerBlobDownload(blob, safeFilename);
 }
+
+/**
+ * Normalizes text for jsPDF standard fonts by replacing common Unicode punctuation
+ * and stripping emojis/non-WinAnsi symbols so PDF rendering stays crisp.
+ */
+function sanitizePdfText(raw: string): string {
+  return String(raw || "")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\u2026/g, "...")
+    .replace(/[\u2022\u25CF\u25AA]/g, "-")
+    .replace(/\r\n/g, "\n")
+    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, "")
+    .trim();
+}
+
+export interface ExportVaultSummariesOptions {
+  title?: string;
+  subtitle?: string;
+  exportedBy?: string;
+  filename?: string;
+}
+
+/**
+ * Exports one or more SavedDocument records from the document vault into a clean,
+ * structured, downloadable PDF file using jsPDF.
+ */
+export function exportVaultSummariesPDF(
+  documents: SavedDocument[],
+  options: ExportVaultSummariesOptions = {}
+): { success: boolean; exportedCount: number; filename: string } {
+  if (!Array.isArray(documents) || documents.length === 0) {
+    return { success: false, exportedCount: 0, filename: "" };
+  }
+
+  const isBatch = documents.length > 1;
+  const reportTitle = sanitizePdfText(
+    options.title ||
+      (isBatch ? "Document Vault - Saved Summaries" : documents[0].title || "Saved Summary")
+  );
+  const reportSubtitle = sanitizePdfText(
+    options.subtitle ||
+      (isBatch
+        ? `Compiled Summary Collection (${documents.length} Saved Documents)`
+        : `Folder: ${documents[0].folder || "General"} | Date: ${documents[0].date || "N/A"}`)
+  );
+  const exportedBy = sanitizePdfText(options.exportedBy || "Zion Digital Studio Member");
+  const exportDateStr = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 18;
+  const maxLineWidth = pageWidth - margin * 2;
+  const bottomLimit = pageHeight - 20;
+
+  doc.setProperties({
+    title: reportTitle,
+    subject: "Zion Digital Document Studio - Saved Summaries Export",
+    author: exportedBy,
+  });
+
+  const drawRunningHeader = (isFirstPage: boolean) => {
+    if (isFirstPage) {
+      // Clean navy institutional top banner
+      doc.setFillColor(11, 37, 77);
+      doc.rect(0, 0, pageWidth, 28, "F");
+
+      // Subtle gold accent line under banner
+      doc.setFillColor(245, 184, 46);
+      doc.rect(0, 28, pageWidth, 1.2, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text("ZION DIGITAL DOCUMENT STUDIO", margin, 13);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(226, 232, 240);
+      doc.text("SAVED SUMMARIES & DOCUMENT VAULT EXPORT", margin, 20);
+      doc.text(`Exported: ${exportDateStr}`, pageWidth - margin, 20, { align: "right" });
+    } else {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text("ZION DIGITAL DOCUMENT STUDIO - SAVED SUMMARIES", margin, 12);
+      doc.text(reportTitle.slice(0, 48), pageWidth - margin, 12, { align: "right" });
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.3);
+      doc.line(margin, 14.5, pageWidth - margin, 14.5);
+    }
+  };
+
+  drawRunningHeader(true);
+  let currentY = 39;
+
+  const ensureSpace = (neededMm: number) => {
+    if (currentY + neededMm > bottomLimit) {
+      doc.addPage();
+      drawRunningHeader(false);
+      currentY = 22;
+    }
+  };
+
+  // Title block
+  doc.setTextColor(15, 23, 42);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  const titleLines = doc.splitTextToSize(reportTitle, maxLineWidth);
+  doc.text(titleLines, margin, currentY);
+  currentY += titleLines.length * 7.5 + 2;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(71, 85, 105);
+  const subtitleLines = doc.splitTextToSize(reportSubtitle, maxLineWidth);
+  doc.text(subtitleLines, margin, currentY);
+  currentY += subtitleLines.length * 5 + 2;
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Prepared for: ${exportedBy}  |  Generated on: ${exportDateStr}`, margin, currentY);
+  currentY += 5;
+
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.4);
+  doc.line(margin, currentY, pageWidth - margin, currentY);
+  currentY += 8;
+
+  // Table of Contents for batch exports
+  if (isBatch) {
+    ensureSpace(16);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(11, 37, 77);
+    doc.text("INCLUDED SUMMARIES", margin, currentY);
+    currentY += 6;
+
+    documents.forEach((item, index) => {
+      ensureSpace(7);
+      const itemTitle = sanitizePdfText(item.title || `Untitled Summary ${index + 1}`);
+      const itemMeta = sanitizePdfText(
+        `[${item.folder || "General"}] ${item.date || ""}`
+      );
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+      doc.setTextColor(30, 41, 59);
+      const tocLine = doc.splitTextToSize(`${index + 1}. ${itemTitle}  -  ${itemMeta}`, maxLineWidth);
+      doc.text(tocLine, margin + 2, currentY);
+      currentY += tocLine.length * 4.8 + 1;
+    });
+
+    currentY += 4;
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(margin, currentY, pageWidth - margin, currentY);
+    currentY += 9;
+  }
+
+  // Render each saved document/summary
+  documents.forEach((item, idx) => {
+    const cleanTitle = sanitizePdfText(item.title || `Untitled Document ${idx + 1}`);
+    const cleanFolder = sanitizePdfText(item.folder || "General");
+    const cleanDate = sanitizePdfText(item.date || "N/A");
+    const cleanType = sanitizePdfText((item.type || "doc").toUpperCase());
+    const cleanSize = sanitizePdfText(item.fileSize || "N/A");
+
+    ensureSpace(24);
+
+    // Section card header bar for each summary
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, currentY - 4, maxLineWidth, 14, 1.5, 1.5, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(11, 37, 77);
+    const headerPrefix = isBatch ? `${idx + 1}. ` : "";
+    const wrappedSectionTitle = doc.splitTextToSize(`${headerPrefix}${cleanTitle}`, maxLineWidth - 6);
+    doc.text(wrappedSectionTitle[0], margin + 3, currentY + 1.5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `Folder: ${cleanFolder}  |  Type: ${cleanType}  |  Date: ${cleanDate}  |  Size: ${cleanSize}`,
+      margin + 3,
+      currentY + 6.8
+    );
+
+    currentY += 15;
+
+    // Resolve readable body text
+    const rawContent = String(item.content || "");
+    const resolvedBody = rawContent.startsWith("data:")
+      ? `Attached ${cleanType} file stored in vault (${cleanSize}). Preview binary omitted from text summary export.`
+      : sanitizePdfText(rawContent) || "No text content recorded for this summary.";
+
+    const lines = resolvedBody.split("\n");
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) {
+        currentY += 3.2;
+        continue;
+      }
+
+      const isH1 = /^#\s+/.test(trimmed);
+      const isH2 = /^##\s+/.test(trimmed);
+      const isH3 = /^###\s+/.test(trimmed) || /^(CHAPTER|TOPIC|MODULE|SECTION)\b/i.test(trimmed);
+      const isBullet = /^[-*]\s+/.test(trimmed);
+
+      if (isH1 || isH2 || isH3) {
+        const headingText = trimmed.replace(/^#{1,4}\s+/, "").replace(/\*\*/g, "");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(isH1 ? 12 : isH2 ? 11 : 10.5);
+        doc.setTextColor(isH1 ? 153 : 11, isH1 ? 27 : 37, isH1 ? 27 : 77);
+        const wrapped = doc.splitTextToSize(headingText, maxLineWidth);
+        ensureSpace(wrapped.length * 5.2 + 3);
+        doc.text(wrapped, margin, currentY);
+        currentY += wrapped.length * 5.2 + 2;
+      } else if (isBullet) {
+        const bulletText = trimmed.replace(/^[-*]\s+/, "").replace(/\*\*(.*?)\*\*/g, "$1");
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.setTextColor(51, 65, 85);
+        const wrapped = doc.splitTextToSize(`- ${bulletText}`, maxLineWidth - 4);
+        ensureSpace(wrapped.length * 4.8 + 1.5);
+        doc.text(wrapped, margin + 3, currentY);
+        currentY += wrapped.length * 4.8 + 1.5;
+      } else {
+        const cleanParagraph = trimmed.replace(/\*\*(.*?)\*\*/g, "$1");
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.setTextColor(51, 65, 85);
+        const wrapped = doc.splitTextToSize(cleanParagraph, maxLineWidth);
+        ensureSpace(wrapped.length * 4.8 + 2);
+        doc.text(wrapped, margin, currentY);
+        currentY += wrapped.length * 4.8 + 2;
+      }
+    }
+
+    // Highlight tags if present
+    if (Array.isArray(item.highlights) && item.highlights.length > 0) {
+      ensureSpace(12);
+      currentY += 2;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text("KEY HIGHLIGHTS:", margin, currentY);
+      currentY += 4.5;
+
+      item.highlights.forEach((hl) => {
+        const hlText = sanitizePdfText(hl.text);
+        if (!hlText) return;
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(9);
+        doc.setTextColor(71, 85, 105);
+        const wrapped = doc.splitTextToSize(`- "${hlText}"`, maxLineWidth - 4);
+        ensureSpace(wrapped.length * 4.5 + 1.5);
+        doc.text(wrapped, margin + 3, currentY);
+        currentY += wrapped.length * 4.5 + 1.5;
+      });
+    }
+
+    if (idx < documents.length - 1) {
+      currentY += 5;
+      ensureSpace(8);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.25);
+      doc.line(margin, currentY, pageWidth - margin, currentY);
+      currentY += 8;
+    }
+  });
+
+  // Running footer with page numbers on every page
+  const totalPages = doc.internal.pages.length - 1;
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.25);
+    doc.line(margin, pageHeight - 14, pageWidth - margin, pageHeight - 14);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Zion Digital Document Studio - Vault Summary Export", margin, pageHeight - 9);
+    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 9, {
+      align: "right",
+    });
+  }
+
+  const baseName =
+    options.filename ||
+    (isBatch
+      ? `zion_saved_summaries_${new Date().toISOString().split("T")[0]}.pdf`
+      : `${(documents[0].title || "saved_summary")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, "") || "saved_summary"}.pdf`);
+
+  const finalFilename = baseName.endsWith(".pdf") ? baseName : `${baseName}.pdf`;
+  doc.save(finalFilename);
+
+  return { success: true, exportedCount: documents.length, filename: finalFilename };
+}
+

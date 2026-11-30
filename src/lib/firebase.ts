@@ -44,17 +44,9 @@ export async function testConnection(): Promise<FirebaseConnectionResult> {
       databaseId: firebaseConfigInfo.databaseId,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error || "");
-    const offline =
-      message.includes("the client is offline") ||
-      message.includes("unavailable") ||
-      message.includes("Could not reach Cloud Firestore backend");
-    if (offline) {
-      console.error("Please check your Firebase configuration.");
-    }
     return {
-      connected: !offline,
-      offline,
+      connected: false,
+      offline: true,
       projectId: firebaseConfigInfo.projectId,
       databaseId: firebaseConfigInfo.databaseId,
     };

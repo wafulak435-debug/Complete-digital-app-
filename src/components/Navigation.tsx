@@ -427,11 +427,11 @@ export default function Navigation({
     {
       category:
         isStrictManagerOnly && userAssignedSections.includes("school_1") && userAssignedSections.includes("school_2")
-          ? "School 1 & School 2 (Combined)"
-          : "Leadership & Bible Schools",
+          ? "Zion Unified Schools (All Tracks)"
+          : "Zion Unified Schools",
       items: [
-        { id: "school", label: "School 1: Leadership Academy", icon: <Compass className="h-4 w-4 text-[#60A5FA]" />, section: "school_1" },
-        { id: "bible-school", label: "School 2: Bible Seminary", icon: <Flame className="h-4 w-4 text-[#F5B82E]" />, section: "school_2" },
+        { id: "school", label: "Zion Unified School Portal", icon: <Compass className="h-4 w-4 text-[#60A5FA]" />, section: "school_1" },
+        { id: "bible-school", label: "Bible Seminary Track", icon: <Flame className="h-4 w-4 text-[#F5B82E]" />, section: "school_2" },
         { id: "devotional", label: "Devotional Bible (NIV)", icon: <HelpCircle className="h-4 w-4 text-[#34D399]" />, section: "school_2" },
         { id: "offline-dictionary", label: "Theological Dictionary", icon: <BookOpen className="h-4 w-4 text-[#818CF8]" />, section: "school_2" },
       ],
@@ -533,8 +533,7 @@ export default function Navigation({
         <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-1 xl:gap-2 min-w-0">
           {([
             { id: "store", label: "Bookstore", section: "bookstore" as SectionKey },
-            { id: "school", label: "School 1", section: "school_1" as SectionKey },
-            { id: "bible-school", label: "School 2", section: "school_2" as SectionKey },
+            { id: "school", label: "Zion Schools", section: "school_1" as SectionKey },
             { id: "evangelism-missions", label: "Mission", section: "mission" as SectionKey },
             { id: "dashboard", label: "My Library" },
             { id: "community", label: "Zion Connect" },

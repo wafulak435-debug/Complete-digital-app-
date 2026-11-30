@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef } from "react";
 import { 
   FileText, Image, Mic, PenTool, FolderPlus, Download, Trash, FileVideo, 
   RefreshCw, Sparkles, Plus, Folder, AlertCircle, Mail, CheckCircle2, 
-  Eye, Printer, ZoomIn, ZoomOut, Cloud, CloudOff, Upload, Calculator, Clock, HelpCircle, FileText as FileIcon, Landmark
+  Eye, Printer, ZoomIn, ZoomOut, Cloud, CloudOff, Upload, Calculator, Clock, HelpCircle, FileText as FileIcon, Landmark, Search
 } from "lucide-react";
 import { SavedDocument } from "../types";
 import { getAccessToken, googleSignIn, sendGmailMessage } from "../lib/firebase";
 import { saveDocumentToFirestore, deleteSavedDocumentFromFirestore } from "../lib/firestoreUtils";
 import { DeleteConfirmationModal } from "./DeleteConfirmationModal";
 import { jsPDF } from "jspdf";
+import { exportVaultSummariesPDF } from "../lib/docExporter";
 import { invokeGeminiAction } from "../lib/aiClient";
 import QuotePosterDesigner from "./QuotePosterDesigner";
 
@@ -448,9 +449,42 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   const [docStatusText, setDocStatusText] = useState("");
 
   // Folders and saved states
-  const [folders, setFolders] = useState<string[]>(["General", "AI Extractions", "My Outlines", "Audios"]);
+  const [folders, setFolders] = useState<string[]>([
+    "General",
+    "Saved Summaries",
+    "AI Extractions",
+    "My Outlines",
+    "AI Tutor Notes",
+    "AI Creative Studio",
+    "Audios",
+  ]);
   const [selectedFolder, setSelectedFolder] = useState("General");
   const [newFolderName, setNewFolderName] = useState("");
+  const [selectedVaultDocIds, setSelectedVaultDocIds] = useState<string[]>([]);
+  const [vaultSearchQuery, setVaultSearchQuery] = useState("");
+  const [vaultExportNotice, setVaultExportNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const allVaultFolders = React.useMemo(() => {
+    const merged = new Set<string>(folders);
+    savedDocuments.forEach((d) => {
+      if (d.folder && d.folder.trim()) {
+        merged.add(d.folder.trim());
+      }
+    });
+    return Array.from(merged);
+  }, [folders, savedDocuments]);
+
+  const filteredVaultDocuments = React.useMemo(() => {
+    const q = vaultSearchQuery.trim().toLowerCase();
+    if (!q) return savedDocuments;
+    return savedDocuments.filter(
+      (d) =>
+        (d.title || "").toLowerCase().includes(q) ||
+        (d.folder || "").toLowerCase().includes(q) ||
+        (!String(d.content || "").startsWith("data:") &&
+          String(d.content || "").toLowerCase().includes(q))
+    );
+  }, [savedDocuments, vaultSearchQuery]);
 
   // Vault Uploader states
   const [vaultUploadMode, setVaultUploadMode] = useState<"files" | "link">("files");
@@ -1496,15 +1530,98 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
     }
   };
 
-  // Generates clean downloadable Word or PDF raw bytes for offline clients!
-  const downloadTextData = (title: string, text: string, type: string) => {
+  // Generates clean downloadable plain text file for offline clients
+  const downloadTextData = (title: string, text: string, _type: string) => {
     const element = document.createElement("a");
-    const file = new Blob([text as string], { type: "text/plain" });
+    const file = new Blob([text as string], { type: "text/plain;charset=utf-8" });
     element.href = URL.createObjectURL(file);
-    element.download = `${title.replace(/\s+/g, "_")}.${type === "pdf" ? "pdf" : "doc"}`;
+    element.download = `${(title || "document").replace(/[^a-zA-Z0-9_-]+/g, "_")}.txt`;
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
+    URL.revokeObjectURL(element.href);
+  };
+
+  // Exports saved summaries/documents from the document vault as a clean downloadable PDF
+  const handleExportVaultSummariesPdf = (
+    docsToExport: SavedDocument[],
+    customTitle?: string,
+    customFilename?: string
+  ) => {
+    const validDocs = (docsToExport || []).filter(
+      (d) => d && (d.title?.trim() || d.content?.trim())
+    );
+    if (validDocs.length === 0) {
+      setVaultExportNotice({
+        type: "error",
+        text: "No saved summaries or documents found in the selected vault scope to export.",
+      });
+      setTimeout(() => setVaultExportNotice(null), 4000);
+      return;
+    }
+
+    try {
+      const result = exportVaultSummariesPDF(validDocs, {
+        title: customTitle,
+        exportedBy: currentUser?.name || currentUser?.email || "Zion Studio Member",
+        filename: customFilename,
+      });
+      if (result.success) {
+        setVaultExportNotice({
+          type: "success",
+          text: `Exported ${result.exportedCount} saved ${
+            result.exportedCount === 1 ? "summary" : "summaries"
+          } to ${result.filename}.`,
+        });
+      } else {
+        setVaultExportNotice({
+          type: "error",
+          text: "Could not generate the PDF file from the selected vault documents.",
+        });
+      }
+    } catch (err: any) {
+      console.error("Vault PDF export failed:", err);
+      setVaultExportNotice({
+        type: "error",
+        text: "PDF export failed: " + (err?.message || "Unexpected error"),
+      });
+    }
+    setTimeout(() => setVaultExportNotice(null), 4500);
+  };
+
+  const handleToggleVaultDocSelection = (id: string) => {
+    setSelectedVaultDocIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllVaultDocs = (docsList: SavedDocument[]) => {
+    const visibleIds = docsList.map((d) => d.id);
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedVaultDocIds.includes(id));
+    if (allSelected) {
+      setSelectedVaultDocIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedVaultDocIds(Array.from(new Set([...selectedVaultDocIds, ...visibleIds])));
+    }
+  };
+
+  const handleLoadVaultDocToEditor = (doc: SavedDocument) => {
+    if (doc.content.startsWith("data:")) {
+      setVaultExportNotice({
+        type: "error",
+        text: `"${doc.title}" is a binary attachment. Use Export PDF to download a summary record.`,
+      });
+      setTimeout(() => setVaultExportNotice(null), 3500);
+      return;
+    }
+    setDocTitle(doc.title || "Untitled Summary");
+    setEditorContent(doc.content || "");
+    if (doc.folder) {
+      setSelectedFolder(doc.folder);
+    }
+    setActiveTab("write");
+    setRightPanelTab("preview");
   };
 
   // Perform professional formatted A4 printable PDF export (Fulfills professional headers/footers requirements)
@@ -1834,36 +1951,35 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                 />
               </div>
 
-              {currentUser?.role === 'admin' ? (
-                <div>
-                  <label className="block text-stone-500 font-bold mb-1.5 uppercase tracking-wider">Target Folder Vault</label>
-                  <div className="flex space-x-2">
-                    <select
-                      value={selectedFolder}
-                      onChange={(e) => setSelectedFolder(e.target.value)}
-                      className="flex-1 rounded-lg border border-stone-200 bg-neutral-50 p-2.5 font-bold outline-none"
-                    >
-                      {folders.map((f) => (
-                        <option key={f} value={f}>{f}</option>
-                      ))}
-                    </select>
+              <div>
+                <label className="block text-stone-500 font-bold mb-1.5 uppercase tracking-wider">Target Folder Vault</label>
+                <div className="flex space-x-2">
+                  <select
+                    value={selectedFolder}
+                    onChange={(e) => setSelectedFolder(e.target.value)}
+                    className="flex-1 rounded-lg border border-stone-200 bg-neutral-50 p-2.5 font-bold outline-none"
+                  >
+                    {allVaultFolders.map((f) => (
+                      <option key={f} value={f}>{f}</option>
+                    ))}
+                  </select>
 
-                    <input
-                      type="text"
-                      value={newFolderName}
-                      onChange={(e) => setNewFolderName(e.target.value)}
-                      placeholder="New..."
-                      className="w-16 rounded-lg border border-stone-200 bg-white px-2 py-1 text-xs outline-none"
-                    />
-                    <button
-                      onClick={handleCreateFolder}
-                      className="rounded-lg bg-red-700 text-white px-2 text-xs font-bold"
-                    >
-                      +
-                    </button>
-                  </div>
+                  <input
+                    type="text"
+                    value={newFolderName}
+                    onChange={(e) => setNewFolderName(e.target.value)}
+                    placeholder="New..."
+                    className="w-16 rounded-lg border border-stone-200 bg-white px-2 py-1 text-xs outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateFolder}
+                    className="rounded-lg bg-red-700 text-white px-2 text-xs font-bold cursor-pointer hover:bg-red-800 transition"
+                  >
+                    +
+                  </button>
                 </div>
-              ) : null}
+              </div>
             </div>
 
             {/* TAB 1: Photos, Videos & Documents ➔ PDF / Text Extraction */}
@@ -2783,20 +2899,18 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               <Eye className="h-4 w-4" />
               <span>Interactive Preview</span>
             </button>
-            {currentUser?.role === "admin" && (
-              <button
-                type="button"
-                onClick={() => setRightPanelTab("vault")}
-                className={`flex-1 flex items-center justify-center space-x-1.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  rightPanelTab === "vault" 
-                    ? "bg-white text-red-755 shadow-xs font-bold" 
-                    : "text-stone-500 hover:text-stone-800"
-                }`}
-              >
-                <Folder className="h-4 w-4" />
-                <span>Vault Folders</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setRightPanelTab("vault")}
+              className={`flex-1 flex items-center justify-center space-x-1.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                rightPanelTab === "vault" 
+                  ? "bg-white text-red-755 shadow-xs font-bold" 
+                  : "text-stone-500 hover:text-stone-800"
+              }`}
+            >
+              <Folder className="h-4 w-4" />
+              <span>Vault Folders ({savedDocuments.length})</span>
+            </button>
           </div>
 
           {/* TAB 1: INTERACTIVE DOCUMENT/PDF PREVIEWER */}
@@ -3028,19 +3142,116 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
           {/* TAB 2: VAULT SAVED FOLDERS */}
           {rightPanelTab === "vault" && (
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-              <h3 className="font-display text-base font-bold text-stone-900 mb-3 flex items-center justify-between">
-                <span className="flex items-center space-x-2">
+            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <h3 className="font-display text-base font-bold text-stone-900 flex items-center space-x-2">
                   <Folder className="h-4.5 w-4.5 text-red-700" />
-                  <span>Vault Folders</span>
+                  <span>Document Vault &amp; Saved Summaries</span>
+                </h3>
+                <span className="text-[9px] bg-red-50 text-red-700 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider font-mono w-fit">
+                  {savedDocuments.length} Saved Items
                 </span>
-                <span className="text-[9px] bg-red-50 text-red-700 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider font-mono">Vault Storage</span>
-              </h3>
+              </div>
+
+              {/* Saved Summaries Batch PDF Export Toolbar */}
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 space-y-3 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-stone-900 text-xs">
+                      Export Saved Summaries as PDF
+                    </h4>
+                    <p className="text-[10.5px] text-stone-500">
+                      Download a single summary, an entire folder, or all saved vault summaries in one clean PDF.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={vaultSearchQuery}
+                    onChange={(e) => setVaultSearchQuery(e.target.value)}
+                    placeholder="Filter saved summaries by title, folder, or text..."
+                    className="w-full rounded-lg border border-stone-200 bg-white pl-8 pr-3 py-1.5 text-xs outline-none focus:border-red-700"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savedDocuments.length === 0}
+                    onClick={() =>
+                      handleExportVaultSummariesPdf(
+                        filteredVaultDocuments.filter((d) => !d.content.startsWith("data:")).length > 0
+                          ? filteredVaultDocuments.filter((d) => !d.content.startsWith("data:"))
+                          : filteredVaultDocuments,
+                        vaultSearchQuery.trim()
+                          ? `Saved Summaries - Filter "${vaultSearchQuery.trim()}"`
+                          : "Document Vault - Saved Summaries"
+                      )
+                    }
+                    className="inline-flex items-center space-x-1.5 rounded-lg bg-red-700 hover:bg-red-800 disabled:opacity-50 text-white font-bold px-3 py-1.5 text-[11px] transition cursor-pointer shadow-xs"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>
+                      Export {vaultSearchQuery.trim() ? "Filtered" : "All"} Summaries (PDF)
+                    </span>
+                  </button>
+
+                  {selectedVaultDocIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleExportVaultSummariesPdf(
+                          savedDocuments.filter((d) => selectedVaultDocIds.includes(d.id)),
+                          `Selected Saved Summaries (${selectedVaultDocIds.length})`,
+                          `zion_selected_summaries_${new Date().toISOString().split("T")[0]}.pdf`
+                        )
+                      }
+                      className="inline-flex items-center space-x-1.5 rounded-lg bg-[#0B254D] hover:bg-slate-900 text-white font-bold px-3 py-1.5 text-[11px] transition cursor-pointer shadow-xs"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Export Selected ({selectedVaultDocIds.length})</span>
+                    </button>
+                  )}
+
+                  {filteredVaultDocuments.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectAllVaultDocs(filteredVaultDocuments)}
+                      className="inline-flex items-center rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 font-semibold px-2.5 py-1.5 text-[11px] transition cursor-pointer"
+                    >
+                      {filteredVaultDocuments.every((d) => selectedVaultDocIds.includes(d.id))
+                        ? "Clear Selection"
+                        : "Select All"}
+                    </button>
+                  )}
+                </div>
+
+                {vaultExportNotice && (
+                  <div
+                    role="status"
+                    className={`rounded-lg border px-3 py-2 text-[11px] font-medium flex items-center gap-2 ${
+                      vaultExportNotice.type === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-amber-50 border-amber-200 text-amber-900"
+                    }`}
+                  >
+                    {vaultExportNotice.type === "success" ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    ) : (
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    )}
+                    <span>{vaultExportNotice.text}</span>
+                  </div>
+                )}
+              </div>
 
               {/* Expandable Multi-Uploader Widget */}
-              <div className="mb-4 border border-stone-150 rounded-xl bg-neutral-50 p-3.5 text-xs">
+              <div className="border border-stone-150 rounded-xl bg-neutral-50 p-3.5 text-xs">
                 <h4 className="font-bold text-stone-850 mb-2 flex items-center justify-between">
-                  <span>📥 Vault Multi-Uploader</span>
+                  <span>Vault Multi-Uploader</span>
                   <span className="text-[10px] text-gray-500 font-medium">Any format supported</span>
                 </h4>
                 
@@ -3053,7 +3264,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         onChange={(e) => setSelectedFolder(e.target.value)}
                         className="flex-1 rounded-lg border border-stone-200 bg-white p-1.5 text-xs outline-none"
                       >
-                        {folders.map((f) => (
+                        {allVaultFolders.map((f) => (
                           <option key={f} value={f}>{f}</option>
                         ))}
                       </select>
@@ -3067,7 +3278,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                       <button
                         type="button"
                         onClick={() => {
-                          if (newFolderName.trim() && !folders.includes(newFolderName.trim())) {
+                          if (newFolderName.trim() && !allVaultFolders.includes(newFolderName.trim())) {
                             setFolders([...folders, newFolderName.trim()]);
                             setSelectedFolder(newFolderName.trim());
                             setNewFolderName("");
@@ -3129,7 +3340,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
                           <div className="flex justify-between items-center text-[9px] font-mono text-slate-400">
                             <span>ETA: {docEta}</span>
-                            <span className="text-emerald-400">● ENCRYPTED SSL</span>
+                            <span className="text-emerald-400">ENCRYPTED SSL</span>
                           </div>
                         </div>
                       ) : (
@@ -3137,7 +3348,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                           className="border-2 border-dashed border-stone-200 hover:border-red-400 bg-white hover:bg-neutral-100 p-4 rounded-xl text-center cursor-pointer transition relative"
                           onClick={() => document.getElementById("vault_multi_files")?.click()}
                         >
-                          <Upload className="h-5 w-5 text-stone-400 mx-auto mb-1 animate-bounce" />
+                          <Upload className="h-5 w-5 text-stone-400 mx-auto mb-1" />
                           <span className="font-semibold block text-[11px] text-stone-700">Drag & Drop or Choose Files</span>
                           <span className="text-[9px] text-stone-400 block mt-0.5">Supports PDF, Word (DOC), Photos, Audios, Videos & Books</span>
                           <input
@@ -3199,94 +3410,168 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               </div>
 
               {/* Document list grouped by Folder */}
-              {savedDocuments.length === 0 ? (
+              {filteredVaultDocuments.length === 0 ? (
                 <div className="text-center py-8 text-xs text-stone-400">
-                  <p>No documents saved yet.</p>
-                  <p className="mt-1 opacity-80">Compose or translate text above to fill folders.</p>
+                  <p>{savedDocuments.length === 0 ? "No documents saved yet." : "No vault documents match your search."}</p>
+                  <p className="mt-1 opacity-80">
+                    {savedDocuments.length === 0
+                      ? "Compose, summarize, or extract text on the left and save it to your vault."
+                      : "Clear the search filter to view all saved summaries."}
+                  </p>
                 </div>
               ) : (
-                <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2">
-                  {folders.map((folderName) => {
-                    const filtered = savedDocuments.filter((d) => d.folder === folderName);
+                <div className="space-y-4 max-h-[520px] overflow-y-auto pr-2">
+                  {allVaultFolders.map((folderName) => {
+                    const filtered = filteredVaultDocuments.filter(
+                      (d) => (d.folder || "General") === folderName
+                    );
                     if (filtered.length === 0) return null;
 
                     return (
                       <div key={folderName} className="space-y-2">
-                        <div className="flex items-center space-x-1.5 text-xs font-bold text-neutral-800 border-b border-stone-100 pb-1">
-                          <Folder className="h-3.5 w-3.5 fill-red-50 text-red-700" />
-                          <span>{folderName} ({filtered.length})</span>
+                        <div className="flex items-center justify-between text-xs font-bold text-neutral-800 border-b border-stone-100 pb-1.5">
+                          <div className="flex items-center space-x-1.5">
+                            <Folder className="h-3.5 w-3.5 fill-red-50 text-red-700" />
+                            <span>{folderName} ({filtered.length})</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleExportVaultSummariesPdf(
+                                filtered,
+                                `${folderName} - Saved Summaries`,
+                                `${folderName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_summaries.pdf`
+                              )
+                            }
+                            className="inline-flex items-center space-x-1 text-[10px] font-bold text-red-700 hover:text-red-900 bg-red-50 hover:bg-red-100 border border-red-200 rounded px-2 py-0.5 cursor-pointer transition"
+                            title={`Download all items in ${folderName} as a PDF`}
+                          >
+                            <Download className="h-3 w-3" />
+                            <span>Export Folder PDF</span>
+                          </button>
                         </div>
 
-                        <div className="space-y-1.5">
-                          {filtered.map((doc) => (
-                            <div key={doc.id} className="rounded-lg border border-stone-100 bg-neutral-50 hover:bg-neutral-100 p-3 flex justify-between items-start text-xs text-left">
-                              <div className="flex-1 pr-2">
-                                <div className="flex items-center space-x-1 flex-wrap gap-1 mb-1">
-                                  {doc.type === "pdf" && <span className="bg-red-50 border border-red-200 text-red-700 px-1 rounded font-mono font-bold text-[8px] uppercase">📄 PDF</span>}
-                                  {doc.type === "doc" && <span className="bg-sky-50 border border-sky-200 text-sky-700 px-1 rounded font-mono font-bold text-[8px] uppercase">📝 DOC</span>}
-                                  {doc.type === "photo" && <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-1 rounded font-mono font-bold text-[8px] uppercase">🖼️ PHOTO</span>}
-                                  {doc.type === "audio" && <span className="bg-violet-50 border border-violet-200 text-violet-750 px-1 rounded font-mono font-bold text-[8px] uppercase">🎵 AUDIO</span>}
-                                  {doc.type === "video" && <span className="bg-amber-50 border border-amber-200 text-amber-700 px-1 rounded font-mono font-bold text-[8px] uppercase">🎬 VIDEO</span>}
-                                  {doc.type === "book" && <span className="bg-yellow-50 border border-yellow-200 text-yellow-750 px-1 rounded font-mono font-bold text-[8px] uppercase">📚 BOOK</span>}
-                                  {doc.type === "link" && <span className="bg-teal-50 border border-teal-200 text-teal-700 px-1 rounded font-mono font-bold text-[8px] uppercase">🔗 LINK</span>}
-                                  <h4 className="font-bold text-stone-850 truncate max-w-[130px] inline-block align-middle">{doc.title}</h4>
-                                </div>
-                                <p className="text-[10px] text-stone-400 font-mono mt-0.5">{doc.date} • {doc.fileSize}</p>
-                                {doc.type === "link" ? (
-                                  <a href={doc.content} target="_blank" rel="noopener noreferrer" className="text-[10px] text-red-700 font-semibold underline truncate max-w-[180px] block mt-1 hover:text-red-900 leading-normal">{doc.content}</a>
-                                ) : (
-                                  <p className="text-[11px] text-stone-500 line-clamp-2 mt-1 italic font-mono leading-relaxed">"{doc.content.startsWith("data:") ? "[Document / File Data Content Preview]" : doc.content}"</p>
-                                )}
-                                {doc.highlights && doc.highlights.length > 0 && (
-                                  <div className="mt-1.5 flex flex-wrap gap-1">
-                                    {doc.highlights.map((hl: any, idx: number) => (
-                                      <span
-                                        key={idx}
-                                        className={`rounded px-1.5 py-0.5 text-[8px] font-mono select-none leading-none border inline-block ${
-                                          hl.color === "yellow" 
-                                            ? "bg-yellow-50 text-yellow-850 border-yellow-200" 
-                                            : "bg-cyan-50 text-cyan-800 border-cyan-200"
-                                        }`}
-                                        title={`Highlight tag from editor`}
-                                      >
-                                        🔖 {hl.text}
+                        <div className="space-y-2">
+                          {filtered.map((doc) => {
+                            const isChecked = selectedVaultDocIds.includes(doc.id);
+                            return (
+                              <div
+                                key={doc.id}
+                                className={`rounded-lg border p-3 flex justify-between items-start text-xs text-left transition ${
+                                  isChecked
+                                    ? "border-red-300 bg-red-50/40"
+                                    : "border-stone-100 bg-neutral-50 hover:bg-neutral-100"
+                                }`}
+                              >
+                                <div className="flex items-start gap-2.5 flex-1 pr-2 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => handleToggleVaultDocSelection(doc.id)}
+                                    aria-label={`Select ${doc.title} for batch PDF export`}
+                                    className="mt-1 h-3.5 w-3.5 accent-red-700 cursor-pointer shrink-0"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center flex-wrap gap-1 mb-1">
+                                      <span className="bg-stone-200/70 text-stone-700 px-1.5 py-0.5 rounded font-mono font-bold text-[8px] uppercase">
+                                        {doc.type || "DOC"}
                                       </span>
-                                    ))}
+                                      <h4 className="font-bold text-stone-850 truncate max-w-[160px] inline-block align-middle">
+                                        {doc.title}
+                                      </h4>
+                                    </div>
+                                    <p className="text-[10px] text-stone-400 font-mono mt-0.5">
+                                      {doc.date} - {doc.fileSize}
+                                    </p>
+                                    {doc.type === "link" ? (
+                                      <a
+                                        href={doc.content}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-[10px] text-red-700 font-semibold underline truncate max-w-[180px] block mt-1 hover:text-red-900 leading-normal"
+                                      >
+                                        {doc.content}
+                                      </a>
+                                    ) : (
+                                      <p className="text-[11px] text-stone-500 line-clamp-2 mt-1 font-mono leading-relaxed">
+                                        {doc.content.startsWith("data:")
+                                          ? "[Attached binary file stored in vault]"
+                                          : doc.content}
+                                      </p>
+                                    )}
+                                    {doc.highlights && doc.highlights.length > 0 && (
+                                      <div className="mt-1.5 flex flex-wrap gap-1">
+                                        {doc.highlights.map((hl: any, idx: number) => (
+                                          <span
+                                            key={idx}
+                                            className={`rounded px-1.5 py-0.5 text-[8px] font-mono select-none leading-none border inline-block ${
+                                              hl.color === "yellow"
+                                                ? "bg-yellow-50 text-yellow-850 border-yellow-200"
+                                                : "bg-cyan-50 text-cyan-800 border-cyan-200"
+                                            }`}
+                                            title="Highlight tag from editor"
+                                          >
+                                            {hl.text}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                              </div>
+                                </div>
 
-                               <div className="flex flex-col space-y-1 text-[10px] shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => handlePrintSavedPdf(doc)}
-                                  className="text-red-700 hover:text-red-900 flex items-center space-x-0.5 border border-red-200 dark:border-red-900 rounded px-1.5 py-0.5 bg-red-50 dark:bg-red-950/20 cursor-pointer font-semibold transition"
-                                  title="Export format as PDF printable"
-                                >
-                                  <Download className="h-3 w-3 text-red-700" />
-                                  <span>Export PDF</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => downloadTextData(doc.title, doc.content, doc.type)}
-                                  className="text-stone-500 hover:text-stone-700 flex items-center space-x-0.5 border border-stone-200 rounded px-1.5 py-0.5 bg-white cursor-pointer transition"
-                                >
-                                  <FileText className="h-3 w-3" />
-                                  <span>Get TXT</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDocumentToDelete({ id: doc.id, title: doc.title });
-                                    setDeleteModalOpen(true);
-                                  }}
-                                  className="text-stone-400 hover:text-rose-700 font-medium tracking-wide cursor-pointer text-center text-[9px] pt-1 transition"
-                                >
-                                  Delete
-                                </button>
+                                <div className="flex flex-col space-y-1 text-[10px] shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleExportVaultSummariesPdf([doc])}
+                                    className="text-white bg-red-700 hover:bg-red-800 flex items-center justify-center space-x-1 rounded px-2 py-1 cursor-pointer font-semibold transition"
+                                    title="Download this saved summary as a clean PDF file"
+                                  >
+                                    <Download className="h-3 w-3" />
+                                    <span>Export PDF</span>
+                                  </button>
+                                  {!doc.content.startsWith("data:") && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleLoadVaultDocToEditor(doc)}
+                                      className="text-stone-700 hover:text-stone-900 flex items-center justify-center space-x-1 border border-stone-200 rounded px-2 py-0.5 bg-white cursor-pointer font-medium transition"
+                                      title="Open in Writer Editor and Live Preview"
+                                    >
+                                      <Eye className="h-3 w-3" />
+                                      <span>Open</span>
+                                    </button>
+                                  )}
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handlePrintSavedPdf(doc)}
+                                      className="flex-1 text-stone-500 hover:text-stone-700 flex items-center justify-center space-x-0.5 border border-stone-200 rounded px-1.5 py-0.5 bg-white cursor-pointer transition"
+                                      title="Open print dialog"
+                                    >
+                                      <Printer className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => downloadTextData(doc.title, doc.content, doc.type)}
+                                      className="flex-1 text-stone-500 hover:text-stone-700 flex items-center justify-center space-x-0.5 border border-stone-200 rounded px-1.5 py-0.5 bg-white cursor-pointer transition"
+                                      title="Download raw text (.txt)"
+                                    >
+                                      <span>TXT</span>
+                                    </button>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDocumentToDelete({ id: doc.id, title: doc.title });
+                                      setDeleteModalOpen(true);
+                                    }}
+                                    className="text-stone-400 hover:text-rose-700 font-medium tracking-wide cursor-pointer text-center text-[9px] pt-0.5 transition"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     );

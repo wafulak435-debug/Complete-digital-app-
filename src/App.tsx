@@ -2627,10 +2627,15 @@ export default function App() {
             )}
 
             {currentView === "bible-school" && (
-              <BibleSchoolEnvironment
+              <LeadershipSchool
                 currentUser={currentUser}
                 onLogIn={handleLogIn}
-                onNavigate={navigateTo}
+                unlockedBadges={unlockedBadgeIds}
+                onUnlockBadge={handleUnlockBadge}
+                onNavigate={setCurrentView}
+                books={books}
+                onAddNewBookDoc={handleAddNewBook}
+                initialSchool="bible"
               />
             )}
 

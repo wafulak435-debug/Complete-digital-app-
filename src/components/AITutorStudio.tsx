@@ -55,6 +55,7 @@ export default function AITutorStudio({
   const [revealedSolutions, setRevealedSolutions] = useState<Record<number, boolean>>({});
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const ttsAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
   // Lesson History
@@ -88,6 +89,7 @@ export default function AITutorStudio({
 
     setIsLoading(true);
     setSavedSuccess(null);
+    setErrorNotice(null);
     setFollowUpAnswers([]);
 
     try {
@@ -119,18 +121,26 @@ Respond ONLY with valid, raw JSON (no markdown formatting, no code blocks) match
           message: promptText,
           model: "gemini-4-hydrogen",
           enableGoogleSearch: false,
-          systemInstruction: "You are the Zion Digital AI Master Tutor. You provide complete, pedagogical, beautiful, and deeply structured educational lessons.",
+          systemInstruction: "You are the Zion Digital AI Master Tutor. You provide complete, pedagogical, and deeply structured educational lessons.",
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorNotice(data?.error || `AI service returned status ${res.status}. Showing offline study guide.`);
+      }
       let parsed: any = null;
 
       if (data?.reply) {
         try {
-          const cleanText = data.reply.replace(/```json/g, "").replace(/```/g, "").trim();
-          parsed = JSON.parse(cleanText);
-        } catch (_) {}
+          const cleanText = String(data.reply).replace(/```json/gi, "").replace(/```/g, "").trim();
+          const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
+          parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleanText);
+        } catch {
+          if (res.ok) {
+            setErrorNotice("Received a non-structured AI response; showing offline study template.");
+          }
+        }
       }
 
       // High-quality fallback lesson if offline or json parse fail
@@ -222,8 +232,9 @@ Respond ONLY with valid, raw JSON (no markdown formatting, no code blocks) match
         prompt: `${newLesson.subject} (${newLesson.level})`,
         outputText: newLesson.revisionSummary,
       });
-    } catch (err) {
+    } catch (err: any) {
       console.error("AI Tutor lesson generation error:", err);
+      setErrorNotice(err?.message || "Unable to reach the Zion AI Tutor server. Please check your sign-in and connection.");
     } finally {
       setIsLoading(false);
     }
@@ -387,6 +398,15 @@ ${activeLesson.revisionSummary}
           </div>
         </div>
       </section>
+
+      {errorNotice && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 px-4 py-3 text-xs font-medium text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2">
+          <span>{errorNotice}</span>
+          <button type="button" onClick={() => setErrorNotice(null)} className="font-semibold underline cursor-pointer shrink-0">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 2. Topic & Level Configuration Form */}
       <section className="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
@@ -584,7 +604,7 @@ ${activeLesson.revisionSummary}
                   </p>
                   {concept.keyFormulaOrPoint && (
                     <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-amber-900 dark:text-amber-200 font-mono text-xs font-semibold">
-                      💡 {concept.keyFormulaOrPoint}
+                      Key Point: {concept.keyFormulaOrPoint}
                     </div>
                   )}
                 </div>

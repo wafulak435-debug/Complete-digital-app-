@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { Request, Response, NextFunction } from "express";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { BUILTIN_EXAM_ANSWER_KEYS } from "./examBank";
 
 export type AppRole = "main_admin" | "sub_admin" | "manager" | "tutor" | "member";
@@ -61,6 +62,7 @@ export interface AuditLogEntry {
     | "ADMIN_ACTION"
     | "ROLE_CHANGE"
     | "BOOK_ACTION"
+    | "EVANGELISM_ACTION"
     | "PAYMENT_CONFIRMATION"
     | "PAYMENT_INITIATION"
     | "ENROLLMENT_APPROVAL"
@@ -652,6 +654,25 @@ interface SecurityDatabaseState {
   schoolCourseClasses: Record<string, SchoolCourseClassRecord>;
   schoolCourseDiscussions: Record<string, SchoolDiscussionRecord>;
   schoolCourseAssignments: Record<string, SchoolAssignmentRecord>;
+  evangelismPosts: Record<string, {
+    id: string;
+    title: string;
+    speaker: string;
+    authorName: string;
+    authorEmail: string;
+    message: string;
+    category: "Gospel Message" | "Sermon" | "Testimony" | "Outreach Photo" | "Worship & Mission";
+    scripture?: string;
+    location?: string;
+    imageUrl?: string;
+    videoUrl?: string;
+    downloadUrl?: string;
+    duration?: string;
+    views: number;
+    likes: string[];
+    syncedToConnect: boolean;
+    createdAt: string;
+  }>;
 }
 
 function buildInitialState(): SecurityDatabaseState {
@@ -851,6 +872,7 @@ function buildInitialState(): SecurityDatabaseState {
     schoolCourseClasses: {},
     schoolCourseDiscussions: {},
     schoolCourseAssignments: {},
+    evangelismPosts: {},
   };
 }
 
@@ -905,6 +927,7 @@ function hydrateSecurityState(base: SecurityDatabaseState, raw: any): SecurityDa
     schoolCourseClasses: { ...(base.schoolCourseClasses || {}), ...(raw.schoolCourseClasses || {}) },
     schoolCourseDiscussions: { ...(base.schoolCourseDiscussions || {}), ...(raw.schoolCourseDiscussions || {}) },
     schoolCourseAssignments: { ...(base.schoolCourseAssignments || {}), ...(raw.schoolCourseAssignments || {}) },
+    evangelismPosts: { ...(base.evangelismPosts || {}), ...(raw.evangelismPosts || {}) },
   };
 }
 
@@ -1268,28 +1291,93 @@ export function getSupabaseServerStatus(): {
   jwksConfigured: boolean;
   missingEnvVars: string[];
 } {
+  const url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  const pubKey = String(
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      ""
+  ).trim();
+  const secretKey = String(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ""
+  ).trim();
+  const jwksUrl = String(process.env.SUPABASE_JWKS_URL || "").trim();
+
+  const hasUrl = Boolean(url && url.startsWith("http"));
+  const hasPublishableKey = Boolean(pubKey);
+  const hasSecretKey = Boolean(secretKey);
+  const missingEnvVars: string[] = [];
+  if (!hasUrl) missingEnvVars.push("SUPABASE_URL");
+  if (!hasPublishableKey) missingEnvVars.push("SUPABASE_PUBLISHABLE_KEY");
+  if (!hasSecretKey) missingEnvVars.push("SUPABASE_SECRET_KEY");
+
   return {
-    configured: false,
-    hasUrl: false,
-    hasPublishableKey: false,
-    hasSecretKey: false,
-    jwksConfigured: false,
-    missingEnvVars: [],
+    configured: hasUrl && (hasPublishableKey || hasSecretKey),
+    hasUrl,
+    hasPublishableKey,
+    hasSecretKey,
+    jwksConfigured: Boolean(jwksUrl || hasUrl),
+    missingEnvVars,
   };
 }
 
-export function createSupabaseServerUserClient(_accessToken: string) {
-  return null;
+let cachedSupabaseAdmin: SupabaseClient | null = null;
+
+export function createSupabaseServerUserClient(accessToken: string): SupabaseClient | null {
+  const status = getSupabaseServerStatus();
+  if (!status.hasUrl || !status.hasPublishableKey) return null;
+  const url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  const pubKey = String(
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      ""
+  ).trim();
+  return createSupabaseClient(url, pubKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+  });
 }
 
-export function createSupabaseServerAdminClient() {
-  return null;
+export function createSupabaseServerAdminClient(): SupabaseClient | null {
+  const status = getSupabaseServerStatus();
+  if (!status.hasUrl || !status.hasSecretKey) return null;
+  if (!cachedSupabaseAdmin) {
+    const url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+    const secretKey = String(
+      process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ""
+    ).trim();
+    cachedSupabaseAdmin = createSupabaseClient(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return cachedSupabaseAdmin;
 }
 
 export async function verifySupabaseTokenWithServerSdk(
-  _token: string
+  token: string
 ): Promise<{ uid: string; email: string; name: string; source: "supabase" } | null> {
-  return null;
+  if (!token) return null;
+  try {
+    const admin = createSupabaseServerAdminClient();
+    const client = admin || createSupabaseServerUserClient(token);
+    if (!client) return null;
+    const { data, error } = await client.auth.getUser(token);
+    if (error || !data?.user?.email) return null;
+    return {
+      uid: data.user.id,
+      email: data.user.email.toLowerCase(),
+      name:
+        String(data.user.user_metadata?.full_name || data.user.user_metadata?.name || "") ||
+        data.user.email.split("@")[0] ||
+        "Member",
+      source: "supabase",
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function resolveRequestIdentity(req: Request): Promise<RequestIdentity | null> {

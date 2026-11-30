@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
-import type { AuthenticatedRequest } from "./security";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createSupabaseServerAdminClient, type AuthenticatedRequest } from "./security";
 
 export const SUPABASE_UPLOADS_BUCKET = "user-uploads";
 
@@ -17,14 +18,17 @@ const ALLOWED_BUCKET_MIMES = new Set([
   "application/pdf",
   "text/plain",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
 ]);
 
 export function isSupabaseAdminStorageEnabled(): boolean {
-  return false;
+  return Boolean(createSupabaseServerAdminClient());
 }
 
-export function getSupabaseStorageAdminClient(): any {
-  return null;
+export function getSupabaseStorageAdminClient(): SupabaseClient | null {
+  return createSupabaseServerAdminClient();
 }
 
 export async function ensureSupabaseUploadsBucket(): Promise<{
@@ -32,7 +36,27 @@ export async function ensureSupabaseUploadsBucket(): Promise<{
   bucket: string;
   error?: string;
 }> {
-  return { ready: true, bucket: SUPABASE_UPLOADS_BUCKET };
+  const admin = createSupabaseServerAdminClient();
+  if (!admin) {
+    // Local disk vault fallback remains ready even without remote Supabase Storage keys
+    return { ready: true, bucket: SUPABASE_UPLOADS_BUCKET };
+  }
+  try {
+    const { data: buckets, error: listErr } = await admin.storage.listBuckets();
+    if (listErr) {
+      return { ready: true, bucket: SUPABASE_UPLOADS_BUCKET, error: listErr.message };
+    }
+    const exists = Array.isArray(buckets) && buckets.some((b) => b.name === SUPABASE_UPLOADS_BUCKET);
+    if (!exists) {
+      await admin.storage.createBucket(SUPABASE_UPLOADS_BUCKET, {
+        public: false,
+        fileSizeLimit: 52428800,
+      });
+    }
+    return { ready: true, bucket: SUPABASE_UPLOADS_BUCKET };
+  } catch (err: any) {
+    return { ready: true, bucket: SUPABASE_UPLOADS_BUCKET, error: err?.message };
+  }
 }
 
 export function getSafeUserStorageFolder(identity: NonNullable<AuthenticatedRequest["identity"]>): string {
@@ -61,14 +85,32 @@ export async function mirrorBookFileToSupabase(
   ext: ".pdf" | ".docx",
   buffer: Buffer
 ): Promise<boolean> {
+  let saved = false;
   try {
     const filePath = path.join(VAULT_DIR, "books", `${bookId}${ext}`);
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, buffer);
-    return true;
+    saved = true;
   } catch {
-    return false;
+    saved = false;
   }
+
+  const admin = createSupabaseServerAdminClient();
+  if (admin) {
+    try {
+      await ensureSupabaseUploadsBucket();
+      const contentType =
+        ext === ".pdf"
+          ? "application/pdf"
+          : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      const { error } = await admin.storage
+        .from(SUPABASE_UPLOADS_BUCKET)
+        .upload(`books/${bookId}${ext}`, buffer, { contentType, upsert: true });
+      if (!error) saved = true;
+    } catch {}
+  }
+
+  return saved;
 }
 
 export async function downloadBookFileFromSupabase(
@@ -81,12 +123,32 @@ export async function downloadBookFileFromSupabase(
       return fs.readFileSync(filePath);
     }
   } catch {}
+
+  const admin = createSupabaseServerAdminClient();
+  if (admin) {
+    try {
+      const { data, error } = await admin.storage
+        .from(SUPABASE_UPLOADS_BUCKET)
+        .download(`books/${bookId}${ext}`);
+      if (!error && data) {
+        const arr = await data.arrayBuffer();
+        const buf = Buffer.from(arr);
+        try {
+          const diskPath = path.join(VAULT_DIR, "books", `${bookId}${ext}`);
+          fs.mkdirSync(path.dirname(diskPath), { recursive: true });
+          fs.writeFileSync(diskPath, buf);
+        } catch {}
+        return buf;
+      }
+    } catch {}
+  }
+
   return null;
 }
 
 export async function uploadVaultFileViaAdmin(params: {
   ownerFolder: string;
-  folder: "documents" | "images";
+  folder: "documents" | "images" | "evangelism";
   fileName: string;
   mimeType: string;
   buffer: Buffer;
@@ -105,12 +167,32 @@ export async function uploadVaultFileViaAdmin(params: {
   fs.mkdirSync(path.dirname(diskPath), { recursive: true });
   fs.writeFileSync(diskPath, params.buffer);
 
-  // Data URL for immediate preview
-  const dataUrl = `data:${mime};base64,${params.buffer.toString("base64")}`;
+  let signedUrl: string | null = null;
+  const admin = createSupabaseServerAdminClient();
+  if (admin) {
+    try {
+      await ensureSupabaseUploadsBucket();
+      const { error } = await admin.storage
+        .from(SUPABASE_UPLOADS_BUCKET)
+        .upload(objectPath, params.buffer, { contentType: mime, upsert: true });
+      if (!error) {
+        const { data: signedData } = await admin.storage
+          .from(SUPABASE_UPLOADS_BUCKET)
+          .createSignedUrl(objectPath, 3600);
+        if (signedData?.signedUrl) {
+          signedUrl = signedData.signedUrl;
+        }
+      }
+    } catch {}
+  }
+
+  if (!signedUrl) {
+    signedUrl = `data:${mime};base64,${params.buffer.toString("base64")}`;
+  }
 
   return {
     path: objectPath,
-    signedUrl: dataUrl,
+    signedUrl,
   };
 }
 
@@ -124,6 +206,30 @@ export async function listVaultFilesViaAdmin(ownerFolder: string) {
     createdAt: string;
     signedUrl?: string;
   }> = [];
+  const seenPaths = new Set<string>();
+
+  const admin = createSupabaseServerAdminClient();
+  if (admin) {
+    try {
+      for (const folder of folders) {
+        const { data } = await admin.storage.from(SUPABASE_UPLOADS_BUCKET).list(`${ownerFolder}/${folder}`, { limit: 100 });
+        if (Array.isArray(data)) {
+          for (const item of data) {
+            if (!item.name || item.name.startsWith(".")) continue;
+            const relPath = `${ownerFolder}/${folder}/${item.name}`;
+            seenPaths.add(relPath);
+            collected.push({
+              name: item.name,
+              path: relPath,
+              size: Number(item.metadata?.size || 0),
+              mimeType: String(item.metadata?.mimetype || "application/octet-stream"),
+              createdAt: item.created_at || new Date().toISOString(),
+            });
+          }
+        }
+      }
+    } catch {}
+  }
 
   for (const folder of folders) {
     const dir = path.join(VAULT_DIR, ownerFolder, folder);
@@ -132,9 +238,10 @@ export async function listVaultFilesViaAdmin(ownerFolder: string) {
     const files = fs.readdirSync(dir);
     for (const file of files) {
       if (file.startsWith(".")) continue;
+      const relPath = `${ownerFolder}/${folder}/${file}`;
+      if (seenPaths.has(relPath)) continue;
       const fullDisk = path.join(dir, file);
       const stat = fs.statSync(fullDisk);
-      const relPath = `${ownerFolder}/${folder}/${file}`;
       const ext = path.extname(file).toLowerCase();
       const mime =
         ext === ".pdf"
@@ -160,7 +267,17 @@ export async function listVaultFilesViaAdmin(ownerFolder: string) {
   return collected;
 }
 
-export async function getVaultSignedUrlViaAdmin(objectPath: string, _expiresInSeconds = 3600): Promise<string | null> {
+export async function getVaultSignedUrlViaAdmin(objectPath: string, expiresInSeconds = 3600): Promise<string | null> {
+  const admin = createSupabaseServerAdminClient();
+  if (admin) {
+    try {
+      const { data, error } = await admin.storage
+        .from(SUPABASE_UPLOADS_BUCKET)
+        .createSignedUrl(objectPath, expiresInSeconds);
+      if (!error && data?.signedUrl) return data.signedUrl;
+    } catch {}
+  }
+
   const diskPath = path.join(VAULT_DIR, objectPath);
   if (!fs.existsSync(diskPath)) return null;
 
@@ -184,14 +301,21 @@ export async function getVaultSignedUrlViaAdmin(objectPath: string, _expiresInSe
 }
 
 export async function deleteVaultFileViaAdmin(objectPath: string): Promise<boolean> {
+  let deleted = true;
+  const admin = createSupabaseServerAdminClient();
+  if (admin) {
+    try {
+      await admin.storage.from(SUPABASE_UPLOADS_BUCKET).remove([objectPath]);
+    } catch {}
+  }
+
   const diskPath = path.join(VAULT_DIR, objectPath);
   if (fs.existsSync(diskPath)) {
     try {
       fs.unlinkSync(diskPath);
-      return true;
     } catch {
-      return false;
+      deleted = false;
     }
   }
-  return true;
+  return deleted;
 }

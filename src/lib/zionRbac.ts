@@ -10,6 +10,8 @@ import {
   PrayerRequestItem,
   PaymentSettingsConfig,
 } from "../types";
+import bookstoreVolumesImg from "../assets/images/slide_bookstore_volumes_1795421934714.jpg";
+import bibleSchoolImg from "../assets/images/slide_bible_school_1795421934851.jpg";
 
 export const APP_OWNER_EMAILS = [
   "wafulak435@gmail.com",
@@ -191,7 +193,7 @@ export const SEED_BOOKS: Book[] = [
     price: 1200,
     category: "Leadership",
     description: "A foundational text on servant leadership and community transformation.",
-    coverImage: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80",
+    coverImage: bookstoreVolumesImg,
     fileSize: "4.8MB",
     pages: 240,
     publishedDate: "2026-01-15",
@@ -212,7 +214,7 @@ export const SEED_BOOKS: Book[] = [
     price: 1450,
     category: "Religion",
     description: "Comprehensive seminary textbook guiding scholars through inductive Bible study.",
-    coverImage: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=600&q=80",
+    coverImage: bibleSchoolImg,
     fileSize: "6.2MB",
     pages: 320,
     publishedDate: "2026-02-10",

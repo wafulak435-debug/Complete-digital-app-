@@ -726,7 +726,7 @@ export default function VirtualTourCarousel({
                     type="url"
                     value={formUrl}
                     onChange={(e) => setFormUrl(e.target.value)}
-                    placeholder="https://images.unsplash.com/... or data:image/..."
+                    placeholder="https://your-campus-image-url.com/photo.jpg or data:image/..."
                     className="flex-1 rounded-xl border border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono"
                   />
                   <label className="px-3 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 border border-stone-300 dark:border-slate-700 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
