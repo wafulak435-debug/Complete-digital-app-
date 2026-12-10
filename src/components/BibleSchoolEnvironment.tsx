@@ -1,12 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
-  BookOpen, Cross, Sparkles, Search, Bookmark, BookmarkCheck,
-  CheckCircle2, Award, Clock, HelpCircle, FileText, Video,
-  ChevronRight, ArrowRight, Download, PenTool, Share2, Layers,
-  Shield, Heart, Users, Compass, Flame, Save, RefreshCw
+  BookOpen, Cross, Search, BookmarkCheck,
+  CheckCircle2, Download, Save, RotateCcw, ArrowRight
 } from "lucide-react";
-import { User, Book } from "../types";
-import { BIBLE_LESSONS, PREBUILT_LESSONS } from "../schoolCurriculum";
+import { User } from "../types";
+import { exportPDF } from "../lib/docExporter";
 
 interface BibleSchoolEnvironmentProps {
   currentUser: User | null;
@@ -415,11 +413,11 @@ const BIBLE_TRACKS: BibleTrack[] = [
 
 export default function BibleSchoolEnvironment({
   currentUser,
-  onLogIn,
   onNavigate,
 }: BibleSchoolEnvironmentProps) {
   const [selectedTrackId, setSelectedTrackId] = useState<string>("old_testament");
-  const [activeTab, setActiveTab] = useState<"syllabus" | "reader" | "quiz" | "notes">("syllabus");
+  const [trackSearch, setTrackSearch] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<"syllabus" | "quiz" | "notes">("syllabus");
 
   // Track progress
   const [completedTopicIds, setCompletedTopicIds] = useState<string[]>(() => {
@@ -431,41 +429,63 @@ export default function BibleSchoolEnvironment({
   });
 
   // Saved Devotional Verses
-  const [savedVerses, setSavedVerses] = useState<{ book: string; chapter: number; verse: number; text: string; note?: string }[]>(() => {
+  const [savedVerses] = useState<{ book: string; chapter: number; verse: number; text: string; note?: string }[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("ZION_SAVED_VERSES") || "[]");
+      const parsed = JSON.parse(localStorage.getItem("ZION_SAVED_VERSES") || "[]");
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     } catch {
-      return [
-        {
-          book: "John",
-          chapter: 3,
-          verse: 16,
-          text: "For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life.",
-          note: "Foundational promise of unconditional love and eternal redemption."
-        },
-        {
-          book: "Proverbs",
-          chapter: 3,
-          verse: 5,
-          text: "Trust in the LORD with all your heart and lean not on your own understanding; in all your ways submit to him, and he will make your paths straight.",
-          note: "Guidance for leadership decisions across Bungoma."
-        }
-      ];
+      // fall through to defaults
     }
+    return [
+      {
+        book: "John",
+        chapter: 3,
+        verse: 16,
+        text: "For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life.",
+        note: "Foundational promise of unconditional love and eternal redemption."
+      },
+      {
+        book: "Proverbs",
+        chapter: 3,
+        verse: 5,
+        text: "Trust in the LORD with all your heart and lean not on your own understanding; in all your ways submit to him, and he will make your paths straight.",
+        note: "Guidance for leadership decisions across Bungoma."
+      }
+    ];
   });
 
   // Study Notebook State
   const [personalStudyNotes, setPersonalStudyNotes] = useState<string>(() => {
-    return localStorage.getItem("ZION_BIBLE_STUDY_NOTEBOOK") || "Zion Digital Bible School - Personal Study Journal\n\nDate: " + new Date().toLocaleDateString() + "\nTrack: Biblical Hermeneutics\nReflection: As ministers of the Gospel, we must handle the Word of truth with reverence and precision.";
+    return (
+      localStorage.getItem("ZION_BIBLE_STUDY_NOTEBOOK") ||
+      "Zion Digital Bible School - Personal Study Journal\n\nDate: " +
+        new Date().toLocaleDateString() +
+        "\nTrack: Biblical Hermeneutics\nReflection: As ministers of the Gospel, we must handle the Word of truth with reverence and precision."
+    );
   });
   const [notesSaveStatus, setNotesSaveStatus] = useState(false);
 
   // Quiz state
-  const [activeQuizIndex, setActiveQuizIndex] = useState(0);
   const [selectedQuizAnswers, setSelectedQuizAnswers] = useState<Record<number, number>>({});
   const [quizScore, setQuizScore] = useState<number | null>(null);
 
   const selectedTrack = BIBLE_TRACKS.find((t) => t.id === selectedTrackId) || BIBLE_TRACKS[0];
+  const filteredTracks = BIBLE_TRACKS.filter(
+    (t) =>
+      !trackSearch.trim() ||
+      t.title.toLowerCase().includes(trackSearch.toLowerCase()) ||
+      t.code.toLowerCase().includes(trackSearch.toLowerCase()) ||
+      t.description.toLowerCase().includes(trackSearch.toLowerCase())
+  );
+
+  const totalSeminaryModules = BIBLE_TRACKS.reduce((sum, t) => sum + t.modules.length, 0);
+  const completedSeminaryModules = BIBLE_TRACKS.reduce(
+    (sum, t) =>
+      sum + t.modules.filter((_, idx) => completedTopicIds.includes(`${t.id}_mod_${idx}`)).length,
+    0
+  );
+  const progressPct =
+    totalSeminaryModules > 0 ? Math.round((completedSeminaryModules / totalSeminaryModules) * 100) : 0;
 
   const handleToggleTopicCompletion = (topicId: string) => {
     setCompletedTopicIds((prev) => {
@@ -482,8 +502,9 @@ export default function BibleSchoolEnvironment({
     setTimeout(() => setNotesSaveStatus(false), 2500);
   };
 
-  const handleQuizAnswer = (optionIdx: number) => {
-    setSelectedQuizAnswers((prev) => ({ ...prev, [activeQuizIndex]: optionIdx }));
+  const handleQuizAnswer = (qIdx: number, optionIdx: number) => {
+    if (quizScore !== null) return;
+    setSelectedQuizAnswers((prev) => ({ ...prev, [qIdx]: optionIdx }));
   };
 
   const handleSubmitQuiz = () => {
@@ -494,6 +515,33 @@ export default function BibleSchoolEnvironment({
       }
     });
     setQuizScore(Math.round((score / selectedTrack.quiz.length) * 100));
+  };
+
+  const handleResetQuiz = () => {
+    setSelectedQuizAnswers({});
+    setQuizScore(null);
+  };
+
+  const handleExportTrackPdf = () => {
+    const content = [
+      `Course Code: ${selectedTrack.code}`,
+      `Duration: ${selectedTrack.duration} | Topics: ${selectedTrack.topicsCount}`,
+      `Scholar: ${currentUser?.name || "Zion Seminary Scholar"}`,
+      "",
+      `Overview: ${selectedTrack.description}`,
+      "",
+      ...selectedTrack.modules.flatMap((mod, idx) => [
+        `## Module ${idx + 1}: ${mod.title}`,
+        `Scriptures: ${mod.scriptures}`,
+        "",
+        mod.notes,
+        "",
+        "Key Competencies:",
+        ...mod.keyPoints.map((pt) => `- ${pt}`),
+        ""
+      ]),
+    ].join("\n");
+    exportPDF(`${selectedTrack.code} - ${selectedTrack.title}`, content);
   };
 
   return (
@@ -528,13 +576,35 @@ export default function BibleSchoolEnvironment({
         </div>
       </section>
 
-      {/* 2. Track Navigation Pills */}
-      <div className="space-y-2">
-        <p className="text-[11px] font-mono font-bold uppercase text-slate-500 tracking-wider">
-          Select Specialized Biblical Track (11 Divisions)
-        </p>
+      {/* 2. Track Search, Progress & Navigation */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <p className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider">
+              Select Specialized Biblical Track (11 Divisions)
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              Seminary Mastery: <strong>{completedSeminaryModules}/{totalSeminaryModules}</strong> modules studied ({progressPct}%)
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={trackSearch}
+              onChange={(e) => setTrackSearch(e.target.value)}
+              placeholder="Filter Bible tracks..."
+              className="w-full rounded-xl border border-stone-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-[#155EEF]"
+            />
+          </div>
+        </div>
+
+        <div className="w-full h-1.5 rounded-full bg-stone-200 dark:bg-slate-800 overflow-hidden">
+          <div className="h-full bg-[#155EEF] transition-all duration-300" style={{ width: `${progressPct}%` }} />
+        </div>
+
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-          {BIBLE_TRACKS.map((track) => {
+          {filteredTracks.map((track) => {
             const isSelected = track.id === selectedTrackId;
             return (
               <button
@@ -542,73 +612,86 @@ export default function BibleSchoolEnvironment({
                 type="button"
                 onClick={() => {
                   setSelectedTrackId(track.id);
-                  setActiveQuizIndex(0);
                   setSelectedQuizAnswers({});
                   setQuizScore(null);
                 }}
                 className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer border ${
                   isSelected
-                    ? "bg-[#0B254D] text-white border-[#F5B82E] shadow-sm font-bold scale-[1.02]"
+                    ? "bg-[#0B254D] text-white border-[#F5B82E] shadow-sm font-bold"
                     : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-stone-200 dark:border-slate-800 hover:border-[#155EEF]"
                 }`}
               >
-                <span>{track.icon}</span>
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10">{track.icon}</span>
                 <span className="truncate max-w-[180px]">{track.title}</span>
               </button>
             );
           })}
+          {filteredTracks.length === 0 && (
+            <span className="text-xs text-slate-500 italic py-1">No matching Bible tracks found.</span>
+          )}
         </div>
       </div>
 
       {/* 3. Track Details Header Card */}
       <section className="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 dark:border-slate-800 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-stone-200 dark:border-slate-800 pb-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-2 py-0.5 rounded bg-[#155EEF] text-white text-[10px] font-mono font-bold">
                 {selectedTrack.code}
               </span>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                 Duration: {selectedTrack.duration} &middot; {selectedTrack.topicsCount} Topics
               </span>
             </div>
             <h3 className="font-display text-xl font-bold text-[#0B254D] dark:text-white">
-              {selectedTrack.icon} {selectedTrack.title}
+              {selectedTrack.title}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               {selectedTrack.description}
             </p>
           </div>
 
-          {/* Sub-tab switcher */}
-          <div className="flex rounded-xl bg-stone-100 dark:bg-slate-800 p-1 text-xs font-bold shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveTab("syllabus")}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                activeTab === "syllabus" ? "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-white shadow-xs" : "text-slate-500 hover:text-slate-900"
-              }`}
+              onClick={handleExportTrackPdf}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold transition cursor-pointer"
             >
-              Study Modules
+              <Download className="h-3.5 w-3.5" />
+              <span>Download Track PDF</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("quiz")}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                activeTab === "quiz" ? "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-white shadow-xs" : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              Track Quiz
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("notes")}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                activeTab === "notes" ? "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-white shadow-xs" : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              Study Journal
-            </button>
+
+            {/* Sub-tab switcher */}
+            <div className="flex rounded-xl bg-stone-100 dark:bg-slate-800 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setActiveTab("syllabus")}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  activeTab === "syllabus" ? "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-white shadow-xs" : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Study Modules
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("quiz")}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  activeTab === "quiz" ? "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-white shadow-xs" : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Track Quiz
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("notes")}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  activeTab === "notes" ? "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-white shadow-xs" : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Study Journal
+              </button>
+            </div>
           </div>
         </div>
 
@@ -701,18 +784,26 @@ export default function BibleSchoolEnvironment({
                   {q.options.map((opt, optIdx) => {
                     const isChosen = selectedQuizAnswers[qIdx] === optIdx;
                     const isCorrect = q.correctIndex === optIdx;
+                    let btnClass =
+                      "bg-white dark:bg-slate-900 border-stone-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-[#155EEF]";
+                    if (quizScore !== null) {
+                      if (isCorrect) {
+                        btnClass = "bg-emerald-600 text-white border-emerald-600 font-bold";
+                      } else if (isChosen) {
+                        btnClass = "bg-rose-600 text-white border-rose-600 font-bold";
+                      }
+                    } else if (isChosen) {
+                      btnClass = "bg-[#155EEF] text-white border-[#155EEF] font-bold";
+                    }
                     return (
                       <button
                         key={optIdx}
                         type="button"
-                        onClick={() => handleQuizAnswer(optIdx)}
-                        className={`p-3 rounded-xl border text-left text-xs transition cursor-pointer ${
-                          isChosen
-                            ? "bg-[#155EEF] text-white border-[#155EEF] font-bold"
-                            : "bg-white dark:bg-slate-900 border-stone-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-[#155EEF]"
-                        }`}
+                        disabled={quizScore !== null}
+                        onClick={() => handleQuizAnswer(qIdx, optIdx)}
+                        className={`p-3 rounded-xl border text-left text-xs transition cursor-pointer disabled:cursor-default ${btnClass}`}
                       >
-                        <span className="font-mono font-bold mr-2 text-[11px] opacity-70">
+                        <span className="font-mono font-bold mr-2 text-[11px] opacity-80">
                           {["A", "B", "C", "D"][optIdx]}.
                         </span>
                         <span>{opt}</span>
@@ -722,27 +813,42 @@ export default function BibleSchoolEnvironment({
                 </div>
 
                 {quizScore !== null && (
-                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-mono">
-                    ✓ Scripture Reference: {q.scriptureRef}
+                  <p className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 font-mono">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>Scripture Reference: {q.scriptureRef}</span>
                   </p>
                 )}
               </div>
             ))}
 
-            <button
-              type="button"
-              onClick={handleSubmitQuiz}
-              className="mt-4 px-5 py-2.5 rounded-xl bg-[#0B254D] hover:bg-[#155EEF] text-white font-bold text-xs transition cursor-pointer shadow-xs"
-            >
-              Submit Quiz for Grading
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              {quizScore === null ? (
+                <button
+                  type="button"
+                  onClick={handleSubmitQuiz}
+                  disabled={Object.keys(selectedQuizAnswers).length < selectedTrack.quiz.length}
+                  className="px-5 py-2.5 rounded-xl bg-[#0B254D] hover:bg-[#155EEF] text-white font-bold text-xs transition cursor-pointer shadow-xs disabled:opacity-45"
+                >
+                  Submit Quiz for Grading
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResetQuiz}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-xs transition cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Retake Track Quiz</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {/* Tab Content: Personal Study Journal */}
         {activeTab === "notes" && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="font-display text-sm font-bold text-[#0B254D] dark:text-white">
                   Personal Scripture Study Journal
@@ -752,10 +858,10 @@ export default function BibleSchoolEnvironment({
               <button
                 type="button"
                 onClick={handleSaveNotes}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white text-xs font-bold transition cursor-pointer shadow-xs shrink-0"
               >
                 <Save className="h-3.5 w-3.5" />
-                <span>{notesSaveStatus ? "Saved!" : "Save Journal"}</span>
+                <span>{notesSaveStatus ? "Saved" : "Save Journal"}</span>
               </button>
             </div>
 
@@ -772,7 +878,7 @@ export default function BibleSchoolEnvironment({
 
       {/* 4. Saved Devotional Scripture Wall */}
       <section className="rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h4 className="font-display text-sm font-bold text-[#0B254D] dark:text-white flex items-center gap-2">
             <BookmarkCheck className="h-4 w-4 text-[#F5B82E]" />
             <span>Saved Devotional Verses ({savedVerses.length})</span>
@@ -781,9 +887,10 @@ export default function BibleSchoolEnvironment({
             <button
               type="button"
               onClick={() => onNavigate("devotional")}
-              className="text-xs font-bold text-[#155EEF] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#155EEF] hover:underline cursor-pointer"
             >
-              Open 66-Book Bible Reader &rarr;
+              <span>Open 66-Book Bible Reader</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
         </div>

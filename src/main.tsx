@@ -35,11 +35,11 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
     if (window.location.protocol === "http:" || window.location.protocol === "https:") {
       navigator.serviceWorker.register("/sw.js")
         .then((registration) => {
-          console.log("🔒 Wafula reads offline service worker registered successfully:", registration.scope);
+          console.log("Wafula reads offline service worker registered successfully:", registration.scope);
         })
         .catch((error) => {
           // Suppress redirect or MIME errors gracefully in cloud preview iframe environments
-          console.log("ℹ️ Service worker bypassed (preview environment redirect check):", error?.message || error);
+          console.log("Service worker bypassed (preview environment redirect check):", error?.message || error);
         });
     }
   });

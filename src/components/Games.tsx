@@ -1,6 +1,39 @@
 import React, { useState, useEffect } from "react";
 import { GameScore } from "../types";
-import { Trophy, RefreshCw, Star, Play, HelpCircle, Flame, CheckCircle2, XCircle } from "lucide-react";
+import {
+  Trophy,
+  RefreshCw,
+  Star,
+  Play,
+  HelpCircle,
+  Flame,
+  CheckCircle2,
+  XCircle,
+  BookOpen,
+  Type,
+  Calculator,
+  Target,
+  Cross,
+  Compass,
+  Grid,
+  Car,
+  Zap,
+  Camera,
+  Rocket,
+  MapPin,
+  ParkingSquare,
+  ShieldAlert,
+  Heart,
+  Droplets,
+  Coins,
+  Tent,
+  CloudLightning,
+  Flag,
+  Bike,
+  Gauge,
+  ArrowLeft,
+  ArrowRight
+} from "lucide-react";
 import { NeonSnakeGame, WebcamBubbleShooter, RetroSynthwaveRunner, ZionTerrainDriverGame, ZionPrecisionCarParkerGame, BungomaSoccerChallengeGame } from "./ZionAdventureGames";
 import EndlessTempleRunGame from "./EndlessTempleRun";
 
@@ -101,124 +134,124 @@ export default function Games({ onUnlockBadge }: GamesProps) {
           {/* 1. Trivia Game */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">📚</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-700"><BookOpen className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Book Trivia</h3>
               <p className="text-xs text-neutral-500 mt-1">Test your high-level knowledge of books, authors, and Kenya's leadership history.</p>
             </div>
             <div className="border-t border-stone-100 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "trivia")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("trivia")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800">Play Now</button>
+              <button onClick={() => setActiveGame("trivia")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 2. Word Scramble */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🔤</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Type className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Word Scramble</h3>
               <p className="text-xs text-neutral-500 mt-1">Unscramble leadership and popular literary keywords as fast as you can.</p>
             </div>
             <div className="border-t border-stone-100 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "scramble")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("scramble")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800">Play Now</button>
+              <button onClick={() => setActiveGame("scramble")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 3. Speed Math */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🧮</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Calculator className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Speed Math</h3>
               <p className="text-xs text-neutral-500 mt-1">Solve mathematical problem equations in a high-speed countdown simulation.</p>
             </div>
             <div className="border-t border-stone-100 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "speed")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("speed")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800">Play Now</button>
+              <button onClick={() => setActiveGame("speed")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 4. Hangman */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🎯</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-700"><Target className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Hangman</h3>
               <p className="text-xs text-neutral-500 mt-1">Guess hidden literature characters, cities, and concepts letter by letter.</p>
             </div>
             <div className="border-t border-stone-100 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "hangman")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("hangman")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800">Play Now</button>
+              <button onClick={() => setActiveGame("hangman")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 5. Bible Quiz */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">✝️</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-800"><Cross className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Bible Scholar Quiz</h3>
               <p className="text-xs text-neutral-500 mt-1">Deepen your study of scriptures, devotional versions, and historical accounts.</p>
             </div>
             <div className="border-t border-stone-100 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "bible")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("bible")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800">Play Now</button>
+              <button onClick={() => setActiveGame("bible")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 6. Leadership Maze */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🧗</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-stone-100 text-stone-700"><Compass className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Bungoma Leadership Safari</h3>
               <p className="text-xs text-neutral-500 mt-1">Manage limited assets and take core choices to lead your caravan to success.</p>
             </div>
             <div className="border-t border-stone-100 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "maze")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("maze")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800">Play Now</button>
+              <button onClick={() => setActiveGame("maze")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 7. Memory Match */}
           <div className="rounded-2xl border border-[#e4dfd7] bg-[#f9f8f6] p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🃏</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-stone-200/80 text-stone-800"><Grid className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Book Match</h3>
-              <p className="text-xs text-neutral-500 mt-1">Pick and flip emoji-labeled cards to match corresponding literary genres.</p>
+              <p className="text-xs text-neutral-500 mt-1">Pick and flip genre-coded cards to match corresponding literary categories.</p>
             </div>
             <div className="border-t border-[#e4dfd7] pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "memory")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("memory")} className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-950">Play Now</button>
+              <button onClick={() => setActiveGame("memory")} className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-950 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 8. Highway Driving Simulator */}
           <div className="rounded-2xl border border-red-200 bg-red-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">3️⃣</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-700"><Car className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Bungoma Highway Driving</h3>
               <p className="text-xs text-neutral-500 mt-1">Drive a Bicycle, Car, or Motorbike on the highway! Dodge obstacles and collect scores.</p>
             </div>
             <div className="border-t border-red-200 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "driving")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("driving")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800">Play Now</button>
+              <button onClick={() => setActiveGame("driving")} className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 9. Neon Snake Game */}
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🐍</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Zap className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Neon Snake Arena</h3>
               <p className="text-xs text-neutral-500 mt-1">Collect glowing energy orbs to dominate the neon grid against AI opponents in real-time.</p>
             </div>
             <div className="border-t border-emerald-200 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "neon-snake")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("neon-snake")} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">Play Now</button>
+              <button onClick={() => setActiveGame("neon-snake")} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 inline-flex items-center gap-1"><Play className="h-3 w-3" /><span>Play Now</span></button>
             </div>
           </div>
 
           {/* 10. Webcam Bubble Shooter with Gemini Co-Pilot */}
           <div className="rounded-2xl border border-sky-200 bg-sky-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">📸</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Camera className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Webcam Bubble Shooter</h3>
               <p className="text-xs text-neutral-500 mt-1">Activate your webcam and let Gemini analyze the board vectors to suggest high-impact bouncing shots.</p>
             </div>
@@ -231,7 +264,7 @@ export default function Games({ onUnlockBadge }: GamesProps) {
           {/* 12. Retro Cosmic Space Runner */}
           <div className="rounded-2xl border border-purple-200 bg-purple-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🚀</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700"><Rocket className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Synthwave Space Runner</h3>
               <p className="text-xs text-neutral-500 mt-1">Dash through a neon cosmos corridor at breakneck speeds, dodging asteroids and capturing fuel prisms.</p>
             </div>
@@ -244,20 +277,20 @@ export default function Games({ onUnlockBadge }: GamesProps) {
           {/* 13. Multi-Terrain highway Driver */}
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🏜️</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><MapPin className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Zion Highway Driver</h3>
               <p className="text-xs text-neutral-500 mt-1">Drive through Urban City Streets, Rural Bush Tracks or Plain Savanna Highlands on diverse engines!</p>
             </div>
             <div className="border-t border-indigo-200 pt-3 mt-4 flex items-center justify-between">
               <span className="text-xs text-stone-500 font-mono">High Score: {scores.find((s) => s.gameId === "terrain-driver")?.highScore || 0} pts</span>
-              <button onClick={() => setActiveGame("terrain-driver")} className="rounded-lg bg-indigo-650 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700">Go Drive</button>
+              <button onClick={() => setActiveGame("terrain-driver")} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700">Go Drive</button>
             </div>
           </div>
 
           {/* 14. Precision Car Parker */}
           <div className="rounded-2xl border border-amber-200 bg-amber-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🅿️</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><ParkingSquare className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Valet Parking Challenge</h3>
               <p className="text-xs text-neutral-500 mt-1">Maneuver, steer, and parallel park in narrow valet spots through infinite levels of blockades.</p>
             </div>
@@ -270,7 +303,7 @@ export default function Games({ onUnlockBadge }: GamesProps) {
           {/* 15. Bungoma Soccer Cup */}
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">⚽</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Trophy className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Bungoma Soccer Cup</h3>
               <p className="text-xs text-neutral-500 mt-1">Dribble bypass sliding defense lines, aim, and execute penalty strikes to score goalposts!</p>
             </div>
@@ -283,7 +316,7 @@ export default function Games({ onUnlockBadge }: GamesProps) {
           {/* 16. Endless Temple Run */}
           <div className="rounded-2xl border border-orange-200 bg-orange-50/5 p-5 flex flex-col justify-between">
             <div>
-              <span className="text-3xl">🏃‍♂️</span>
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-5 w-5" /></span>
               <h3 className="font-display text-lg font-bold text-stone-900 mt-2">Endless Temple Run</h3>
               <p className="text-xs text-neutral-500 mt-1">Sprint infinitely through Auburn Canyons or Rural Green Jungles, jumping, sliding, and dodging wild boulders!</p>
             </div>
@@ -390,7 +423,7 @@ function WordScrambleGame({ onCompleted }: { onCompleted: (points: number) => vo
   const handleGuess = () => {
     if (guess.toUpperCase().trim() === scrambledList[idx].original) {
       setScore((s) => s + 15);
-      setMsg("✅ That is correct! Crucial word unlocked.");
+      setMsg("Correct! Crucial word unlocked.");
       setTimeout(() => {
         setGuess("");
         setMsg("");
@@ -402,7 +435,7 @@ function WordScrambleGame({ onCompleted }: { onCompleted: (points: number) => vo
         }
       }, 1500);
     } else {
-      setMsg("❌ Not quite. Double-check your character placement!");
+      setMsg("Not quite. Double-check your character placement.");
     }
   };
 
@@ -569,16 +602,22 @@ function HangmanGame({ onCompleted }: { onCompleted: (points: number) => void })
       <h1 className="font-display text-4xl font-extrabold tracking-widest text-[#1c1917] mt-4">{renderHidden()}</h1>
 
       {isWon && (
-        <div className="rounded-xl bg-green-50 p-4 text-xs font-bold text-green-800">
-          🎉 Incredible! You guessed the keyword "{word}" perfectly. Earned +40 pts!
-          <button onClick={handleReset} className="block mx-auto mt-2 rounded bg-green-600 px-3 py-1 text-white">Play Again</button>
+        <div className="rounded-xl bg-green-50 p-4 text-xs font-bold text-green-800 space-y-2">
+          <div className="flex items-center justify-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
+            <span>Incredible! You guessed the keyword "{word}" perfectly. Earned +40 pts!</span>
+          </div>
+          <button onClick={handleReset} className="inline-flex items-center gap-1 rounded bg-green-600 px-3 py-1 text-white"><RefreshCw className="h-3 w-3" /><span>Play Again</span></button>
         </div>
       )}
 
       {isLost && (
-        <div className="rounded-xl bg-red-50 p-4 text-xs font-bold text-red-800">
-          💀 Game Over! The hidden keyword was "{word}".
-          <button onClick={handleReset} className="block mx-auto mt-2 rounded bg-red-600 px-3 py-1 text-white">Restart Game</button>
+        <div className="rounded-xl bg-red-50 p-4 text-xs font-bold text-red-800 space-y-2">
+          <div className="flex items-center justify-center gap-1.5">
+            <XCircle className="h-4 w-4 text-red-600 shrink-0" />
+            <span>Game Over! The hidden keyword was "{word}".</span>
+          </div>
+          <button onClick={handleReset} className="inline-flex items-center gap-1 rounded bg-red-600 px-3 py-1 text-white"><RefreshCw className="h-3 w-3" /><span>Restart Game</span></button>
         </div>
       )}
 
@@ -645,7 +684,10 @@ function BibleQuizGame({ onCompleted }: { onCompleted: (points: number) => void 
 
   return (
     <div className="py-4 space-y-4 max-w-lg mx-auto">
-      <h3 className="text-center font-display font-bold text-amber-800 text-xs tracking-wider uppercase">✝️ SCRIPTURAL DEBIT ASSIGNMENT</h3>
+      <h3 className="flex items-center justify-center gap-1.5 font-display font-bold text-amber-800 text-xs tracking-wider uppercase">
+        <Cross className="h-3.5 w-3.5" />
+        <span>Scriptural Study Assignment</span>
+      </h3>
       <h4 className="font-display text-lg font-bold text-neutral-900">{bibleQuestions[qIndex].q}</h4>
 
       <div className="space-y-1.5">
@@ -665,7 +707,10 @@ function BibleQuizGame({ onCompleted }: { onCompleted: (points: number) => void 
 
       {checked ? (
         <div className="p-4 rounded-xl text-xs space-y-2 bg-amber-50 text-amber-900">
-          <p>{selected === bibleQuestions[qIndex].c ? "✨ Blessings! Correct answer." : "Incorrect. Let's study again."}</p>
+          <p className="flex items-center gap-1.5 font-semibold">
+            {selected === bibleQuestions[qIndex].c ? <Star className="h-3.5 w-3.5 text-amber-600" /> : <HelpCircle className="h-3.5 w-3.5 text-amber-700" />}
+            <span>{selected === bibleQuestions[qIndex].c ? "Blessings! Correct answer." : "Incorrect. Let's study again."}</span>
+          </p>
           <p className="opacity-80 leading-relaxed italic">{bibleQuestions[qIndex].ex}</p>
           <button onClick={handleNext} className="rounded bg-amber-800 text-white px-3 py-1 text-xs">Proceed</button>
         </div>
@@ -718,7 +763,8 @@ function LeadershipMazeGame({ onCompleted }: { onCompleted: (points: number) => 
   if (isWin) {
     return (
       <div className="text-center py-6 space-y-3">
-        <h4 className="font-display text-xl font-bold text-green-700">Safely Arrived in Bungoma! 🎉</h4>
+        <Trophy className="h-8 w-8 text-green-600 mx-auto" />
+        <h4 className="font-display text-xl font-bold text-green-700">Safely Arrived in Bungoma!</h4>
         <p className="text-xs text-stone-500">Your caravan reached home safely. Final Gold: {resources.gold}. Earned Master Badge! +50 pts</p>
         <button onClick={handleReset} className="rounded bg-red-700 px-4 py-1.5 text-xs text-white">Play Again</button>
       </div>
@@ -727,13 +773,16 @@ function LeadershipMazeGame({ onCompleted }: { onCompleted: (points: number) => 
 
   return (
     <div className="py-4 space-y-4 max-w-md mx-auto">
-      <h3 className="text-center text-xs font-mono font-bold uppercase tracking-wider text-stone-400">⛺ LEADERSHIP SAFARI ADVENTURE</h3>
+      <h3 className="flex items-center justify-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-stone-400">
+        <Tent className="h-3.5 w-3.5" />
+        <span>Leadership Safari Adventure</span>
+      </h3>
 
       {/* Resource bar */}
       <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono">
-        <div className="rounded-lg bg-yellow-50 p-2 text-yellow-700">💰 Gold: {resources.gold}</div>
-        <div className="rounded-lg bg-blue-50 p-2 text-blue-700 font-bold">💧 Water: {resources.water}%</div>
-        <div className="rounded-lg bg-red-50 p-2 text-red-700">❤️ Morale: {resources.morale}%</div>
+        <div className="rounded-lg bg-yellow-50 p-2 text-yellow-700 flex items-center justify-center gap-1"><Coins className="h-3.5 w-3.5" /><span>Gold: {resources.gold}</span></div>
+        <div className="rounded-lg bg-blue-50 p-2 text-blue-700 font-bold flex items-center justify-center gap-1"><Droplets className="h-3.5 w-3.5" /><span>Water: {resources.water}%</span></div>
+        <div className="rounded-lg bg-red-50 p-2 text-red-700 flex items-center justify-center gap-1"><Heart className="h-3.5 w-3.5 fill-red-600 text-red-600" /><span>Morale: {resources.morale}%</span></div>
       </div>
 
       <div className="rounded-xl border border-stone-200/80 bg-stone-50 p-4 text-xs leading-relaxed text-stone-700">
@@ -743,44 +792,52 @@ function LeadershipMazeGame({ onCompleted }: { onCompleted: (points: number) => 
       <div className="space-y-2 pt-2">
         {step === 1 && (
           <>
-            <button onClick={() => takeAction(-20, -10, 20, 2, "You buy premium leadership manuals. Team morale boosts (+20), but you pay some gold.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              💵 Option A: Invest in manuals (Cost: 20 Gold)
+            <button onClick={() => takeAction(-20, -10, 20, 2, "You buy premium leadership manuals. Team morale boosts (+20), but you pay some gold.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <BookOpen className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <span>Option A: Invest in manuals (Cost: 20 Gold)</span>
             </button>
-            <button onClick={() => takeAction(0, -30, -10, 2, "You rush through the hot sands. Water drops significantly (-30) and team is tired.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              🏜️ Option B: Push double-speed through dry deserts (Zero Gold)
+            <button onClick={() => takeAction(0, -30, -10, 2, "You rush through the hot sands. Water drops significantly (-30) and team is tired.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <Flame className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+              <span>Option B: Push double-speed through dry deserts (Zero Gold)</span>
             </button>
           </>
         )}
 
         {step === 2 && (
           <>
-            <button onClick={() => takeAction(-10, 40, 10, 3, "You trade gold for water in a local well. Water rises (+40).")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              🌊 Option A: Pay well-keeper to top up supplies (Cost: 10 Gold)
+            <button onClick={() => takeAction(-10, 40, 10, 3, "You trade gold for water in a local well. Water rises (+40).")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <Droplets className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+              <span>Option A: Pay well-keeper to top up supplies (Cost: 10 Gold)</span>
             </button>
-            <button onClick={() => takeAction(30, -10, -30, 3, "You salvage a broken merchant wagon. You gain gold, but team morale dropped due to looting worries.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              🛠️ Option B: Loot scrap wagon (Gain +30 Gold, Morale drops)
+            <button onClick={() => takeAction(30, -10, -30, 3, "You salvage a broken merchant wagon. You gain gold, but team morale dropped due to looting worries.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <ShieldAlert className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+              <span>Option B: Loot scrap wagon (Gain +30 Gold, Morale drops)</span>
             </button>
           </>
         )}
 
         {step === 3 && (
           <>
-            <button onClick={() => takeAction(0, -20, 30, 4, "You halt the caravan, camp out, and review Wafula Slogans. Morale increases (+30).")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              ⛺ Option A: Perform review camp & rest (Cost: 20 Water)
+            <button onClick={() => takeAction(0, -20, 30, 4, "You halt the caravan, camp out, and review Wafula Slogans. Morale increases (+30).")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <Tent className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <span>Option A: Perform review camp & rest (Cost: 20 Water)</span>
             </button>
-            <button onClick={() => takeAction(-50, 0, -25, 4, "A wild storm sweeps your camps. Resources take a heavy beating!")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              ⛈️ Option B: March through high-winds in faith (-50 Gold)
+            <button onClick={() => takeAction(-50, 0, -25, 4, "A wild storm sweeps your camps. Resources take a heavy beating!")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <CloudLightning className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+              <span>Option B: March through high-winds in faith (-50 Gold)</span>
             </button>
           </>
         )}
 
         {step === 4 && (
           <>
-            <button onClick={() => takeAction(0, -20, 20, 5, "You climb the final Bungoma ridges and sight the school gates! Safe!")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              🚩 Option A: Final steady march home (-20 Water)
+            <button onClick={() => takeAction(0, -20, 20, 5, "You climb the final Bungoma ridges and sight the school gates! Safe!")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <Flag className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <span>Option A: Final steady march home (-20 Water)</span>
             </button>
-            <button onClick={() => takeAction(-40, 10, -40, 5, "You hire guides. Safe, but gold is spent.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50">
-              📍 Option B: Pay local scouts for secure bypass (-40 Gold)
+            <button onClick={() => takeAction(-40, 10, -40, 5, "You hire guides. Safe, but gold is spent.")} className="w-full text-left rounded-lg p-3 border bg-white text-xs hover:bg-neutral-50 flex items-center gap-2">
+              <MapPin className="h-3.5 w-3.5 text-red-600 shrink-0" />
+              <span>Option B: Pay local scouts for secure bypass (-40 Gold)</span>
             </button>
           </>
         )}
@@ -791,14 +848,14 @@ function LeadershipMazeGame({ onCompleted }: { onCompleted: (points: number) => 
 
 // Sub-Game 7: Memory Match
 function MemoryMatchGame({ onCompleted }: { onCompleted: (points: number) => void }) {
-  const INITIAL_EMOJIS = ["📚", "✍️", "📖", "🎖️", "⛪", "🗺️", "📚", "✍️", "📖", "🎖️", "⛪", "🗺️"];
+  const INITIAL_CARDS = ["FIC", "DEV", "BIB", "LDR", "TECH", "HIS", "FIC", "DEV", "BIB", "LDR", "TECH", "HIS"];
   const [cards, setCards] = useState<string[]>([]);
   const [flipped, setFlipped] = useState<number[]>([]);
   const [matched, setMatched] = useState<number[]>([]);
 
   useEffect(() => {
     // Shuffle cards
-    setCards([...INITIAL_EMOJIS].sort(() => Math.random() - 0.5));
+    setCards([...INITIAL_CARDS].sort(() => Math.random() - 0.5));
   }, []);
 
   const handleCardClick = (idx: number) => {
@@ -816,14 +873,14 @@ function MemoryMatchGame({ onCompleted }: { onCompleted: (points: number) => voi
     }
   };
 
-  const isWon = matched.length === INITIAL_EMOJIS.length;
+  const isWon = matched.length === INITIAL_CARDS.length;
 
   useEffect(() => {
     if (isWon) onCompleted(30);
   }, [isWon]);
 
   const handleReset = () => {
-    setCards([...INITIAL_EMOJIS].sort(() => Math.random() - 0.5));
+    setCards([...INITIAL_CARDS].sort(() => Math.random() - 0.5));
     setFlipped([]);
     setMatched([]);
   };
@@ -842,8 +899,8 @@ function MemoryMatchGame({ onCompleted }: { onCompleted: (points: number) => voi
             <button
               key={idx}
               onClick={() => handleCardClick(idx)}
-              className={`flex h-16 items-center justify-center rounded-xl text-2xl font-bold transition duration-300 shadow-sm ${
-                isOpen ? "bg-red-50 text-red-800 scale-95 border border-red-200" : "bg-stone-900 text-transparent hover:bg-stone-850 cursor-pointer"
+              className={`flex h-16 items-center justify-center rounded-xl text-xs font-mono tracking-wider font-extrabold transition duration-300 shadow-sm ${
+                isOpen ? "bg-red-50 text-red-800 scale-95 border border-red-200" : "bg-stone-900 text-stone-500 hover:bg-stone-800 cursor-pointer"
               }`}
             >
               {isOpen ? card : "?"}
@@ -853,9 +910,12 @@ function MemoryMatchGame({ onCompleted }: { onCompleted: (points: number) => voi
       </div>
 
       {isWon && (
-        <div className="rounded-xl bg-green-50 p-4 text-xs font-bold text-green-800">
-          🏆 Victory! You matched all pairs beautifully. +30 pts scored securely!
-          <button onClick={handleReset} className="block mx-auto mt-2 rounded bg-green-600 px-3 py-1 text-white text-xs">Play Again</button>
+        <div className="rounded-xl bg-green-50 p-4 text-xs font-bold text-green-800 space-y-2">
+          <div className="flex items-center justify-center gap-1.5">
+            <Trophy className="h-4 w-4 text-green-600" />
+            <span>Victory! You matched all pairs. +30 pts scored!</span>
+          </div>
+          <button onClick={handleReset} className="inline-flex items-center gap-1 rounded bg-green-600 px-3 py-1 text-white text-xs"><RefreshCw className="h-3 w-3" /><span>Play Again</span></button>
         </div>
       )}
     </div>
@@ -875,9 +935,9 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
 
   // Stats config based on selected vehicle
   const vehicleStats = {
-    bicycle: { label: "Civic Bicycle 🚴", speed: 25, labelColor: "text-blue-600", maxObstacleInterval: 1200 },
-    car: { label: "Safari Turbo Car 🚗", speed: 85, labelColor: "text-indigo-600", maxObstacleInterval: 800 },
-    motorbike: { label: "Agile Trail Motorbike 🏍️", speed: 140, labelColor: "text-rose-600", maxObstacleInterval: 600 }
+    bicycle: { label: "Civic Bicycle", speed: 25, labelColor: "text-blue-600", maxObstacleInterval: 1200 },
+    car: { label: "Safari Turbo Car", speed: 85, labelColor: "text-indigo-600", maxObstacleInterval: 800 },
+    motorbike: { label: "Agile Trail Motorbike", speed: 140, labelColor: "text-rose-600", maxObstacleInterval: 600 }
   };
 
   useEffect(() => {
@@ -917,11 +977,11 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
             }
             return nextHearts;
           });
-          // Visual shake alert
+          // Visual alert flash
           const beepElement = document.getElementById("driving_canvas_box");
           if (beepElement) {
-            beepElement.classList.add("bg-red-105", "animate-pulse");
-            setTimeout(() => beepElement.classList.remove("bg-red-105", "animate-pulse"), 350);
+            beepElement.classList.add("bg-red-900/40");
+            setTimeout(() => beepElement.classList.remove("bg-red-900/40"), 350);
           }
         }
 
@@ -937,9 +997,8 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
     if (gameState !== "playing" || !vehicle) return;
 
     const spawnTimer = setInterval(() => {
-      const activeStats = vehicleStats[vehicle];
       const randomLane = Math.floor(Math.random() * 3);
-      const obstacleTypes = ["🪨 Rock", "🪵 Log", "🚗 Slow Vehicle", "🚧 Barrier"];
+      const obstacleTypes = ["ROCK", "LOG", "TRAFFIC", "BARRIER"];
       const randomType = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
 
       setObstacles((prev) => [...prev, { id: Date.now(), lane: randomLane, y: 0, type: randomType }]);
@@ -975,7 +1034,9 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
     return (
       <div className="py-6 max-w-lg mx-auto text-left space-y-5 select-none">
         <div className="text-center space-y-1">
-          <span className="text-4xl animate-bounce inline-block">🚦</span>
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-700 mx-auto">
+            <Gauge className="h-6 w-6" />
+          </div>
           <h3 className="font-display text-xl font-bold text-neutral-900">Bungoma Highway Driving</h3>
           <p className="text-xs text-stone-500">Pick your vehicle, steer along 3 lanes, and avoid rocks, barricades, and logs to log points!</p>
         </div>
@@ -986,10 +1047,10 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
             onClick={() => handleStartGame("bicycle")}
             className="rounded-2xl border border-blue-200 bg-blue-50/20 hover:bg-blue-50 p-4 font-medium transition duration-150 flex flex-col items-center text-center space-y-2 lg:h-36"
           >
-            <span className="text-3xl">🚴</span>
+            <Bike className="h-7 w-7 text-blue-600" />
             <div>
               <strong className="text-xs text-blue-900 block">Civic Bicycle</strong>
-              <span className="text-[10px] text-slate-505 block">Speed: 25 km/h</span>
+              <span className="text-[10px] text-slate-500 block">Speed: 25 km/h</span>
               <span className="text-[9px] text-blue-700 font-bold block mt-1">EASY HANDLING</span>
             </div>
           </button>
@@ -999,10 +1060,10 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
             onClick={() => handleStartGame("car")}
             className="rounded-2xl border border-indigo-200 bg-indigo-50/20 hover:bg-indigo-50 p-4 font-medium transition duration-150 flex flex-col items-center text-center space-y-2 lg:h-36"
           >
-            <span className="text-3xl">🚗</span>
+            <Car className="h-7 w-7 text-indigo-600" />
             <div>
               <strong className="text-xs text-indigo-900 block font-bold">Safari Turbo Car</strong>
-              <span className="text-[10px] text-slate-505 block">Speed: 85 km/h</span>
+              <span className="text-[10px] text-slate-500 block">Speed: 85 km/h</span>
               <span className="text-[9px] text-indigo-700 font-bold block mt-1">HIGH SPEED</span>
             </div>
           </button>
@@ -1012,10 +1073,10 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
             onClick={() => handleStartGame("motorbike")}
             className="rounded-2xl border border-rose-200 bg-rose-50/20 hover:bg-rose-50 p-4 font-medium transition duration-150 flex flex-col items-center text-center space-y-2 lg:h-36"
           >
-            <span className="text-3xl">🏍️</span>
+            <Zap className="h-7 w-7 text-rose-600" />
             <div>
               <strong className="text-xs text-rose-900 block font-bold font-sans">Trail Motorbike</strong>
-              <span className="text-[10px] text-slate-550 block">Speed: 140 km/h</span>
+              <span className="text-[10px] text-slate-500 block">Speed: 140 km/h</span>
               <span className="text-[9px] text-rose-600 font-bold block mt-1">EXTREME REFLEX</span>
             </div>
           </button>
@@ -1040,29 +1101,34 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
         </div>
         <div className="text-center">
           <span className="text-stone-400">SCORE</span>
-          <p className="font-bold text-emerald-705">{score} pts</p>
+          <p className="font-bold text-emerald-700">{score} pts</p>
         </div>
         <div className="text-right">
           <span className="text-stone-400">HEARTS</span>
-          <p className="font-bold text-red-600 tracking-wider">
-            {Array.from({ length: 3 }).map((_, idx) => (idx < hearts ? "❤️" : "🖤"))}
-          </p>
+          <div className="flex items-center justify-end gap-1 mt-0.5">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <Heart
+                key={idx}
+                className={`h-3.5 w-3.5 ${idx < hearts ? "fill-red-600 text-red-600" : "text-stone-300"}`}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
       {gameState === "playing" ? (
         <div className="space-y-4 text-center">
-          {/* Animated Road Track Visualizer Container */}
+          {/* Road Track Visualizer Container */}
           <div
             id="driving_canvas_box"
-            className="relative w-full h-80 bg-neutral-850 rounded-2xl border-4 border-neutral-700 overflow-hidden shadow-inner flex"
+            className="relative w-full h-80 bg-neutral-800 rounded-2xl border-4 border-neutral-700 overflow-hidden shadow-inner flex transition-colors"
           >
             {/* Lane dividing lines */}
             <div className="absolute inset-y-0 left-1/3 w-1 border-r-2 border-dashed border-gray-500" />
             <div className="absolute inset-y-0 left-2/3 w-1 border-r-2 border-dashed border-gray-500" />
 
             {/* Lane indicators overlays */}
-            <div className="absolute bottom-2 left-0 right-0 grid grid-cols-3 text-[10px] uppercase font-bold text-slate-500 font-mono tracking-wider pointer-events-none">
+            <div className="absolute bottom-2 left-0 right-0 grid grid-cols-3 text-[10px] uppercase font-bold text-slate-400 font-mono tracking-wider pointer-events-none">
               <span>Lane 1</span>
               <span>Lane 2</span>
               <span>Lane 3</span>
@@ -1072,24 +1138,24 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
             {obstacles.map((o) => (
               <div
                 key={o.id}
-                className="absolute transition-all duration-150 transform -translate-x-1/2 -translate-y-1/2 text-2xl"
+                className="absolute transition-all duration-150 transform -translate-x-1/2 -translate-y-1/2 px-2 py-1 rounded-md bg-amber-500/90 text-slate-950 font-mono text-[10px] font-black shadow"
                 style={{
                   left: `${(o.lane * 33.3) + 16.6}%`,
                   top: `${o.y}%`
                 }}
               >
-                {o.type.split(" ")[0]}
+                {o.type}
               </div>
             ))}
 
             {/* Steered Driving Vehicle node */}
             <div
-              className="absolute bottom-6 transition-all duration-150 transform -translate-x-1/2 text-3xl"
+              className="absolute bottom-6 transition-all duration-150 transform -translate-x-1/2 h-10 w-10 rounded-xl bg-blue-600 border-2 border-white flex items-center justify-center text-white shadow-lg"
               style={{
                 left: `${(playerLane * 33.3) + 16.6}%`
               }}
             >
-              {vehicle === "motorbike" ? "🏍️" : vehicle === "car" ? "🚗" : "🚴"}
+              {vehicle === "motorbike" ? <Zap className="h-5 w-5" /> : vehicle === "car" ? <Car className="h-5 w-5" /> : <Bike className="h-5 w-5" />}
             </div>
           </div>
 
@@ -1097,35 +1163,38 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
           <div className="grid grid-cols-3 gap-2">
             <button
               onClick={handleSteerLeft}
-              className="rounded-xl border bg-slate-900 hover:bg-slate-950 font-extrabold text-white py-3 text-xs active:scale-95 transition"
+              className="rounded-xl border bg-slate-900 hover:bg-slate-950 font-extrabold text-white py-3 text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              ◀ Move Left
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Move Left</span>
             </button>
             <button
               onClick={toggleBoost}
-              className={`rounded-xl border font-extrabold py-3 text-xs active:scale-95 transition ${
-                speedMultiplier > 1 ? "bg-red-700 text-white animate-pulse" : "bg-neutral-100 text-stone-700 hover:bg-neutral-200"
+              className={`rounded-xl border font-extrabold py-3 text-xs active:scale-95 transition inline-flex items-center justify-center gap-1 ${
+                speedMultiplier > 1 ? "bg-red-700 text-white" : "bg-neutral-100 text-stone-700 hover:bg-neutral-200"
               }`}
             >
-              ⚡ {speedMultiplier > 1 ? "TURBO ON" : "DRIVE TURBO"}
+              <Zap className="h-3.5 w-3.5" />
+              <span>{speedMultiplier > 1 ? "TURBO ON" : "DRIVE TURBO"}</span>
             </button>
             <button
               onClick={handleSteerRight}
-              className="rounded-xl border bg-slate-900 hover:bg-slate-950 font-extrabold text-white py-3 text-xs active:scale-95 transition"
+              className="rounded-xl border bg-slate-900 hover:bg-slate-950 font-extrabold text-white py-3 text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              Move Right ▶
+              <span>Move Right</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <p className="text-[10px] text-stone-400 font-mono">
-            Control vehicle with screen buttons or press arrow keys to steer between lanes! Avoid rocks to survive.
+            Control vehicle with screen buttons or press arrow keys to steer between lanes! Avoid obstacles to survive.
           </p>
         </div>
       ) : gameState === "win" ? (
         <div className="rounded-2xl border border-green-200 bg-green-50 p-8 text-center space-y-3">
-          <span className="text-4xl">🏁</span>
+          <Flag className="h-8 w-8 text-green-700 mx-auto" />
           <h4 className="font-display text-lg font-bold text-green-900">Arrived in Great Speed!</h4>
-          <p className="text-xs text-stone-605">Congratulations! You traversed 1000m on the Bungoma highway safely. +100 Winning Bonus applied!</p>
+          <p className="text-xs text-stone-600">Congratulations! You traversed 1000m on the Bungoma highway safely. +100 Winning Bonus applied!</p>
           <p className="text-xs text-green-800 font-mono font-bold">Total Scored: {score + 100} Points</p>
           <button
             onClick={() => setGameState("menu")}
@@ -1136,15 +1205,15 @@ function BungomaHighwayDrivingGame({ onCompleted }: { onCompleted: (points: numb
         </div>
       ) : (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center space-y-3">
-          <span className="text-4xl">💥</span>
+          <ShieldAlert className="h-8 w-8 text-red-700 mx-auto" />
           <h4 className="font-display text-lg font-bold text-red-950 font-sans">Accident Collision!</h4>
-          <p className="text-xs text-stone-605">Your vehicle sustained extreme damage on the highway. Drive with maximum focus!</p>
+          <p className="text-xs text-stone-600">Your vehicle sustained extreme damage on the highway. Drive with maximum focus!</p>
           <p className="text-xs text-red-800 font-mono font-bold">Final Scored: {score} Points</p>
           <button
             onClick={() => setGameState("menu")}
             className="rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold px-4 py-2 text-xs"
           >
-            Re-ignition Engine
+            Re-ignite Engine
           </button>
         </div>
       )}

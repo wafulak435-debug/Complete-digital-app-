@@ -7,7 +7,8 @@ import {
   Compass, CreditCard, Cloud, HardDrive, ShieldCheck,
   ChevronDown, ChevronUp, HelpCircle, Scale, ListOrdered, Library, X,
   History, Download, UploadCloud, Calculator, TrendingUp, Award,
-  Calendar, MapPin, Users, Megaphone, Flame, MessageSquare, CheckCircle2, Clock
+  Calendar, MapPin, Users, Megaphone, Flame, MessageSquare, CheckCircle2, Clock,
+  Sprout, Wallet, Video, Bot, Languages, HandHeart
 } from "lucide-react";
 import SecureBookReader from "./SecureBookReader";
 import { motion } from "motion/react";
@@ -256,19 +257,61 @@ export default function Store({
   const [showToast, setShowToast] = useState<string | null>(null);
   const [isBulkDownloading, setIsBulkDownloading] = useState(false);
   const [bulkProgress, setBulkProgress] = useState(0);
+  const [pendingDeleteComment, setPendingDeleteComment] = useState<{ id: string; userId?: string; isReply?: boolean } | null>(null);
+  const [devotionIndex, setDevotionIndex] = useState<number>(() => {
+    const day = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
+    return Math.abs(day) % 4;
+  });
+  const [recentViews, setRecentViews] = useState<{ view: string; label: string; timestamp: string }[]>(() => {
+    try {
+      const saved = localStorage.getItem("ZION_RECENT_VIEWS");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
-  const categories: string[] = [
-    "All",
-    "Christian Books",
-    "Education",
-    "Leadership",
-    "Mathematics",
-    "Science",
-    "Business",
-    "Personal Development",
-    "Fiction",
-    "Health",
-  ];
+  useEffect(() => {
+    const syncRecent = () => {
+      try {
+        const saved = localStorage.getItem("ZION_RECENT_VIEWS");
+        if (saved) setRecentViews(JSON.parse(saved));
+      } catch {
+        // ignore storage parse failure
+      }
+    };
+    window.addEventListener("storage", syncRecent);
+    return () => window.removeEventListener("storage", syncRecent);
+  }, []);
+
+  const categories: string[] = React.useMemo(() => {
+    const priority = [
+      "All",
+      "Leadership",
+      "Theology",
+      "Finance",
+      "Agriculture",
+      "Christian Books",
+      "Education",
+      "Mathematics",
+      "Science",
+      "Business",
+      "Personal Development",
+      "Fiction",
+      "Health",
+    ];
+    const seen = new Set(priority.map((c) => c.toLowerCase()));
+    const combined = [...priority];
+    books.forEach((b) => {
+      const cat = String(b?.category || "").trim();
+      if (!cat) return;
+      if (!seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        combined.push(cat);
+      }
+    });
+    return combined;
+  }, [books]);
 
   // Initialize and synchronise reviews + comments from localStorage on start or when active book details panel focuses
   useEffect(() => {
@@ -596,17 +639,39 @@ export default function Store({
   // Advanced filtration and computation models of books
   const matchesSelectedCategory = (cat: string, filterCat: string) => {
     if (filterCat === "All") return true;
-    if (filterCat === "Christian Books" || filterCat === "Religion") {
-      return cat === "Religion" || cat === "Leadership" && false || cat === "Christian Books" as any;
+    const c = String(cat || "").toLowerCase().trim();
+    const f = String(filterCat || "").toLowerCase().trim();
+    if (c === f) return true;
+    if (f === "theology") {
+      return c === "theology" || c === "religion" || c === "christian books";
     }
-    if (filterCat === "Personal Development" || filterCat === "Self-Help") {
-      return cat === "Self-Help" || cat === ("Personal Development" as any);
+    if (f === "christian books" || f === "religion") {
+      return c === "religion" || c === "christian books" || c === "theology";
     }
-    if (filterCat === "Mathematics") {
-      return cat === ("Mathematics" as any) || cat === "Technology";
+    if (f === "personal development" || f === "self-help") {
+      return c === "self-help" || c === "personal development";
     }
-    return cat === filterCat;
+    if (f === "mathematics") {
+      return c === "mathematics" || c === "technology";
+    }
+    if (f === "finance") {
+      return c === "finance" || c === "financial literacy" || c === "accounting";
+    }
+    if (f === "agriculture") {
+      return c === "agriculture" || c === "agribusiness" || c === "farming";
+    }
+    return false;
   };
+
+  const categoryCounts = React.useMemo(() => {
+    const activeBooks = books.filter((b) => b.status === "active");
+    const counts: Record<string, number> = { All: activeBooks.length };
+    categories.forEach((cat) => {
+      if (cat === "All") return;
+      counts[cat] = activeBooks.filter((b) => matchesSelectedCategory(b.category, cat)).length;
+    });
+    return counts;
+  }, [books, categories]);
 
   const filteredBooks = books.filter((b) => {
     const q = searchQuery.toLowerCase().trim();
@@ -920,7 +985,7 @@ export default function Store({
             <div className="md:col-span-8 space-y-6 text-xs">
               <div className="border-b border-stone-200 pb-4">
                 <h3 className="font-display text-2xl font-extrabold text-stone-900 tracking-tight leading-tight">{selectedBook.title}</h3>
-                <p className="text-stone-500 text-sm mt-1">Written by <strong className="text-stone-850 font-semibold">{selectedBook.author}</strong></p>
+                <p className="text-stone-500 text-sm mt-1">Written by <strong className="text-stone-800 font-semibold">{selectedBook.author}</strong></p>
                 
                 {/* Visual Average Score */}
                 <div className="flex items-center space-x-1.5 mt-3">
@@ -960,7 +1025,7 @@ export default function Store({
 
               {/* ACTIVE RATINGS & REVIEWS SECTION */}
               <div className="border-t border-stone-200 pt-6 space-y-5">
-                <h4 className="font-display text-lg font-bold text-stone-900 border-l-4 border-red-750 pl-3">Member Reviews & Ratings</h4>
+                <h4 className="font-display text-lg font-bold text-stone-900">Member Reviews & Ratings</h4>
 
                 {/* Star review submission trigger button */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-[#f5f5f4] rounded-2xl border border-stone-200/80 p-5 mt-2 shadow-xs">
@@ -977,7 +1042,7 @@ export default function Store({
                       }
                       setShowReviewModal(true);
                     }}
-                    className="flex items-center space-x-1.5 rounded-xl bg-red-750 text-white font-bold px-4 py-2 text-xs hover:bg-stone-900 shadow-sm transition active:scale-95 cursor-pointer"
+                    className="flex items-center space-x-1.5 rounded-xl bg-red-700 text-white font-bold px-4 py-2 text-xs hover:bg-stone-900 shadow-sm transition active:scale-95 cursor-pointer"
                   >
                     <Star className="h-4 w-4 fill-white text-white" />
                     <span>Rate E-Book</span>
@@ -1009,7 +1074,7 @@ export default function Store({
 
               {/* AUTHENTICATED SERVICE COMMENTS PANEL */}
               <div className="border-t border-stone-200 pt-6 space-y-5">
-                <h4 className="font-display text-lg font-bold text-stone-900 border-l-4 border-amber-600 pl-3">Discussion Board</h4>
+                <h4 className="font-display text-lg font-bold text-stone-900">Discussion Board</h4>
 
                 {/* Comment Box */}
                 <form onSubmit={handleSubmitComment} className="flex gap-2">
@@ -1021,7 +1086,7 @@ export default function Store({
                     placeholder="Ask questions or share ideas with other authors..."
                     className="flex-1 rounded-lg border border-stone-200 bg-neutral-50 p-2.5 outline-none focus:bg-white"
                   />
-                  <button type="submit" className="rounded-lg bg-stone-900 text-white font-bold px-4 text-xs hover:bg-stone-955">
+                  <button type="submit" className="rounded-lg bg-stone-900 text-white font-bold px-4 text-xs hover:bg-stone-950">
                     Submit
                   </button>
                 </form>
@@ -1083,12 +1148,8 @@ export default function Store({
                             )}
                             <button
                               type="button"
-                              onClick={() => {
-                                if (confirm("Delete this comment and its replies? This cannot be undone.")) {
-                                  handleDeleteComment(c.id, c.userId);
-                                }
-                              }}
-                              className="text-[10px] font-bold text-[#A8421B] hover:text-[#8F3614] flex items-center space-x-1 cursor-pointer"
+                              onClick={() => setPendingDeleteComment({ id: c.id, userId: c.userId, isReply: false })}
+                              className="text-[10px] font-bold text-[#155EEF] hover:text-[#0B254D] flex items-center space-x-1 cursor-pointer"
                             >
                               <span>Delete Thread</span>
                             </button>
@@ -1097,7 +1158,7 @@ export default function Store({
 
                         {/* Nested replies */}
                         {childReplies.length > 0 && (
-                          <div className="border-l-2 border-[#D8D0C5] pl-4 space-y-2.5 mt-2.5 bg-white/70 py-2.5 px-3 rounded-r-lg">
+                          <div className="border border-[#D8D0C5] pl-4 space-y-2.5 mt-2.5 bg-white/70 py-2.5 px-3 rounded-lg ml-3">
                             {childReplies.map((rep) => {
                               const isRepModerated = rep.isModerated;
                               const isRepOwner = Boolean(
@@ -1153,12 +1214,8 @@ export default function Store({
                                       )}
                                       <button
                                         type="button"
-                                        onClick={() => {
-                                          if (confirm("Delete this reply?")) {
-                                            handleDeleteComment(rep.id, rep.userId);
-                                          }
-                                        }}
-                                        className="text-[#A8421B] hover:underline cursor-pointer"
+                                        onClick={() => setPendingDeleteComment({ id: rep.id, userId: rep.userId, isReply: true })}
+                                        className="text-[#155EEF] hover:underline cursor-pointer"
                                       >
                                         Delete Reply
                                       </button>
@@ -1215,17 +1272,40 @@ export default function Store({
         </div>
       ) : (() => {
         const primarySidebarCategories = [
-          { value: "Christian Books", label: "Christian Books", icon: BookOpen },
-          { value: "Education", label: "Education", icon: GraduationCap },
           { value: "Leadership", label: "Leadership", icon: Crown },
-          { value: "Mathematics", label: "Mathematics", icon: Calculator },
-          { value: "Science", label: "Science", icon: Atom },
+          { value: "Theology", label: "Theology", icon: BookOpen },
+          { value: "Finance", label: "Finance", icon: Wallet },
+          { value: "Agriculture", label: "Agriculture", icon: Sprout },
+          { value: "Christian Books", label: "Christian Books", icon: Bookmark },
+          { value: "Education", label: "Education", icon: GraduationCap },
           { value: "Business", label: "Business", icon: Briefcase },
-          { value: "Personal Development", label: "Personal Development", icon: Smile },
         ];
         const extraSidebarCategories = [
+          { value: "Mathematics", label: "Mathematics", icon: Calculator },
+          { value: "Science", label: "Science", icon: Atom },
+          { value: "Personal Development", label: "Personal Development", icon: Smile },
           { value: "Fiction", label: "Fiction", icon: Sparkles },
           { value: "Health", label: "Health", icon: Heart },
+          ...categories
+            .filter(
+              (c) =>
+                c !== "All" &&
+                ![
+                  "Leadership",
+                  "Theology",
+                  "Finance",
+                  "Agriculture",
+                  "Christian Books",
+                  "Education",
+                  "Business",
+                  "Mathematics",
+                  "Science",
+                  "Personal Development",
+                  "Fiction",
+                  "Health",
+                ].includes(c)
+            )
+            .map((c) => ({ value: c, label: c, icon: BookOpen })),
         ];
 
         const featuredBooks = books.filter((b) => b.status === "active" && b.isFeatured);
@@ -1390,6 +1470,9 @@ export default function Store({
                           <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
                           <span>{cat.label}</span>
                         </span>
+                        <span className="text-[10px] text-slate-400 tabular-nums">
+                          {categoryCounts[cat.value] ?? 0}
+                        </span>
                       </button>
                     );
                   })}
@@ -1415,6 +1498,9 @@ export default function Store({
                           <span className="inline-flex items-center gap-2.5">
                             <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
                             <span>{cat.label}</span>
+                          </span>
+                          <span className="text-[10px] text-slate-400 tabular-nums">
+                            {categoryCounts[cat.value] ?? 0}
                           </span>
                         </button>
                       );
@@ -1771,122 +1857,245 @@ export default function Store({
                 </section>
               )}
 
-              {/* FOUR MAJOR HOMEPAGE SECTIONS */}
-              {storeSection === "catalog" && (
-                <section className="space-y-3 my-1">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="font-display text-base sm:text-xl font-bold text-[#0B254D] dark:text-white">
-                        Zion Digital Core Portals
-                      </h2>
-                      <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-                        Explore our four academic, spiritual, and publishing hubs.
-                      </p>
-                    </div>
+              {/* ZION DIGITAL ECOSYSTEM MAIN HOME HUB */}
+              {storeSection === "catalog" && !searchQuery && selectedCategory === "All" && (() => {
+                const dailyDevotions = [
+                  {
+                    reference: "Joshua 1:8",
+                    verse: "Keep this Book of the Law always on your lips; meditate on it day and night, so that you may be careful to do everything written in it. Then you will be prosperous and successful.",
+                    message: "True Christian leadership grows out of consistent Scripture meditation and faithful stewardship in daily assignments."
+                  },
+                  {
+                    reference: "Proverbs 16:3",
+                    verse: "Commit to the Lord whatever you do, and he will establish your plans.",
+                    message: "Whether drafting a sermon, writing code, or mentoring a student cohort, excellence begins with dedicating every effort to God."
+                  },
+                  {
+                    reference: "Colossians 3:23",
+                    verse: "Whatever you do, work at it with all your heart, as working for the Lord, not for human masters.",
+                    message: "Digital craftsmanship, compassionate ministry, and transparent administration all honor Christ when carried out with integrity."
+                  },
+                  {
+                    reference: "Matthew 28:19-20",
+                    verse: "Therefore go and make disciples of all nations, baptizing them in the name of the Father and of the Son and of the Holy Spirit.",
+                    message: "Equip yourself through study and fellowship today so you can share the Gospel clearly across neighborhoods and campuses."
+                  }
+                ];
+                const currentDevotion = dailyDevotions[devotionIndex % dailyDevotions.length];
+                const viewLabels: Record<string, string> = {
+                  store: "Digital Bookstore",
+                  school: "Leadership & Bible School",
+                  "bible-school": "Zion Bible Platform",
+                  "leadership-centre": "Leadership Development",
+                  evangelism: "Evangelism & Ministry",
+                  "evangelism-missions": "Evangelism & Ministry",
+                  community: "Zion Connect Social",
+                  sermons: "Media Centre",
+                  "ai-chat": "AI Learning Centre",
+                  "language-teacher": "Language Centre",
+                  "events-centre": "Events & Programmes",
+                  finance: "Finance Office",
+                  contact: "Support & Donations",
+                };
+                const ecosystemDivisions = [
+                  { id: "school", title: "Leadership, Computer & Bible School", desc: "6 academies, student & tutor portals, CATs, exams, and certificates.", cta: "Open School", icon: GraduationCap, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "bible-school", title: "Zion Bible Platform", desc: "66 books, reading plans, concordance, commentaries, and study AI.", cta: "Read Scripture", icon: BookOpen, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "leadership-centre", title: "Leadership Development Centre", desc: "Workshops, competency self-assessment, case studies, and mentors.", cta: "Grow Leaders", icon: Crown, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "evangelism-missions", title: "Evangelism & Ministry Centre", desc: "Crusades, field teams, campaign donations, and verified testimonies.", cta: "Join Outreach", icon: Heart, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "community", title: "Christian Social Network", desc: "Fellowship feeds, prayer circles, direct chat, and groups.", cta: "Open Connect", icon: Users, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "sermons", title: "Zion Digital Media Centre", desc: "Sermons, gospel music audio, podcasts, and leadership videos.", cta: "Watch & Listen", icon: Video, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "ai-chat", title: "AI Learning & Research Centre", desc: "Guided tutoring, sermon prep, and study note generation.", cta: "Launch Assistant", icon: Bot, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "language-teacher", title: "Christian Language Centre", desc: "Biblical Greek, Hebrew, Swahili, English, and communication.", cta: "Learn Languages", icon: Languages, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "events-centre", title: "Events & Programmes", desc: "Leadership conferences, revival crusades, and academic dates.", cta: "View Calendar", icon: Calendar, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "finance", title: "Finance & Accounting Office", desc: "Tuition payments, order revenue, receipts, and ministry ledger.", cta: "Open Finance", icon: Wallet, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "upload", title: "Digital Publishing Portal", desc: "Submit manuscripts, upload covers, and track author royalties.", cta: "Publish Book", icon: UploadCloud, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                  { id: "contact", title: "Ministry Support & Donations", desc: "Partner with crusades, scholarships, and community outreach.", cta: "Support Ministry", icon: HandHeart, accent: "bg-[#EFF6FF] text-[#155EEF] dark:bg-blue-950/50 dark:text-blue-400" },
+                ];
+
+                return (
+                  <div className="space-y-4">
+                    {/* Welcome, Progress & Recently Visited */}
+                    <section className="rounded-2xl border border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#155EEF] dark:text-blue-400">
+                            Zion Digital Ecosystem Home
+                          </p>
+                          <h2 className="font-display text-base sm:text-xl font-bold text-[#0B254D] dark:text-white">
+                            {currentUser ? `Welcome back, ${currentUser.name}` : "Welcome to Zion Digital"}
+                          </h2>
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            {currentUser
+                              ? `${purchasedBookIds.length} unlocked books · ${readingHistoryIds.length} studied titles · ${wishlistBookIds.length} wishlisted items`
+                              : "Sign in to synchronize your school courses, unlocked library, Bible notes, and ministry progress."}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {!currentUser && (
+                            <button
+                              type="button"
+                              onClick={onLogIn}
+                              className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                            >
+                              Sign In to Profile
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.("events-centre")}
+                            className="rounded-xl border border-blue-200 dark:border-slate-700 bg-[#F4F8FF] dark:bg-slate-800 hover:border-[#155EEF] text-[#0B254D] dark:text-slate-100 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                          >
+                            Upcoming Events
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.("contact")}
+                            className="rounded-xl bg-[#0B254D] hover:bg-[#155EEF] text-white px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                          >
+                            Support Ministry
+                          </button>
+                        </div>
+                      </div>
+
+                      {recentViews.length > 0 && (
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            Recently visited:
+                          </span>
+                          {recentViews.slice(0, 5).map((rv) => (
+                            <button
+                              key={rv.view}
+                              type="button"
+                              onClick={() => {
+                                if (rv.view === "store") {
+                                  document.getElementById("store_catalog_anchor")?.scrollIntoView({ behavior: "smooth" });
+                                } else {
+                                  onNavigate?.(rv.view);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] dark:bg-slate-800 hover:bg-[#155EEF] text-[#0B254D] hover:text-white dark:text-blue-300 px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer"
+                            >
+                              <span>{viewLabels[rv.view] || rv.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+
+                    {/* Daily Bible Verse & Daily Inspirational Message */}
+                    <section className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                      <div className="rounded-2xl border border-blue-100 dark:border-slate-800 bg-[#F4F8FF] dark:bg-slate-900 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#155EEF] dark:text-blue-400">
+                              Daily Bible Verse · {currentDevotion.reference}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setDevotionIndex((prev) => (prev + 1) % dailyDevotions.length)}
+                              className="text-[11px] font-semibold text-[#155EEF] hover:underline cursor-pointer"
+                            >
+                              Next Verse
+                            </button>
+                          </div>
+                          <p className="font-display text-sm sm:text-base font-semibold text-[#0B254D] dark:text-white leading-relaxed">
+                            "{currentDevotion.verse}"
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-blue-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.("bible-school")}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#155EEF] hover:underline cursor-pointer"
+                          >
+                            <span>Open in Zion Bible Platform</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-blue-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                        <div className="space-y-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#155EEF] dark:text-blue-400">
+                            Daily Inspirational Message
+                          </span>
+                          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                            {currentDevotion.message}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.("leadership-centre")}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#155EEF] hover:underline cursor-pointer"
+                          >
+                            <span>Daily Leadership Lesson</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.("community")}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#155EEF] cursor-pointer"
+                          >
+                            <span>Share Testimony</span>
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* 12-Division Zion Digital Ecosystem Grid */}
+                    <section className="space-y-3 my-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h2 className="font-display text-base sm:text-xl font-bold text-[#0B254D] dark:text-white">
+                            Zion Digital Ecosystem Portals
+                          </h2>
+                          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                            Unified Christian education, leadership development, ministry, media, and publishing services.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
+                        {ecosystemDivisions.map((divItem) => {
+                          const IconComp = divItem.icon;
+                          return (
+                            <div
+                              key={divItem.id}
+                              onClick={() => {
+                                if (divItem.id === "store") {
+                                  document.getElementById("store_catalog_anchor")?.scrollIntoView({ behavior: "smooth" });
+                                } else {
+                                  onNavigate?.(divItem.id);
+                                }
+                              }}
+                              className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 cursor-pointer hover:border-[#155EEF] hover:shadow-md transition flex flex-col justify-between"
+                            >
+                              <div className="space-y-2">
+                                <div className={`h-9 w-9 rounded-xl ${divItem.accent} flex items-center justify-center`}>
+                                  <IconComp className="h-4.5 w-4.5" />
+                                </div>
+                                <div>
+                                  <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B254D] dark:text-white group-hover:text-[#155EEF] transition leading-snug">
+                                    {divItem.title}
+                                  </h3>
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                                    {divItem.desc}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-[#155EEF]">
+                                <span>{divItem.cta}</span>
+                                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
                   </div>
-
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-                    {/* 1. Zion Digital School */}
-                    <div
-                      onClick={() => onNavigate?.("school")}
-                      className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 cursor-pointer hover:border-[#155EEF] hover:shadow-md transition flex flex-col justify-between"
-                    >
-                      <div className="space-y-2 sm:space-y-3">
-                        <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-[#155EEF] flex items-center justify-center font-bold">
-                          <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />
-                        </div>
-                        <div>
-                          <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B254D] dark:text-white group-hover:text-[#155EEF] transition">
-                            Zion Digital School
-                          </h3>
-                          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-2">
-                            Programs, classrooms, tutor notes, assignments, and exams.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-semibold text-[#155EEF]">
-                        <span>Access School</span>
-                        <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
-                      </div>
-                    </div>
-
-                    {/* 2. Zion Digital Bookstore */}
-                    <div
-                      onClick={() => {
-                        setStoreSection("catalog");
-                        document.getElementById("store_catalog_anchor")?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                      className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 cursor-pointer hover:border-[#155EEF] hover:shadow-md transition flex flex-col justify-between"
-                    >
-                      <div className="space-y-2 sm:space-y-3">
-                        <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-[#F5B82E] flex items-center justify-center font-bold">
-                          <BookOpen className="h-4 w-4 sm:h-5 sm:w-5" />
-                        </div>
-                        <div>
-                          <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B254D] dark:text-white group-hover:text-[#155EEF] transition">
-                            Digital Bookstore
-                          </h3>
-                          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-2">
-                            Christian books, academic texts, PDF reading, and library.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-semibold text-[#155EEF]">
-                        <span>Browse Books</span>
-                        <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
-                      </div>
-                    </div>
-
-                    {/* 3. Evangelism and Missions */}
-                    <div
-                      onClick={() => onNavigate?.("evangelism-missions")}
-                      className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 cursor-pointer hover:border-[#155EEF] hover:shadow-md transition flex flex-col justify-between"
-                    >
-                      <div className="space-y-2 sm:space-y-3">
-                        <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-500 flex items-center justify-center font-bold">
-                          <Heart className="h-4 w-4 sm:h-5 sm:w-5" />
-                        </div>
-                        <div>
-                          <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B254D] dark:text-white group-hover:text-[#155EEF] transition">
-                            Evangelism &amp; Missions
-                          </h3>
-                          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-2">
-                            Crusades, testimonies, evangelism media, and outreach.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-semibold text-[#155EEF]">
-                        <span>Join Crusades</span>
-                        <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
-                      </div>
-                    </div>
-
-                    {/* 4. Bible and Language Centre */}
-                    <div
-                      onClick={() => onNavigate?.("bible-school")}
-                      className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 cursor-pointer hover:border-[#155EEF] hover:shadow-md transition flex flex-col justify-between"
-                    >
-                      <div className="space-y-2 sm:space-y-3">
-                        <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 flex items-center justify-center font-bold">
-                          <Compass className="h-4 w-4 sm:h-5 sm:w-5" />
-                        </div>
-                        <div>
-                          <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B254D] dark:text-white group-hover:text-[#155EEF] transition">
-                            Bible &amp; Language
-                          </h3>
-                          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 line-clamp-2">
-                            11-track Bible school, study modules, and dictionary.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-semibold text-[#155EEF]">
-                        <span>Study Scripture</span>
-                        <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
-                      </div>
-                    </div>
-                  </div>
-                </section>
-              )}
+                );
+              })()}
 
               {/* ORDERS LEDGER VIEW */}
               {storeSection === "orders" ? (
@@ -2081,8 +2290,10 @@ export default function Store({
                                 className="h-full w-full object-contain"
                               />
                             </div>
-                            <span className="text-[9px] font-bold uppercase tracking-wider text-[#155EEF] dark:text-blue-400">
-                              Bestseller · ★ {bb.rating}
+                            <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-[#155EEF] dark:text-blue-400">
+                              <span>Bestseller ·</span>
+                              <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                              <span>{bb.rating}</span>
                             </span>
                             <h3 className="font-display text-xs font-bold text-[#0B254D] dark:text-white line-clamp-1 mt-0.5">
                               {bb.title}
@@ -2208,6 +2419,52 @@ export default function Store({
                           <span>Compare</span>
                         </button>
                       </div>
+                    </div>
+
+                    {/* Quick Category Filter Strip driven by books metadata */}
+                    <div
+                      role="region"
+                      aria-label="Browse books by category"
+                      className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+                    >
+                      {categories
+                        .filter(
+                          (cat) =>
+                            cat === "All" ||
+                            ["Leadership", "Theology", "Finance", "Agriculture"].includes(cat) ||
+                            (categoryCounts[cat] ?? 0) > 0
+                        )
+                        .map((cat) => {
+                          const isActive = storeSection === "catalog" && selectedCategory === cat;
+                          const label = cat === "Religion" ? "Christian Books" : cat;
+                          const count = categoryCounts[cat] ?? 0;
+                          return (
+                            <button
+                              key={`quick_cat_${cat}`}
+                              type="button"
+                              onClick={() => {
+                                setStoreSection("catalog");
+                                setSelectedCategory(cat);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                isActive
+                                  ? "bg-[#0B254D] text-white border-[#0B254D] shadow-xs"
+                                  : "bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#155EEF]"
+                              }`}
+                            >
+                              <span>{label}</span>
+                              <span
+                                className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
+                                  isActive
+                                    ? "bg-white/20 text-white"
+                                    : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400"
+                                }`}
+                              >
+                                {count}
+                              </span>
+                            </button>
+                          );
+                        })}
                     </div>
 
                     {/* Side-by-Side Compare view */}
@@ -2440,6 +2697,20 @@ export default function Store({
                           ? "Your reading wishlist is empty. Click the three-dot menu on any book to save it here."
                           : "Adjust your search or category filter to view available titles."}
                       </p>
+                      {(selectedCategory !== "All" || searchQuery) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStoreSection("catalog");
+                            setSelectedCategory("All");
+                            setSearchInput("");
+                            setSearchQuery("");
+                          }}
+                          className="inline-flex items-center rounded-xl bg-[#155EEF] hover:bg-blue-700 text-white px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer"
+                        >
+                          Show All Categories
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="grid gap-3.5 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
@@ -2998,12 +3269,10 @@ export default function Store({
         );
       })()}
 
-      {/* 🪟 BOOKSTORE QUICK VIEW MODAL */}
+      {/* BOOKSTORE QUICK VIEW MODAL */}
       {quickViewBook && (
-        <div id="bookstore_quick_view_modal" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-md animate-fade-in select-none">
-          <div className="relative w-full max-w-lg bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-850 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 text-left flex flex-col md:flex-row">
-            
-            {/* Visual Thumbnail (Book Cover Fix: clean transparent/white, zero shadow/badge overlap) */}
+        <div id="bookstore_quick_view_modal" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md select-none">
+          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-left flex flex-col md:flex-row">
             <div className="w-full md:w-2/5 bg-white dark:bg-transparent p-6 flex items-center justify-center">
               <img 
                 src={quickViewBook.coverImage} 
@@ -3012,51 +3281,49 @@ export default function Store({
               />
             </div>
 
-            {/* Content info */}
             <div className="w-full md:w-3/5 p-6 flex flex-col justify-between">
               <button
                 type="button"
                 onClick={() => setQuickViewBook(null)}
-                className="absolute top-3 right-3 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 font-bold p-1 w-7 h-7 flex items-center justify-center rounded-full hover:bg-stone-100 dark:hover:bg-stone-850 cursor-pointer transition text-sm"
+                aria-label="Close quick view"
+                className="absolute top-3 right-3 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 w-7 h-7 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
 
               <div className="space-y-3">
                 <div>
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-stone-400 block">
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400 block">
                     {quickViewBook.category}
                   </span>
-                  <h4 className="font-display font-extrabold text-stone-900 dark:text-stone-100 text-sm leading-snug mt-0.5">
+                  <h4 className="font-display font-extrabold text-[#0B254D] dark:text-white text-sm leading-snug mt-0.5">
                     {quickViewBook.title}
                   </h4>
-                  <p className="text-[11px] text-stone-500 font-sans font-medium">By {quickViewBook.author}</p>
+                  <p className="text-[11px] text-slate-500 font-sans font-medium">By {quickViewBook.author}</p>
                 </div>
 
-                {/* Rating */}
-                <div className="flex items-center space-x-1.5 text-xs font-bold text-neutral-800 dark:text-stone-200 font-mono">
+                <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">
                   <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
                   <span>{quickViewBook.rating}</span>
-                  <span className="text-stone-400 font-normal">({quickViewBook.reviewsCount} reviews)</span>
+                  <span className="text-slate-400 font-normal">({quickViewBook.reviewsCount} reviews)</span>
                 </div>
 
-                {/* Description snippet */}
-                <p className="text-[11px] leading-relaxed text-stone-600 dark:text-stone-300 font-sans line-clamp-4">
-                  {quickViewBook.description || "No summary description available for this technical blueprint curriculum."}
+                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 font-sans line-clamp-4">
+                  {quickViewBook.description || "No summary description available for this curriculum."}
                 </p>
 
-                <div className="grid grid-cols-2 gap-2 border-t border-b border-stone-150 dark:border-stone-850 py-2.5 font-mono text-[10px] text-stone-500 dark:text-stone-400">
-                  <div>Length: <strong className="text-stone-700 dark:text-stone-250">{quickViewBook.pages} pages</strong></div>
-                  <div>File Size: <strong className="text-stone-700 dark:text-stone-250">{quickViewBook.fileSize}</strong></div>
-                  <div>Format: <strong className="text-stone-700 dark:text-stone-250">PDF Document</strong></div>
-                  <div>Pub Date: <strong className="text-stone-700 dark:text-stone-250">{quickViewBook.publishedDate}</strong></div>
+                <div className="grid grid-cols-2 gap-2 border-t border-b border-slate-200 dark:border-slate-800 py-2.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                  <div>Length: <strong className="text-slate-700 dark:text-slate-200">{quickViewBook.pages} pages</strong></div>
+                  <div>File Size: <strong className="text-slate-700 dark:text-slate-200">{quickViewBook.fileSize}</strong></div>
+                  <div>Format: <strong className="text-slate-700 dark:text-slate-200">PDF Document</strong></div>
+                  <div>Pub Date: <strong className="text-slate-700 dark:text-slate-200">{quickViewBook.publishedDate}</strong></div>
                 </div>
               </div>
 
               <div className="mt-5 flex items-center justify-between gap-3">
                 <div>
-                  <span className="font-mono text-[10px] text-stone-400 block uppercase leading-none">Price</span>
-                  <span className="font-mono text-xs font-black text-red-700">KES {quickViewBook.price.toLocaleString()}</span>
+                  <span className="font-mono text-[10px] text-slate-400 block uppercase leading-none">Price</span>
+                  <span className="font-mono text-xs font-black text-[#155EEF] dark:text-blue-400">KES {quickViewBook.price.toLocaleString()}</span>
                 </div>
                 
                 <div className="flex gap-2">
@@ -3065,14 +3332,14 @@ export default function Store({
                     onClick={() => {
                       onToggleWishlist(quickViewBook.id);
                     }}
-                    className={`p-2 rounded-xl border border-stone-200 dark:border-stone-800 flex items-center justify-center cursor-pointer transition hover:scale-105 ${
+                    className={`p-2 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center cursor-pointer transition ${
                       wishlistBookIds.includes(quickViewBook.id)
-                        ? "bg-red-50 dark:bg-red-950/20 text-red-600 border-red-200 dark:border-red-900"
-                        : "bg-white dark:bg-stone-900 text-stone-400 hover:text-stone-600"
+                        ? "bg-blue-50 dark:bg-blue-950/30 text-[#155EEF] border-blue-200 dark:border-blue-800"
+                        : "bg-white dark:bg-slate-900 text-slate-400 hover:text-slate-600"
                     }`}
                     title={wishlistBookIds.includes(quickViewBook.id) ? "Wishlisted" : "Add to Wishlist"}
                   >
-                    <Heart className={`h-4 w-4 ${wishlistBookIds.includes(quickViewBook.id) ? "fill-red-600" : ""}`} />
+                    <Heart className={`h-4 w-4 ${wishlistBookIds.includes(quickViewBook.id) ? "fill-[#155EEF]" : ""}`} />
                   </button>
 
                   <button
@@ -3081,98 +3348,89 @@ export default function Store({
                       setSelectedBook(quickViewBook);
                       setQuickViewBook(null);
                     }}
-                    className="bg-stone-900 hover:bg-black dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-950 font-bold px-4 py-2 rounded-xl text-[11px] uppercase tracking-wide cursor-pointer transition hover:scale-105"
+                    className="bg-[#155EEF] hover:bg-[#0F49C7] text-white font-bold px-4 py-2 rounded-xl text-[11px] uppercase tracking-wide cursor-pointer transition"
                   >
-                    Details & Buy
+                    Details &amp; Buy
                   </button>
                 </div>
               </div>
-
             </div>
-
           </div>
         </div>
       )}
 
-      {/* Premium Scholastic Book Details Modal (triggered when a bookstore card is clicked) */}
       {detailModalBook && (
-        <div className="fixed inset-0 z-55 flex items-center justify-center p-4" style={{ zIndex: 60 }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div 
-            className="fixed inset-0 bg-stone-900/60 backdrop-blur-xs transition-opacity duration-300" 
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200" 
             onClick={() => setDetailModalBook(null)} 
           />
           
-          <div className="relative w-full max-w-2xl bg-white dark:bg-stone-900 rounded-3xl shadow-2xl border border-stone-200 dark:border-stone-800 p-6 overscroll-contain overflow-y-auto max-h-[90vh] animate-in fade-in zoom-in-95 duration-250 ease-out text-left">
-            {/* Close button */}
+          <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 overscroll-contain overflow-y-auto max-h-[90vh] text-left">
             <button
+              type="button"
               onClick={() => setDetailModalBook(null)}
-              className="absolute top-5 right-5 h-8 w-8 flex items-center justify-center rounded-full bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-350 transition cursor-pointer"
+              className="absolute top-5 right-5 h-8 w-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer"
               title="Close Panel"
             >
-              <span className="text-xl font-bold font-sans">&times;</span>
+              <X className="h-4 w-4" />
             </button>
 
-            {/* Layout grid */}
             <div className="grid gap-6 md:grid-cols-12 mt-2">
-              {/* Left Column: Image cover, price, wishlist button (Book Cover Fix: transparent, no border/shadow/badge) */}
               <div className="md:col-span-5 flex flex-col items-center">
                 <div className="w-full max-w-[220px] mb-4 flex items-center justify-center bg-white dark:bg-transparent">
                   <img src={detailModalBook.coverImage} className="w-full max-h-[280px] object-contain" alt={detailModalBook.title} />
                 </div>
 
-                <div className="w-full bg-stone-50 dark:bg-stone-950 p-4 rounded-xl border border-stone-200/60 dark:border-stone-800 space-y-2 text-center">
-                  <div className="text-[10px] uppercase font-mono font-bold text-stone-400">Price & Licensing</div>
-                  <div className="text-xl font-mono font-black text-red-700">KES {detailModalBook.price.toLocaleString()}</div>
-                  <div className="text-[10px] text-stone-500 font-medium">Includes lifelong interactive access & DRM updates</div>
+                <div className="w-full bg-[#F4F8FF] dark:bg-slate-950 p-4 rounded-xl border border-blue-100 dark:border-slate-800 space-y-2 text-center">
+                  <div className="text-[10px] uppercase font-mono font-bold text-slate-500">Price &amp; Licensing</div>
+                  <div className="text-xl font-mono font-black text-[#155EEF] dark:text-blue-400">KES {detailModalBook.price.toLocaleString()}</div>
+                  <div className="text-[10px] text-slate-500 font-medium">Includes interactive access &amp; DRM updates</div>
                 </div>
               </div>
 
-              {/* Right Column: Descriptions, Full summary, Author Profile */}
               <div className="md:col-span-7 space-y-4">
                 <div>
-                  <span className="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-350 border border-indigo-200/50 rounded-full text-[9px] font-mono tracking-wider font-bold uppercase block w-fit mb-2">
+                  <span className="text-[10px] font-mono tracking-wider font-bold uppercase text-[#155EEF] block mb-1">
                     {detailModalBook.category}
                   </span>
-                  <h3 className="font-display text-xl font-extrabold text-stone-900 leading-tight tracking-tight dark:text-white">
+                  <h3 className="font-display text-xl font-extrabold text-[#0B254D] leading-tight tracking-tight dark:text-white">
                     {detailModalBook.title}
                   </h3>
-                  <p className="text-xs text-stone-500 mt-1">Written by <strong className="text-stone-800 dark:text-stone-200">{detailModalBook.author}</strong></p>
+                  <p className="text-xs text-slate-500 mt-1">Written by <strong className="text-slate-800 dark:text-slate-200">{detailModalBook.author}</strong></p>
                 </div>
 
-                {/* Grid of details */}
-                <div className="grid grid-cols-2 gap-2.5 border-t border-b border-stone-100 dark:border-stone-800 py-3 font-mono text-[10px] text-stone-500">
-                  <div>Size: <strong className="text-stone-800 dark:text-stone-300">{detailModalBook.fileSize}</strong></div>
-                  <div>Length: <strong className="text-stone-800 dark:text-stone-300">{detailModalBook.pages} pages</strong></div>
-                  <div>Format: <strong className="text-stone-800 dark:text-stone-300">DRM-Secured PDF</strong></div>
-                  <div>Date: <strong className="text-stone-800 dark:text-stone-300">{detailModalBook.publishedDate}</strong></div>
+                <div className="grid grid-cols-2 gap-2.5 border-t border-b border-slate-100 dark:border-slate-800 py-3 font-mono text-[10px] text-slate-500">
+                  <div>Size: <strong className="text-slate-800 dark:text-slate-300">{detailModalBook.fileSize}</strong></div>
+                  <div>Length: <strong className="text-slate-800 dark:text-slate-300">{detailModalBook.pages} pages</strong></div>
+                  <div>Format: <strong className="text-slate-800 dark:text-slate-300">DRM-Secured PDF</strong></div>
+                  <div>Date: <strong className="text-slate-800 dark:text-slate-300">{detailModalBook.publishedDate}</strong></div>
                 </div>
 
-                {/* Scholastic Full Summary */}
                 <div className="space-y-1.5">
-                  <h4 className="text-[11px] uppercase font-mono font-black tracking-wider text-stone-400">Complete Summary</h4>
-                  <p className="text-xs text-stone-600 leading-relaxed font-sans font-medium dark:text-stone-300">
-                    {detailModalBook.description || `In this masterfully crafted volume, "${detailModalBook.title}", the author provides a deep analytical dive into ${detailModalBook.category.toLowerCase()} methodologies. Drawing from professional field case reviews and historical datasets, this treatise articulates the critical intersection of functional execution and strategic vision. Readers will discover progressive frameworks for evaluating organizational pipelines, diagnostic criteria for risk management, and step-by-step guidelines for building resilient modern systems.`}
+                  <h4 className="text-[11px] uppercase font-mono font-black tracking-wider text-slate-400">Complete Summary</h4>
+                  <p className="text-xs text-slate-600 leading-relaxed font-sans font-medium dark:text-slate-300">
+                    {detailModalBook.description || `In "${detailModalBook.title}", the author presents practical principles and study frameworks in ${detailModalBook.category.toLowerCase()} for readers, students, and ministry leaders.`}
                   </p>
                 </div>
 
-                {/* Author Biography Section */}
-                <div className="space-y-1.5 bg-amber-50/20 dark:bg-amber-950/10 border border-amber-200/30 p-3.5 rounded-xl">
-                  <h4 className="text-[10px] uppercase font-mono font-black tracking-wider text-amber-600 block mb-0.5">Author Biography Profile</h4>
-                  <p className="text-[11px] text-stone-600 leading-relaxed italic font-medium dark:text-stone-350">
-                    {`Professor ${detailModalBook.author} is an accomplished scholar, lecturer, and senior authority in academic networks and administrative sciences. With over a decade of dedication to research fellowships, curriculum engineering, and advising public-private collaborative networks, they specialize in translating highly complex methodologies into accessible, human-centered logical guides.`}
+                <div className="space-y-1.5 bg-[#F4F8FF] dark:bg-slate-800/50 border border-blue-100 dark:border-slate-700 p-3.5 rounded-xl">
+                  <h4 className="text-[10px] uppercase font-mono font-black tracking-wider text-[#155EEF] dark:text-blue-400 block mb-0.5">Author Biography Profile</h4>
+                  <p className="text-[11px] text-slate-600 leading-relaxed italic font-medium dark:text-slate-300">
+                    {`${detailModalBook.author} contributes scholarship, teaching, and leadership mentorship across Zion Digital's publishing and academic programmes.`}
                   </p>
                 </div>
 
-                {/* Footer Action buttons inside details modal */}
-                <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-wrap gap-2 items-center justify-end">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2 items-center justify-end">
                   <button
+                    type="button"
                     onClick={() => {
                       onToggleWishlist(detailModalBook.id);
                     }}
                     className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       wishlistBookIds.includes(detailModalBook.id)
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-stone-50 hover:bg-stone-100 border border-stone-200 text-stone-600"
+                        ? "bg-[#EFF6FF] text-[#155EEF] border border-blue-200"
+                        : "bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
                     }`}
                   >
                     <Bookmark className="h-3.5 w-3.5 shrink-0" />
@@ -3180,33 +3438,31 @@ export default function Store({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
-                      // Trigger reading standard preview directly!
                       setReadingBook(detailModalBook);
                       setDetailModalBook(null);
                     }}
-                    className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold transition cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
                   >
                     Read Online Preview
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
-                      // Trigger M-PESA checkout directly!
                       setSelectedBook(detailModalBook);
                       setDetailModalBook(null);
                       setShowMpesaModal(true);
                     }}
-                    className="px-4 py-2 rounded-xl bg-red-750 hover:bg-red-800 text-white text-xs font-bold transition flex items-center gap-1 hover:scale-103 cursor-pointer shadow-md shadow-red-700/15"
+                    className="px-4 py-2 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-sm"
                   >
                     <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                     <span>Buy KES {detailModalBook.price.toLocaleString()}</span>
                   </button>
                 </div>
-
               </div>
             </div>
-
           </div>
         </div>
       )}
@@ -3437,33 +3693,32 @@ export default function Store({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md" onClick={() => setShowReviewModal(false)} />
           
-          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-stone-100 p-6 overflow-hidden animate-in fade-in zoom-in-95 duration-250 select-none text-xs text-left">
-            
-            {/* Header section styled to match Mpesa paying layout */}
-            <div className="flex items-center justify-between border-b border-stone-100 pb-4 mb-5">
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 overflow-hidden select-none text-xs text-left">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-5">
               <div className="flex items-center space-x-2.5">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-550 text-white font-black text-sm">
-                  ★
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#155EEF] text-white">
+                  <Star className="h-5 w-5 fill-white" />
                 </span>
                 <div>
-                  <h3 className="font-display font-black text-stone-900 text-sm">Submit Review & Star Rating</h3>
-                  <p className="text-[10px] text-amber-600 font-mono font-bold uppercase tracking-wider">Academic Syllabus Review Ledger</p>
+                  <h3 className="font-display font-black text-[#0B254D] dark:text-white text-sm">Submit Review &amp; Star Rating</h3>
+                  <p className="text-[10px] text-[#155EEF] dark:text-blue-400 font-mono font-bold uppercase tracking-wider">Academic Syllabus Review Ledger</p>
                 </div>
               </div>
               
               <button
                 type="button"
                 onClick={() => setShowReviewModal(false)}
-                className="text-stone-400 hover:text-stone-600 font-bold p-1 text-sm cursor-pointer"
+                aria-label="Close review modal"
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="bg-stone-50 rounded-2xl border border-stone-150 p-4 mb-4 space-y-1.5">
-              <span className="text-stone-400 uppercase font-black text-[9px] tracking-wider block">Currently Reviewing</span>
-              <h4 className="font-bold text-stone-900 text-xs line-clamp-1">{selectedBook.title}</h4>
-              <p className="text-[10.5px] text-stone-500 font-mono">Volume Author: {selectedBook.author}</p>
+            <div className="bg-[#F4F8FF] dark:bg-slate-800 rounded-2xl border border-blue-100 dark:border-slate-700 p-4 mb-4 space-y-1.5">
+              <span className="text-slate-400 uppercase font-black text-[9px] tracking-wider block">Currently Reviewing</span>
+              <h4 className="font-bold text-[#0B254D] dark:text-white text-xs line-clamp-1">{selectedBook.title}</h4>
+              <p className="text-[10.5px] text-slate-500 font-mono">Author: {selectedBook.author}</p>
             </div>
 
             <form
@@ -3473,62 +3728,57 @@ export default function Store({
               }}
               className="space-y-4"
             >
-              {/* Star interactive selection board */}
-              <div className="space-y-1.5 text-center bg-amber-50/50 rounded-2xl border border-amber-100/70 p-4">
-                <label className="block text-[11px] font-bold text-amber-800 uppercase tracking-wider">Select Star Score</label>
+              <div className="space-y-1.5 text-center bg-blue-50/50 dark:bg-slate-800/50 rounded-2xl border border-blue-100 dark:border-slate-700 p-4">
+                <label className="block text-[11px] font-bold text-[#0B254D] dark:text-blue-300 uppercase tracking-wider">Select Star Score</label>
                 <div className="flex items-center justify-center space-x-1.5 mt-1">
                   {[1, 2, 3, 4, 5].map((starNum) => (
                     <button
                       key={starNum}
                       type="button"
                       onClick={() => setUserRating(starNum)}
-                      className="text-amber-500 hover:scale-115 transition duration-150 shrink-0 cursor-pointer"
+                      className="text-amber-500 hover:scale-110 transition duration-150 shrink-0 cursor-pointer"
                     >
-                      <Star className={`h-8 w-8 ${starNum <= userRating ? "fill-amber-500 text-amber-500" : "text-stone-250"}`} />
+                      <Star className={`h-8 w-8 ${starNum <= userRating ? "fill-amber-500 text-amber-500" : "text-slate-300 dark:text-slate-600"}`} />
                     </button>
                   ))}
                 </div>
-                <p className="text-[10.5px] text-amber-700/80 mt-1 font-mono">
-                  {userRating === 5 && "⭐ Excellent Masterpiece"}
-                  {userRating === 4 && "⭐ Highly Recommended"}
-                  {userRating === 3 && "⭐ Good Material Study"}
-                  {userRating === 2 && "⭐ Needs Additional Notes"}
-                  {userRating === 1 && "⭐ Disappointed Volume"}
+                <p className="text-[10.5px] text-[#155EEF] dark:text-blue-300 mt-1 font-mono">
+                  {userRating === 5 && "5/5 — Excellent Masterpiece"}
+                  {userRating === 4 && "4/5 — Highly Recommended"}
+                  {userRating === 3 && "3/5 — Good Material Study"}
+                  {userRating === 2 && "2/5 — Needs Additional Notes"}
+                  {userRating === 1 && "1/5 — Needs Revision"}
                 </p>
               </div>
 
-              {/* Text review detail input */}
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-widest pl-1">Review Comments Text</label>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-widest pl-1">Review Comments</label>
                 <textarea
                   required
                   rows={4}
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
-                  placeholder="Provide detailed, helpful paragraphs regarding your study context, note content clarity, academic depth, or lesson questions..."
-                  className="w-full rounded-2xl border border-stone-200 bg-stone-50 p-3.5 text-xs outline-none focus:border-red-750 focus:bg-white transition resize-none leading-relaxed"
+                  placeholder="Share thoughtful notes about clarity, depth, and how this book helped your study..."
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3.5 text-xs outline-none focus:border-[#155EEF] focus:bg-white dark:focus:bg-slate-900 transition resize-none leading-relaxed text-slate-800 dark:text-slate-100"
                 />
               </div>
 
-              {/* Action Buttons */}
               <div className="flex gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowReviewModal(false)}
-                  className="flex-1 rounded-2xl border border-stone-200 py-3 font-bold text-stone-700 bg-white hover:bg-stone-50 text-xs transition cursor-pointer"
+                  className="flex-1 rounded-2xl border border-slate-200 dark:border-slate-700 py-3 font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-2xl bg-red-750 text-white font-extrabold py-3 hover:bg-stone-900 text-xs shadow-md transition cursor-pointer"
+                  className="flex-1 rounded-2xl bg-[#155EEF] text-white font-extrabold py-3 hover:bg-[#0B254D] text-xs shadow-md transition cursor-pointer"
                 >
                   Submit Review
                 </button>
               </div>
-
             </form>
-
           </div>
         </div>
       )}
@@ -3557,17 +3807,16 @@ export default function Store({
       {instantPreviewBook && (() => {
         const pages = getBookPreviewPages(instantPreviewBook);
         return (
-          <div id="book_instant_preview_modal" className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-850 w-full max-w-3xl rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] animate-in zoom-in-95 duration-250 select-text">
-              {/* Header */}
-              <div className="px-6 py-4 border-b border-stone-150/80 flex items-center justify-between bg-stone-50 dark:bg-stone-900/50">
+          <div id="book_instant_preview_modal" className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-3xl rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] select-text">
+              <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-[#F4F8FF] dark:bg-slate-800/50">
                 <div className="flex items-center space-x-2.5">
-                  <BookOpen className="h-5 w-5 text-amber-600 shrink-0" />
+                  <BookOpen className="h-5 w-5 text-[#155EEF] shrink-0" />
                   <div className="text-left">
-                    <span className="text-[10px] font-bold text-amber-600 uppercase tracking-widest font-mono">
+                    <span className="text-[10px] font-bold text-[#155EEF] uppercase tracking-widest font-mono">
                       eBook Instant Preview (Pages 1 to 3)
                     </span>
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white font-display">
+                    <h3 className="text-sm font-black text-[#0B254D] dark:text-white font-display">
                       {instantPreviewBook.title}
                     </h3>
                   </div>
@@ -3575,36 +3824,34 @@ export default function Store({
                 <button
                   type="button"
                   onClick={() => setInstantPreviewBook(null)}
-                  className="rounded-full h-8 w-8 flex items-center justify-center bg-stone-100 hover:bg-stone-200 dark:bg-stone-850 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 transition cursor-pointer font-bold"
+                  className="rounded-full h-8 w-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer font-bold"
                   aria-label="Close preview"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Page stage - styled like an open academic manuscript */}
-              <div className="p-4 md:p-8 bg-amber-50/15 dark:bg-stone-900/10 flex-1 overflow-y-auto grid md:grid-cols-12 gap-4 md:gap-6 min-h-[280px]">
-                {/* Book Left Margin / Branding */}
-                <div className="md:col-span-3 flex md:flex-col justify-between items-center md:items-stretch border-b md:border-b-0 md:border-r border-stone-200 border-dashed pb-3 md:pb-0 md:pr-4 gap-4 text-left">
+              <div className="p-4 md:p-8 bg-slate-50/60 dark:bg-slate-900/40 flex-1 overflow-y-auto grid md:grid-cols-12 gap-4 md:gap-6 min-h-[280px]">
+                <div className="md:col-span-3 flex md:flex-col justify-between items-center md:items-stretch border-b md:border-b-0 md:border-r border-slate-200 border-dashed pb-3 md:pb-0 md:pr-4 gap-4 text-left">
                   <div className="flex items-center md:items-stretch space-x-3.5 md:space-x-0 md:space-y-4 w-full">
                     <div className="w-12 sm:w-16 md:w-28 shrink-0 bg-transparent flex items-center justify-center">
                       <img src={instantPreviewBook.coverImage} className="w-full max-h-36 object-contain" alt={instantPreviewBook.title} />
                     </div>
                     <div className="flex-1 space-y-1.5 min-w-0">
                       <div>
-                        <span className="text-[7.5px] font-bold uppercase tracking-wider text-stone-400 block leading-none">AUTHOR</span>
-                        <p className="text-[11px] md:text-xs font-bold text-slate-800 dark:text-stone-200 italic truncate">{instantPreviewBook.author}</p>
+                        <span className="text-[7.5px] font-bold uppercase tracking-wider text-slate-400 block leading-none">AUTHOR</span>
+                        <p className="text-[11px] md:text-xs font-bold text-slate-800 dark:text-slate-200 italic truncate">{instantPreviewBook.author}</p>
                       </div>
                       <div>
-                        <span className="text-[7.5px] font-bold uppercase tracking-wider text-stone-400 block leading-none">CATEGORY</span>
-                        <p className="text-[11px] md:text-xs font-bold text-indigo-600 dark:text-indigo-400 leading-tight truncate">{instantPreviewBook.category}</p>
+                        <span className="text-[7.5px] font-bold uppercase tracking-wider text-slate-400 block leading-none">CATEGORY</span>
+                        <p className="text-[11px] md:text-xs font-bold text-[#155EEF] dark:text-blue-400 leading-tight truncate">{instantPreviewBook.category}</p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="bg-slate-900 text-white rounded-xl p-2.5 md:p-3 text-center space-y-0.5 md:space-y-1 flex md:flex-col justify-between items-center md:items-stretch w-40 sm:w-44 md:w-full shrink-0">
+                  <div className="bg-[#0B254D] text-white rounded-xl p-2.5 md:p-3 text-center space-y-0.5 md:space-y-1 flex md:flex-col justify-between items-center md:items-stretch w-40 sm:w-44 md:w-full shrink-0">
                     <div className="text-left md:text-center">
-                      <span className="text-[7px] md:text-[8px] font-mono tracking-widest text-amber-400 font-extrabold uppercase block select-none">OFFLINE PRICE</span>
+                      <span className="text-[7px] md:text-[8px] font-mono tracking-widest text-[#F5B82E] font-extrabold uppercase block select-none">PRICE</span>
                       <p className="text-[10px] md:text-xs font-black">KES {instantPreviewBook.price.toLocaleString()}</p>
                     </div>
                     <button
@@ -3613,52 +3860,45 @@ export default function Store({
                         setInstantPreviewBook(null);
                         setSelectedBook(instantPreviewBook);
                       }}
-                      className="bg-amber-500 hover:bg-amber-600 text-stone-950 font-black rounded-lg text-[8px] md:text-[9px] uppercase py-1 px-2.5 md:py-1.5 transition cursor-pointer shrink-0"
+                      className="bg-[#155EEF] hover:bg-blue-500 text-white font-black rounded-lg text-[8px] md:text-[9px] uppercase py-1 px-2.5 md:py-1.5 transition cursor-pointer shrink-0"
                     >
                       Buy Full
                     </button>
                   </div>
                 </div>
 
-                {/* Right Area: Actual Paper Content Box */}
                 <div className="md:col-span-9 flex flex-col justify-between text-left space-y-6">
-                  {/* Paper Sheet */}
-                  <div className="bg-white dark:bg-stone-900 p-6 md:p-8 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm relative min-h-[250px] flex flex-col justify-between">
-                    {/* Ribbon or binding lines */}
-                    <div className="absolute top-0 bottom-0 left-0 w-2.5 bg-gradient-to-r from-stone-100 to-transparent dark:from-stone-950/20" />
-                    
+                  <div className="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative min-h-[250px] flex flex-col justify-between">
                     <div className="space-y-4">
-                      {/* Page header */}
-                      <div className="flex justify-between items-center border-b border-stone-100 dark:border-stone-850 pb-2.5">
-                        <span className="text-[10px] font-black uppercase text-amber-600 tracking-wider font-mono">
+                      <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                        <span className="text-[10px] font-black uppercase text-[#155EEF] tracking-wider font-mono">
                           {pages[previewPage - 1].title}
                         </span>
-                        <span className="text-[10px] font-mono text-stone-400">
+                        <span className="text-[10px] font-mono text-slate-400">
                           {previewPage} of 3
                         </span>
                       </div>
 
-                      {/* Content text */}
-                      <p className="text-xs text-stone-750 dark:text-stone-300 leading-relaxed font-sans font-medium whitespace-pre-wrap">
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-sans font-medium whitespace-pre-wrap">
                         {pages[previewPage - 1].content}
                       </p>
                     </div>
 
-                    <div className="border-t border-stone-100 dark:border-stone-850 pt-4 mt-6 flex justify-between items-center text-[10px] text-stone-400 font-medium">
-                      <span>Wafula Premium Bookstore Academic Preview</span>
-                      <span>DRM Secure Lock Level 1</span>
+                    <div className="border-t border-slate-100 dark:border-slate-800 pt-4 mt-6 flex justify-between items-center text-[10px] text-slate-400 font-medium">
+                      <span>Zion Digital Bookstore Academic Preview</span>
+                      <span>DRM Protected</span>
                     </div>
                   </div>
 
-                  {/* Page Navigator Controls */}
-                  <div className="flex items-center justify-between border-t border-stone-150 pt-4">
+                  <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 pt-4">
                     <button
                       type="button"
                       disabled={previewPage === 1}
                       onClick={() => setPreviewPage(prev => Math.max(1, prev - 1))}
-                      className="px-3.5 py-1.5 rounded-xl border bg-white dark:bg-stone-900 border-stone-200 hover:bg-stone-50 select-none font-bold text-xs disabled:opacity-40 disabled:pointer-events-none cursor-pointer text-slate-700"
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-50 select-none font-bold text-xs disabled:opacity-40 disabled:pointer-events-none cursor-pointer text-slate-700 dark:text-slate-200"
                     >
-                      ← Previous Page
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Previous Page</span>
                     </button>
 
                     <div className="flex space-x-1.5">
@@ -3669,8 +3909,8 @@ export default function Store({
                           onClick={() => setPreviewPage(num)}
                           className={`h-6 w-6 rounded-lg text-xs font-black transition cursor-pointer ${
                             previewPage === num
-                              ? "bg-slate-900 text-white dark:bg-stone-100 dark:text-stone-900"
-                              : "bg-stone-100 text-stone-500 hover:bg-stone-250"
+                              ? "bg-[#0B254D] text-white dark:bg-[#155EEF]"
+                              : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
                           }`}
                         >
                           {num}
@@ -3682,9 +3922,10 @@ export default function Store({
                       <button
                         type="button"
                         onClick={() => setPreviewPage(prev => Math.min(3, prev + 1))}
-                        className="px-3.5 py-1.5 rounded-xl border bg-amber-500 text-stone-950 font-black hover:bg-amber-600 select-none text-xs cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl border bg-[#155EEF] text-white font-black hover:bg-[#0F49C7] select-none text-xs cursor-pointer"
                       >
-                        Next Page →
+                        <span>Next Page</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     ) : (
                       <button
@@ -3693,7 +3934,7 @@ export default function Store({
                           setInstantPreviewBook(null);
                           setSelectedBook(instantPreviewBook);
                         }}
-                        className="px-3.5 py-1.5 rounded-xl border bg-green-600 text-white font-black hover:bg-green-700 select-none text-xs cursor-pointer animate-pulse"
+                        className="px-3.5 py-1.5 rounded-xl border bg-[#0B254D] text-white font-black hover:bg-[#155EEF] select-none text-xs cursor-pointer"
                       >
                         Buy Book
                       </button>
@@ -3706,11 +3947,45 @@ export default function Store({
         );
       })()}
 
+      {pendingDeleteComment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4 text-left">
+            <h3 className="font-display text-sm font-bold text-[#0B254D] dark:text-white">
+              {pendingDeleteComment.isReply ? "Delete Reply" : "Delete Thread"}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {pendingDeleteComment.isReply
+                ? "Delete this reply from the discussion board?"
+                : "Delete this comment and all its replies? This action cannot be undone."}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteComment(null)}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleDeleteComment(pendingDeleteComment.id, pendingDeleteComment.userId);
+                  setPendingDeleteComment(null);
+                }}
+                className="rounded-xl bg-rose-600 hover:bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Toast Notification Widget */}
       {showToast && (
-        <div id="bookstore_toast_widget" className="fixed top-6 right-6 z-50 animate-in slide-in-from-top-3 fade-in duration-300">
-          <div className="bg-slate-900 border border-amber-500/30 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center space-x-3 max-w-sm">
-            <Sparkles className="h-4 w-4 text-amber-400 shrink-0" />
+        <div id="bookstore_toast_widget" className="fixed top-6 right-6 z-50">
+          <div className="bg-[#0B254D] border border-blue-400/30 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center space-x-3 max-w-sm">
+            <Sparkles className="h-4 w-4 text-[#F5B82E] shrink-0" />
             <p className="text-xs font-semibold leading-snug">{showToast}</p>
           </div>
         </div>

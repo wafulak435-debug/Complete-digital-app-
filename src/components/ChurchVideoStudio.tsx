@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { 
-  Sparkles, Video, Play, Pause, RotateCcw, Volume2, 
-  Download, Music, Image as ImageIcon, Plus, Trash2, 
-  Tv, Layers, Sliders, CheckCircle2, ChevronRight, CornerDownRight,
-  Info, RefreshCw, Upload, FileText, Wand2, Scissors, Subtitles, Languages,
-  Check, FileUp, Film, Share2
+  Sparkles, Video, Play, Pause, 
+  Download, Music, Image as ImageIcon, 
+  Sliders, RefreshCw, Upload, FileText, Wand2, Subtitles, Languages,
+  FileUp, Film, Share2
 } from "lucide-react";
 import { exportPDF, exportWordDoc } from "../lib/docExporter";
 import { invokeGeminiAction } from "../lib/aiClient";
@@ -176,6 +175,7 @@ export default function ChurchVideoStudio() {
   const [videoFilterEffect, setVideoFilterEffect] = useState<"warm" | "contrast" | "vintage" | "normal">("warm");
   const [currentSubtitle, setCurrentSubtitle] = useState<string>("");
   const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
+  const [studioNotice, setStudioNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const videoPlayerRef = useRef<HTMLVideoElement>(null);
 
@@ -201,7 +201,7 @@ export default function ChurchVideoStudio() {
         setCopiedShareLink(true);
         setTimeout(() => setCopiedShareLink(false), 3000);
       } catch (err) {
-        alert(`Share Video Link:\n${videoUrl}`);
+        setStudioNotice({ type: "success", text: `Share Video Link: ${videoUrl}` });
       }
     }
   };
@@ -221,6 +221,7 @@ export default function ChurchVideoStudio() {
   const handleProcessVideoWithAI = async () => {
     setIsProcessingVideo(true);
     setEditedResult(null);
+    setStudioNotice(null);
 
     const videoTitle = customVideoName || selectedVideo.title;
 
@@ -233,11 +234,11 @@ export default function ChurchVideoStudio() {
       if (data.success && data.data) {
         setEditedResult(data.data);
       } else {
-        alert("Failed to process video: " + (data.error || "Unknown error"));
+        setStudioNotice({ type: "error", text: "Failed to process video: " + (data.error || "Unknown error") });
       }
     } catch (err: any) {
       console.error("AI Video editing error:", err);
-      alert("Error connecting to AI Video Editor: " + err.message);
+      setStudioNotice({ type: "error", text: "Error connecting to AI Video Editor: " + (err?.message || "Unknown error") });
     } finally {
       setIsProcessingVideo(false);
     }
@@ -370,7 +371,7 @@ Exported natively from Zion Digital AI Media Suite.
 
   const handleRemovePhoto = (id: string) => {
     if (selectedPhotos.length <= 1) {
-      alert("At least one photo must remain in your timeline!");
+      setStudioNotice({ type: "error", text: "At least one photo must remain in your timeline." });
       return;
     }
     setSelectedPhotos(selectedPhotos.filter((p) => p.id !== id));
@@ -391,12 +392,23 @@ Exported natively from Zion Digital AI Media Suite.
 
   return (
     <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-6 text-left select-none space-y-6">
-      
+      {studioNotice && (
+        <div className={`rounded-xl border px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 ${
+          studioNotice.type === "success"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+            : "bg-rose-50 border-rose-200 text-rose-800"
+        }`}>
+          <span>{studioNotice.text}</span>
+          <button type="button" onClick={() => setStudioNotice(null)} className="text-[11px] font-bold underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Top Header & Mode Toggle */}
       <div className="border-b pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <span className="bg-rose-500/10 text-rose-600 font-mono text-[9px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded inline-flex items-center space-x-1">
-            <Sparkles className="h-3 w-3 animate-pulse" />
+            <Sparkles className="h-3 w-3" />
             <span>ZION AI MULTIMEDIA ENGINE</span>
           </span>
           <h3 className="text-lg font-extrabold text-stone-900 mt-1 flex items-center gap-2">
@@ -533,7 +545,7 @@ Exported natively from Zion Digital AI Media Suite.
                       key={idx}
                       type="button"
                       onClick={() => setEditingPrompt(preset)}
-                      className="text-[10px] bg-white hover:bg-rose-50 text-stone-700 hover:text-rose-700 border border-stone-250 rounded-md px-2 py-1 font-semibold transition"
+                      className="text-[10px] bg-white hover:bg-rose-50 text-stone-700 hover:text-rose-700 border border-stone-200 rounded-md px-2 py-1 font-semibold transition"
                     >
                       + {preset}
                     </button>
@@ -546,10 +558,10 @@ Exported natively from Zion Digital AI Media Suite.
                 <label className="text-[10px] font-mono text-stone-500 font-bold uppercase block mb-1">Color Grading Filter:</label>
                 <div className="grid grid-cols-4 gap-1">
                   {[
-                    { id: "warm", label: "🌅 Warm" },
-                    { id: "contrast", label: "🎬 Contrast" },
-                    { id: "vintage", label: "📜 Vintage" },
-                    { id: "normal", label: "📺 Normal" }
+                    { id: "warm", label: "Warm" },
+                    { id: "contrast", label: "Contrast" },
+                    { id: "vintage", label: "Vintage" },
+                    { id: "normal", label: "Normal" }
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -594,7 +606,7 @@ Exported natively from Zion Digital AI Media Suite.
             <div className="bg-stone-900 rounded-2xl border border-stone-950 p-4 text-white shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between text-[10px] font-mono text-stone-400 pb-2 border-b border-stone-800">
                 <span className="flex items-center gap-1.5 text-emerald-400 font-bold">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   <span>AI VIDEO PLAYER • LIVE PREVIEW</span>
                 </span>
                 <div className="flex items-center gap-2">
@@ -676,8 +688,8 @@ Exported natively from Zion Digital AI Media Suite.
                   {/* Applied Effects Badges */}
                   <div className="flex flex-wrap gap-1 mt-2">
                     {(editedResult.appliedEffects || []).map((ef: string, i: number) => (
-                      <span key={i} className="text-[9px] bg-white border border-stone-250 text-stone-700 px-2 py-0.5 rounded font-semibold">
-                        ✨ {ef}
+                      <span key={i} className="text-[9px] bg-white border border-stone-200 text-stone-700 px-2 py-0.5 rounded font-semibold">
+                        {ef}
                       </span>
                     ))}
                   </div>
@@ -734,7 +746,7 @@ Exported natively from Zion Digital AI Media Suite.
                     </span>
                     <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 text-xs">
                       {(editedResult.subtitles || []).map((sub: any, idx: number) => (
-                        <div key={idx} className="bg-stone-50 p-1.5 rounded border border-stone-150 flex gap-2 items-start">
+                        <div key={idx} className="bg-stone-50 p-1.5 rounded border border-stone-200 flex gap-2 items-start">
                           <span className="font-mono text-[9px] font-bold text-rose-600 bg-rose-50 px-1 py-0.5 rounded shrink-0">
                             {sub.timestamp}
                           </span>
@@ -773,7 +785,7 @@ Exported natively from Zion Digital AI Media Suite.
                       </div>
                     </div>
 
-                    <p className="text-[10.5px] text-stone-700 bg-stone-50 p-2 rounded border border-stone-150 max-h-36 overflow-y-auto leading-relaxed italic">
+                    <p className="text-[10.5px] text-stone-700 bg-stone-50 p-2 rounded border border-stone-200 max-h-36 overflow-y-auto leading-relaxed italic">
                       "{activeVoiceoverLang === "en" ? editedResult.voiceoverScriptEnglish : editedResult.voiceoverScriptSwahili}"
                     </p>
                   </div>
@@ -801,7 +813,7 @@ Exported natively from Zion Digital AI Media Suite.
           <div className="lg:col-span-5 space-y-5">
             
             {/* STEP 1: Select Images */}
-            <div className="bg-stone-50/70 p-4 rounded-xl border border-stone-150 space-y-3">
+            <div className="bg-stone-50/70 p-4 rounded-xl border border-stone-200 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-[11px] font-extrabold uppercase tracking-wide text-stone-600 flex items-center gap-1.5">
                   <ImageIcon className="h-3.5 w-3.5 text-rose-500" />
@@ -825,7 +837,7 @@ Exported natively from Zion Digital AI Media Suite.
                         }
                       }}
                       className={`relative rounded-lg overflow-hidden border aspect-video transition-all ${
-                        isSelected ? "ring-2 ring-rose-500 border-transparent shadow-md scale-95" : "border-stone-250 opacity-60 hover:opacity-90"
+                        isSelected ? "ring-2 ring-rose-500 border-transparent shadow-md scale-95" : "border-stone-200 opacity-60 hover:opacity-90"
                       }`}
                     >
                       <img src={pt.url} alt={pt.title} className="h-full w-full object-cover" />
@@ -859,7 +871,7 @@ Exported natively from Zion Digital AI Media Suite.
             </div>
 
             {/* STEP 2: Configure Music */}
-            <div className="bg-stone-50/70 p-4 rounded-xl border border-stone-150 space-y-3">
+            <div className="bg-stone-50/70 p-4 rounded-xl border border-stone-200 space-y-3">
               <span className="text-[11px] font-extrabold uppercase tracking-wide text-stone-600 flex items-center gap-1.5">
                 <Music className="h-3.5 w-3.5 text-rose-500" />
                 <span>2. Choose Hymn Track</span>
@@ -890,7 +902,7 @@ Exported natively from Zion Digital AI Media Suite.
             </div>
 
             {/* STEP 3: Customize Titles */}
-            <div className="bg-stone-50/70 p-4 rounded-xl border border-stone-150 space-y-3">
+            <div className="bg-stone-50/70 p-4 rounded-xl border border-stone-200 space-y-3">
               <span className="text-[11px] font-extrabold uppercase tracking-wide text-stone-600 flex items-center gap-1.5">
                 <Sliders className="h-3.5 w-3.5 text-rose-500" />
                 <span>3. Configure Captions Script</span>
@@ -935,7 +947,7 @@ Exported natively from Zion Digital AI Media Suite.
             <div className="bg-stone-900 rounded-2xl border border-stone-950 p-4 text-white flex flex-col justify-between overflow-hidden relative shadow-xl min-h-[440px]">
               <div className="relative z-10 flex items-center justify-between text-[10px] font-mono text-stone-400 border-b border-stone-800 pb-2">
                 <span className="flex items-center gap-1 text-emerald-400">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse inline-block" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
                   <span>SLIDESHOW STUDIO STATUS BAR</span>
                 </span>
                 <span>HD TIMELINE • 1080P COMPLIANT</span>
@@ -958,7 +970,7 @@ Exported natively from Zion Digital AI Media Suite.
 
                   <audio ref={audioRef} src={selectedTrack.url} loop />
 
-                  <div className="pt-4 flex items-center justify-between gap-3 border-t border-stone-850 mt-3">
+                  <div className="pt-4 flex items-center justify-between gap-3 border-t border-stone-800 mt-3">
                     <button
                       type="button"
                       onClick={() => setIsPlaying(!isPlaying)}
@@ -976,7 +988,7 @@ Exported natively from Zion Digital AI Media Suite.
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col justify-center items-center py-8 text-center space-y-4 px-4 select-none">
-                  <Video className="h-8 w-8 text-stone-600 animate-pulse" />
+                  <Video className="h-8 w-8 text-stone-600" />
                   <p className="text-xs text-stone-400">
                     Click <strong>"Compile Church Video Slideshow"</strong> to start playback.
                   </p>

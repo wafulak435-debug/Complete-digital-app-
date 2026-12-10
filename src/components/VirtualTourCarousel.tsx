@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   Compass, ChevronLeft, ChevronRight, Play, Pause, MapPin, Sparkles,
-  Maximize2, X, Tag, Plus, Edit, Trash2, CheckCircle2, RotateCcw,
-  BookOpen, Eye, Layers, ShieldCheck, UploadCloud
+  Maximize2, X, Plus, Edit, CheckCircle2, RotateCcw,
+  BookOpen, ShieldCheck, UploadCloud
 } from "lucide-react";
 import {
   CampusBuildingPhoto,
   getLocalCampusPhotos,
-  saveLocalCampusPhotos,
   addOrUpdateCampusPhoto,
   deleteCampusPhoto,
   resetCampusPhotosToDefaults,
@@ -57,6 +56,7 @@ export default function VirtualTourCarousel({
   const [formFeatures, setFormFeatures] = useState("");
   const [formIsFeatured, setFormIsFeatured] = useState(true);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"delete" | "reset" | null>(null);
 
   const isAdmin = Boolean(
     currentUser && ["main_admin", "admin", "sub_admin", "manager"].includes(currentUser.role)
@@ -216,18 +216,18 @@ export default function VirtualTourCarousel({
   };
 
   const handleDeletePhoto = async (id: string) => {
-    if (window.confirm("Are you sure you want to remove this campus building photograph?")) {
-      await deleteCampusPhoto(id);
-      setPhotos(getLocalCampusPhotos());
-    }
+    await deleteCampusPhoto(id);
+    setPhotos(getLocalCampusPhotos());
+    setConfirmAction(null);
+    setIsAdminModalOpen(false);
   };
 
   const handleResetDefaults = () => {
-    if (window.confirm("Reset all campus building photos to official Bungoma campus defaults?")) {
-      const defs = resetCampusPhotosToDefaults();
-      setPhotos(defs);
-      setCurrentIndex(0);
-    }
+    const defs = resetCampusPhotosToDefaults();
+    setPhotos(defs);
+    setCurrentIndex(0);
+    setConfirmAction(null);
+    setStatusMessage("Campus photographs restored to official Bungoma defaults.");
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -359,8 +359,9 @@ export default function VirtualTourCarousel({
             <span className="px-2.5 py-1 rounded-lg bg-[#155EEF]/90 backdrop-blur-md text-white font-mono text-[10px] font-bold tracking-wider uppercase border border-white/10">
               {activePhoto.category}
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-[#F5B82E]/90 backdrop-blur-md text-[#0B254D] font-mono text-[10px] font-black tracking-wider uppercase">
-              📚 Library Category: {activePhoto.libraryCategory}
+            <span className="px-2.5 py-1 rounded-lg bg-[#F5B82E]/90 backdrop-blur-md text-[#0B254D] font-mono text-[10px] font-black tracking-wider uppercase flex items-center gap-1">
+              <BookOpen className="h-3 w-3 shrink-0" />
+              <span>Library Category: {activePhoto.libraryCategory}</span>
             </span>
           </div>
 
@@ -538,7 +539,7 @@ export default function VirtualTourCarousel({
                 style={{ transform: `translateX(${panOffset * 0.4}px)` }}
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
                   <span>Main Lecture Hall</span>
                 </div>
               </div>
@@ -548,7 +549,7 @@ export default function VirtualTourCarousel({
                 style={{ transform: `translateX(${panOffset * 0.4}px)` }}
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-blue-400 animate-pulse" />
+                  <span className="h-2 w-2 rounded-full bg-blue-400" />
                   <span>Interactive Smart Podiums</span>
                 </div>
               </div>
@@ -792,24 +793,63 @@ export default function VirtualTourCarousel({
               </div>
 
               {/* Modal Action Buttons */}
-              <div className="pt-3 border-t border-stone-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={handleResetDefaults}
-                  className="text-xs text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                >
-                  Reset Defaults
-                </button>
+              <div className="pt-3 border-t border-stone-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                {confirmAction === "reset" ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-rose-600">Reset all photos?</span>
+                    <button
+                      type="button"
+                      onClick={handleResetDefaults}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px] cursor-pointer"
+                    >
+                      Confirm Reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAction(null)}
+                      className="px-2 py-1 rounded-lg bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-[11px] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction("reset")}
+                    className="text-xs text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                  >
+                    Reset Defaults
+                  </button>
+                )}
 
                 <div className="flex items-center gap-2">
                   {editingPhoto && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePhoto(editingPhoto.id)}
-                      className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-800 cursor-pointer"
-                    >
-                      Delete
-                    </button>
+                    confirmAction === "delete" ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePhoto(editingPhoto.id)}
+                          className="px-3 py-2 rounded-xl bg-rose-600 text-white font-bold cursor-pointer"
+                        >
+                          Confirm Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmAction(null)}
+                          className="px-2.5 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction("delete")}
+                        className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-800 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    )
                   )}
                   <button
                     type="submit"

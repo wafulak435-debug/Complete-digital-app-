@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Book, User, SavedDocument } from "../types";
 import { 
-  X, Shield, Lock, Download, AlertCircle, Play, ChevronLeft, ChevronRight, 
-  RefreshCw, Eye, Sparkles, Copy, FileText, Clock, Bookmark,
-  Plus, Trash, Save, Layers, Wifi, WifiOff, Highlighter, BookOpen,
-  Volume2, VolumeX, Printer, Brush, Mic, MicOff, Loader2, Settings
+  X, Shield, Lock, Download, ChevronLeft, ChevronRight, 
+  RefreshCw, Eye, Sparkles, Clock,
+  Plus, Trash, Highlighter, BookOpen,
+  Volume2, VolumeX, Printer, Brush, Loader2, Settings
 } from "lucide-react";
 import { db, auth } from "../lib/firebase";
 import { collection, addDoc, onSnapshot, query, where, deleteDoc, doc, orderBy } from "firebase/firestore";
@@ -200,6 +200,7 @@ export default function SecureBookReader({
   const isBookAdmin = Boolean(isAdmin || isManagerForSection(currentUser, "bookstore"));
   const canAccessFully = (book.price || 0) <= 0 || hasPaid || isBookAdmin;
   const [readerNotice, setReaderNotice] = useState<string | null>(null);
+  const [confirmDeleteAnnotationId, setConfirmDeleteAnnotationId] = useState<string | number | null>(null);
 
   useEffect(() => {
     if (!readerNotice) return;
@@ -580,7 +581,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
   const handleToggleReadAloud = () => {
     if (!window.speechSynthesis) {
-      alert("Oops! Web Speech synthesis is not supported in this browser window.");
+      setReaderNotice("Web Speech synthesis is not supported in this browser window.");
       return;
     }
 
@@ -618,7 +619,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
   const handleToggleVoiceRecording = () => {
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      alert("Oops! Web Speech Recognition API is not supported in this browser window.");
+      setReaderNotice("Web Speech Recognition is not supported in this browser window.");
       return;
     }
 
@@ -754,7 +755,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
     e.preventDefault();
     const t = newAnnotationText.trim();
     if (!t) {
-      alert("Please highlight sentences on the page and place them in the highlighted quote textarea!");
+      setReaderNotice("Please highlight or enter a quote in the highlighted quote field first.");
       return;
     }
 
@@ -796,8 +797,6 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
   };
 
   const handleDeleteAnnotation = async (id: string | number) => {
-    if (!confirm("Are you sure you want to delete this study annotation highlight?")) return;
-
     try {
       if (typeof id === "string") {
         await deleteDoc(doc(db, "annotations", id));
@@ -806,7 +805,8 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
         const localList = await getFromIndexedDB();
         setAnnotations(localList.filter((x) => x.bookId === book.id));
       }
-      alert("Annotation removed.");
+      setConfirmDeleteAnnotationId(null);
+      setReaderNotice("Study annotation removed.");
     } catch (err: any) {
       console.error("Failed to remove annotation:", err);
       if (typeof id === "number") {
@@ -814,6 +814,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
         const localList = await getFromIndexedDB();
         setAnnotations(localList.filter((x) => x.bookId === book.id));
       }
+      setConfirmDeleteAnnotationId(null);
     }
   };
 
@@ -1139,7 +1140,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
               <h4 className="text-xs sm:text-sm font-black tracking-tight line-clamp-1 max-w-[200px] sm:max-w-[400px]">
                 {book.title}
               </h4>
-              <p className="text-[10px] text-slate-350 font-bold uppercase tracking-wider">
+              <p className="text-[10px] text-slate-300 font-bold uppercase tracking-wider">
                 BY {book.author.toUpperCase()} &middot; {isBookAdmin ? "ADMIN / MANAGER ACCESS" : hasPaid || (book.price || 0) <= 0 ? "ONLINE READER ACCESS" : "FREE PREVIEW"}
               </p>
             </div>
@@ -1157,7 +1158,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
             {/* Countdown timer badge if previewing */}
             {isTimerActive && !isExpired && (
-              <div className="flex items-center space-x-1 px-3 py-1.5 bg-amber-500/10 border border-amber-500/35 text-amber-500 rounded-full text-[10px] font-mono font-black animate-pulse">
+              <div className="flex items-center space-x-1 px-3 py-1.5 bg-amber-500/10 border border-amber-500/35 text-amber-500 rounded-full text-[10px] font-mono font-black">
                 <Clock className="h-3.5 w-3.5 mr-1" />
                 <span>SECONDS REMAINING: {timeLeft}s</span>
               </div>
@@ -1183,7 +1184,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
         {/* -- READER MODE SELECTOR BAR -- */}
         {book.pdfUrl && (
-          <div className="bg-slate-850 text-stone-200 border-b border-slate-950 px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 z-10 text-xs shadow-sm">
+          <div className="bg-slate-800 text-stone-200 border-b border-slate-950 px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 z-10 text-xs shadow-sm">
             <div className="flex items-center space-x-2 font-bold select-none">
               <BookOpen className="h-4 w-4 text-indigo-400" />
               <span>{isWordDoc ? "Original Word Document (.docx) loaded:" : "Select Reader Presentation Mode:"}</span>
@@ -1200,7 +1201,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                       <a 
                         href={book.pdfUrl}
                         download={`${book.title}.docx`}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition cursor-pointer flex items-center space-x-1.5 border border-emerald-850 shadow"
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition cursor-pointer flex items-center space-x-1.5 border border-emerald-800 shadow"
                       >
                         <Download className="h-3.5 w-3.5" />
                         <span>Download Original docx</span>
@@ -1376,7 +1377,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
         {/* -- READ PROGRESS BAR -- */}
         {isProgressTrackerActive && (
-          <div className="bg-stone-50 border-b border-stone-250 px-3 sm:px-4 py-2 flex flex-row items-center justify-between text-[10px] sm:text-[11px] select-none shrink-0 z-10 w-full gap-2">
+          <div className="bg-stone-50 border-b border-stone-300 px-3 sm:px-4 py-2 flex flex-row items-center justify-between text-[10px] sm:text-[11px] select-none shrink-0 z-10 w-full gap-2">
             <div className="flex items-center space-x-1.5 text-stone-600 font-bold shrink-0">
               <BookOpen className="h-3.5 w-3.5 text-slate-800 shrink-0" />
               <span>Progress:</span>
@@ -1425,7 +1426,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
             {isExpired ? (
               /* Time Expired Checkout redirect display */
               <div className="max-w-md w-full bg-white border border-stone-300 p-8 rounded-2xl shadow-xl text-center space-y-5 animate-scaleUp z-20 my-auto">
-                <div className="h-16 w-16 bg-red-100 text-red-650 rounded-full flex items-center justify-center mx-auto border border-red-200 animate-pulse">
+                <div className="h-16 w-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto border border-red-200">
                   <Lock className="h-8 w-8 text-slate-900" />
                 </div>
                 <div className="space-y-2">
@@ -1497,7 +1498,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                 ) : (
                   <div className="w-full bg-white border border-stone-300 rounded-xl p-12 text-center min-h-[70vh] flex flex-col justify-center items-center" style={{ minHeight: "70vh" }}>
                     <Loader2 className="h-8 w-8 text-slate-800 animate-spin mb-4" />
-                    <p className="text-xs font-mono font-bold text-stone-605">Loading protected online PDF sheets...</p>
+                    <p className="text-xs font-mono font-bold text-stone-500">Loading protected online PDF sheets...</p>
                   </div>
                 )
               ) : localBookContent ? (
@@ -1526,7 +1527,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                             </div>
                           )}
                           {/* Page header */}
-                          <div className="pb-3 flex justify-between items-center text-[10px] font-mono text-stone-550 mb-6 font-bold uppercase select-none">
+                          <div className="pb-3 flex justify-between items-center text-[10px] font-mono text-stone-500 mb-6 font-bold uppercase select-none">
                             <span>{pageObj.subtitle}</span>
                             <span>PAGE {pageObj.page} OF {pagesData.length}</span>
                           </div>
@@ -1558,7 +1559,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                   ) : (
                     /* Free tier preview / Page buttons layout */
                     <div 
-                      className={`w-full max-w-2xl bg-white border border-stone-305 p-4 sm:p-12 rounded-xl shadow-md min-h-[60vh] flex flex-col justify-between relative ${isBookAdmin ? "select-text" : "select-none"}`}
+                      className={`w-full max-w-2xl bg-white border border-stone-300 p-4 sm:p-12 rounded-xl shadow-md min-h-[60vh] flex flex-col justify-between relative ${isBookAdmin ? "select-text" : "select-none"}`}
                       style={{ 
                         filter: `contrast(${contrastLevel}%)`
                       }}
@@ -1579,7 +1580,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
 
                       <div className="space-y-6 flex-1 flex flex-col justify-between">
                         {/* Page Header */}
-                        <div className="pb-3 flex justify-between items-center text-[10px] font-mono text-stone-550 font-bold uppercase select-none">
+                        <div className="pb-3 flex justify-between items-center text-[10px] font-mono text-stone-500 font-bold uppercase select-none">
                           <span>{activePageData.subtitle}</span>
                           <span>PAGE {activePageData.page} OF {pagesData.length}</span>
                         </div>
@@ -1612,7 +1613,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
               ) : (
                 /* BEAUTIFUL AI COMPILER SCREEN */
                 <div className="max-w-xl w-full bg-white border border-stone-300 p-8 rounded-2xl shadow-xl text-center space-y-6 my-auto animate-scaleUp">
-                  <div className="h-16 w-16 bg-indigo-50 text-indigo-650 rounded-full flex items-center justify-center mx-auto border border-indigo-150 relative">
+                  <div className="h-16 w-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto border border-indigo-200 relative">
                     {isCompiling ? (
                       <RefreshCw className="h-8 w-8 text-indigo-600 animate-spin" />
                     ) : (
@@ -1645,7 +1646,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                       {book.pdfUrl && (
                         <button
                           onClick={() => setViewMode('pdf')}
-                          className="text-stone-550 hover:text-stone-800 font-extrabold text-xs flex items-center justify-center space-x-1 bg-transparent hover:bg-stone-100 py-1.5 rounded transition border-0 cursor-pointer"
+                          className="text-stone-500 hover:text-stone-800 font-extrabold text-xs flex items-center justify-center space-x-1 bg-transparent hover:bg-stone-100 py-1.5 rounded transition border-0 cursor-pointer"
                         >
                           <span>Or try opening Original PDF Document</span>
                           <span>&rarr;</span>
@@ -1681,7 +1682,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                     <button
                       type="button"
                       onClick={() => setIsAnnotationsPanelOpen(false)}
-                      className="inline-flex md:hidden text-stone-550 hover:text-stone-900 p-1 bg-stone-100 hover:bg-stone-200 rounded transition"
+                      className="inline-flex md:hidden text-stone-500 hover:text-stone-900 p-1 bg-stone-100 hover:bg-stone-200 rounded transition"
                       title="Fold and collapse panel"
                     >
                       <X className="h-4 w-4" />
@@ -1694,7 +1695,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                   <button
                     type="button"
                     onClick={handleExportHighlightsPDF}
-                    className="w-full flex items-center justify-center space-x-1.5 bg-slate-900 hover:bg-slate-850 text-white font-extrabold py-2 px-3 rounded-lg shadow transition cursor-pointer text-[10.5px] uppercase mt-1"
+                    className="w-full flex items-center justify-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold py-2 px-3 rounded-lg shadow transition cursor-pointer text-[10.5px] uppercase mt-1"
                   >
                     <Printer className="h-3.5 w-3.5 text-white" />
                     <span>Download Highlights PDF</span>
@@ -1754,8 +1755,8 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                         onClick={handleToggleVoiceRecording}
                         className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[8.5px] font-bold tracking-wider uppercase font-mono transition-all cursor-pointer border ${
                           isVoiceRecording 
-                            ? "bg-red-50 text-red-650 border-red-200 animate-pulse" 
-                            : "bg-white hover:bg-stone-100 text-stone-700 border-stone-250"
+                            ? "bg-red-50 text-red-600 border-red-200 animate-pulse" 
+                            : "bg-white hover:bg-stone-100 text-stone-700 border-stone-300"
                         }`}
                       >
                         {isVoiceRecording ? "STOP REC" : "VOICENOTE"}
@@ -1791,7 +1792,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                           key={c.color}
                           type="button"
                           onClick={() => setNewAnnotationColor(c.color)}
-                          className={`w-4 h-4 rounded-full border border-stone-250 transition ${
+                          className={`w-4 h-4 rounded-full border border-stone-300 transition ${
                             newAnnotationColor === c.color ? "ring-2 ring-slate-900 scale-110" : "opacity-70 hover:opacity-100"
                           }`}
                           style={{ backgroundColor: c.color }}
@@ -1828,23 +1829,42 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                       {annotations.map((ann) => (
                         <div 
                           key={ann.id}
-                          className="p-3 rounded-xl border border-stone-205 text-left text-stone-900 relative transition hover:shadow-xs"
-                          style={{ borderLeft: `4.5px solid ${ann.color || "#fef08a"}` }}
+                          className="p-3 rounded-xl border border-stone-200 text-left text-stone-900 relative transition hover:shadow-xs"
                         >
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteAnnotation(ann.id)}
-                            className="absolute top-2 right-2 text-stone-400 hover:text-red-750 transition"
-                            title="Remove annotation permanently"
-                          >
-                            <Trash className="h-3.5 w-3.5" />
-                          </button>
+                          {confirmDeleteAnnotationId === ann.id ? (
+                            <div className="flex items-center justify-end gap-1.5 mb-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAnnotation(ann.id)}
+                                className="px-2 py-0.5 rounded bg-red-600 text-white text-[9px] font-bold uppercase cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteAnnotationId(null)}
+                                className="px-2 py-0.5 rounded bg-stone-200 text-stone-700 text-[9px] font-bold uppercase cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteAnnotationId(ann.id)}
+                              className="absolute top-2 right-2 text-stone-400 hover:text-red-700 transition cursor-pointer"
+                              title="Remove annotation permanently"
+                            >
+                              <Trash className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           
-                          <span className="inline-block text-[8px] font-mono font-black text-stone-400 bg-stone-100 px-1.5 py-0.5 rounded uppercase select-none mb-1">
-                            Page {ann.page || 1}
+                          <span className="inline-flex items-center gap-1.5 text-[8px] font-mono font-black text-stone-400 bg-stone-100 px-1.5 py-0.5 rounded uppercase select-none mb-1">
+                            <span className="h-2 w-2 rounded-full border border-stone-300 shrink-0" style={{ backgroundColor: ann.color || "#fef08a" }} />
+                            <span>Page {ann.page || 1}</span>
                           </span>
 
-                          <p className="text-[11px] font-sans italic text-stone-850 font-bold leading-relaxed mb-2 outline-none">
+                          <p className="text-[11px] font-sans italic text-stone-800 font-bold leading-relaxed mb-2 outline-none">
                             "{ann.text}"
                           </p>
 
@@ -1926,14 +1946,14 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
                 type="button"
                 onClick={handleToggleReadAloud}
                 className={`py-1 px-2.5 rounded text-xs font-black uppercase transition flex items-center space-x-1.5 cursor-pointer select-none ${
-                  isSpeaking ? "bg-red-650 text-white animate-pulse" : "bg-slate-700 hover:bg-slate-650 text-slate-100"
+                  isSpeaking ? "bg-red-600 text-white animate-pulse" : "bg-slate-700 hover:bg-slate-600 text-slate-100"
                 }`}
               >
                 {isSpeaking ? <VolumeX className="h-3.5 w-3.5 mr-1" /> : <Volume2 className="h-3.5 w-3.5 mr-1" />}
                 <span>{isSpeaking ? "Mute Read Aloud" : "Read Page Aloud"}</span>
               </button>
 
-              <div className="flex items-center space-x-1 text-[10px] font-bold text-slate-350 shrink-0">
+              <div className="flex items-center space-x-1 text-[10px] font-bold text-slate-300 shrink-0">
                 <span>Speed:</span>
                 <select
                   value={speechRate}
@@ -1948,7 +1968,7 @@ Please write at least 3 dense chapters. For each chapter, include an introductio
               </div>
 
               {availableVoices.length > 0 && (
-                <div className="flex items-center space-x-1 text-[10px] font-bold text-slate-350 shrink-0 border-l border-slate-700 pl-2">
+                <div className="flex items-center space-x-1 text-[10px] font-bold text-slate-300 shrink-0 border-l border-slate-700 pl-2">
                   <span>Voice:</span>
                   <select
                     value={selectedVoiceURI}

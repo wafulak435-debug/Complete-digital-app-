@@ -37,6 +37,9 @@ import {
   Sparkles,
   Copy,
   Download,
+  Heart,
+  Flame,
+  HeartHandshake,
 } from "lucide-react";
 import { CommunityMessage, User } from "../types";
 import { secureApiFetch } from "../lib/aiClient";
@@ -347,7 +350,7 @@ const INITIAL_FEED_POSTS: FeedPost[] = [
     imageUrl: seminarImg,
     location: "Zion Digital Hall, Bungoma",
     likes: 48,
-    reactions: { "🙏": 18, "❤️": 14, "🔥": 9 },
+    reactions: { amen: 18, love: 14, encourage: 9 },
   },
   {
     id: "seed_post_2",
@@ -361,15 +364,15 @@ const INITIAL_FEED_POSTS: FeedPost[] = [
     imageUrl: bibleImg,
     feeling: "Blessed",
     likes: 31,
-    reactions: { "🙏": 12, "❤️": 8 },
+    reactions: { amen: 12, love: 8 },
   },
 ];
 
 const REACTION_CHOICES = [
-  { emoji: "🙏", label: "Amen" },
-  { emoji: "❤️", label: "Love" },
-  { emoji: "🔥", label: "Fire" },
-  { emoji: "👍", label: "Like" },
+  { key: "amen", legacyEmoji: "🙏", label: "Amen", icon: HeartHandshake },
+  { key: "love", legacyEmoji: "❤️", label: "Love", icon: Heart },
+  { key: "encourage", legacyEmoji: "🔥", label: "Encourage", icon: Flame },
+  { key: "like", legacyEmoji: "👍", label: "Like", icon: ThumbsUp },
 ];
 
 export default function Community({
@@ -1844,21 +1847,26 @@ export default function Community({
                           {/* Reaction strip */}
                           <div className="px-4 py-1.5 bg-slate-50/60 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5 text-[11px]">
                             {REACTION_CHOICES.map((rx) => {
-                              const baseCount = post.reactions?.[rx.emoji] || 0;
-                              const activeRx = myReact === rx.emoji;
+                              const RxIcon = rx.icon;
+                              const baseCount =
+                                (post.reactions?.[rx.key] || 0) + (post.reactions?.[rx.legacyEmoji] || 0);
+                              const activeRx = myReact === rx.key;
                               return (
                                 <button
-                                  key={rx.emoji}
+                                  key={rx.key}
                                   type="button"
-                                  onClick={() => handleReactPost(post.id, rx.emoji)}
-                                  className={`rounded-lg px-2 py-0.5 font-medium transition cursor-pointer ${
+                                  onClick={() => handleReactPost(post.id, rx.key)}
+                                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-medium transition cursor-pointer tabular-nums ${
                                     activeRx
                                       ? "bg-[#EFF6FF] text-[#155EEF] border border-[#155EEF]/30"
                                       : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
                                   }`}
                                 >
-                                  {rx.emoji} {rx.label}
-                                  {baseCount + (activeRx ? 1 : 0) > 0 ? ` (${baseCount + (activeRx ? 1 : 0)})` : ""}
+                                  <RxIcon className="h-3 w-3" />
+                                  <span>{rx.label}</span>
+                                  {baseCount + (activeRx ? 1 : 0) > 0 && (
+                                    <span>({baseCount + (activeRx ? 1 : 0)})</span>
+                                  )}
                                 </button>
                               );
                             })}

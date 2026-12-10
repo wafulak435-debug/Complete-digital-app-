@@ -625,10 +625,10 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
     <div className="space-y-8" id="zion_wifi_feature">
       {/* 5-Minute Warning Countdown Banner */}
       {showCountdownWarning && timeLeftSecs !== null && (
-        <div className="bg-red-50 border-2 border-red-500 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 animate-pulse shadow-md" id="wifi-expiry-warning-banner">
-          <div className="flex items-center space-x-3 text-red-105">
+        <div className="bg-red-50 border-2 border-red-500 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md" id="wifi-expiry-warning-banner">
+          <div className="flex items-center space-x-3 text-red-100">
             <div className="p-2.5 bg-red-600 text-white rounded-xl">
-              <Hourglass className="h-5 w-5 animate-spin" />
+              <Hourglass className="h-5 w-5" />
             </div>
             <div className="text-left">
               <h4 className="font-display font-black text-sm uppercase tracking-tight text-red-950">CRITICAL ALERT: WiFi Plan is Expiring Soon!</h4>
@@ -639,12 +639,12 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
           </div>
           <div className="flex items-center space-x-3">
             <div className="bg-red-950 font-mono text-white text-xs font-black px-4 py-2 rounded-xl shrink-0 uppercase tracking-widest border border-red-500 flex items-center space-x-1.5">
-              <span className="h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
+              <span className="h-2 w-2 rounded-full bg-red-500"></span>
               <span>{Math.floor(timeLeftSecs / 60)}m : {timeLeftSecs % 60}s left</span>
             </div>
             <button
               onClick={() => handleStartPayment(presets[0].name, presets[0].price)}
-              className="bg-red-650 hover:bg-red-700 text-white font-sans font-bold text-xs uppercase px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0 shadow-sm"
+              className="bg-red-600 hover:bg-red-700 text-white font-sans font-bold text-xs uppercase px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0 shadow-sm"
             >
               Extend Pass (+KES {presets[0].price})
             </button>
@@ -653,14 +653,14 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
       )}
 
       {/* 1. Header Hero section */}
-      <div className="rounded-3xl border border-blue-105 bg-gradient-to-br from-slate-900 to-indigo-950 p-8 text-white relative overflow-hidden shadow-xl" id="wifi-hero">
+      <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-slate-900 to-indigo-950 p-8 text-white relative overflow-hidden shadow-xl" id="wifi-hero">
         <div className="absolute top-0 right-0 p-8 opacity-10">
-          <Wifi className="h-64 w-64 animate-ping" />
+          <Wifi className="h-64 w-64" />
         </div>
         
         <div className="max-w-2xl space-y-4 relative z-10 text-left">
           <span className="bg-blue-500/10 border border-blue-400/20 text-blue-400 text-xs font-mono font-black uppercase tracking-widest px-3 py-1 rounded-full inline-flex items-center space-x-1">
-            <Zap className="h-3 w-3 text-cyan-405 fill-cyan-405" />
+            <Zap className="h-3 w-3 text-cyan-400 fill-cyan-400" />
             <span>Zion Wi-Fi Mesh Network Core</span>
           </span>
           <h2 className="font-display text-3xl font-black tracking-tight leading-none sm:text-4xl">
@@ -697,7 +697,7 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                   onClick={handleTriggerDemoCountdown}
                   className="bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-sans font-extrabold text-xs uppercase px-4 py-3 rounded-xl transition duration-150 cursor-pointer shadow flex items-center space-x-1"
                 >
-                  <Hourglass className="h-3.5 w-3.5 animate-pulse" />
+                  <Hourglass className="h-3.5 w-3.5" />
                   <span>Extend (+5m Test)</span>
                 </button>
               </div>
@@ -714,8 +714,8 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                   onClick={handleTriggerDemoCountdown}
                   className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-sans font-extrabold text-xs uppercase px-5 py-3 rounded-xl transition duration-200 cursor-pointer shadow flex items-center space-x-1.5"
                 >
-                  <Hourglass className="h-3.5 w-3.5 animate-bounce" />
-                  <span>⚡ Demo 5-Min Countdown</span>
+                  <Hourglass className="h-3.5 w-3.5" />
+                  <span>Demo 5-Min Countdown</span>
                 </button>
               </div>
             )}
@@ -790,21 +790,21 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
           </div>
 
           {/* Interactive Vector GIS Radar Map Canvas Grid container */}
-          <div className="h-68 w-full bg-slate-950 rounded-2xl border-2 border-stone-850 relative overflow-hidden flex flex-col justify-end select-none">
+          <div className="h-68 w-full bg-slate-950 rounded-2xl border-2 border-stone-800 relative overflow-hidden flex flex-col justify-end select-none">
             {/* Holographic scanning grids */}
             <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] opacity-40"></div>
             
             {/* Visual satellite panning coordinates frame */}
             <div className="absolute top-3 left-3 bg-slate-900/90 border border-slate-800 text-[10px] font-mono font-bold text-slate-400 p-2.5 rounded-xl shadow space-y-1 z-20 text-left">
               <div className="flex items-center space-x-1.5">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                 <span>PANNING STABLE: {mapSearch}</span>
               </div>
               <p className="text-stone-500 font-medium">Center: LAT {currentMapCenter.lat.toFixed(4)}° / LNG {currentMapCenter.lng.toFixed(4)}°</p>
             </div>
 
             {/* Radar Circular overlay representing scanning sweep */}
-            <div className="absolute inset-0 border border-indigo-500/10 rounded-full scale-75 animate-pulse flex items-center justify-center pointer-events-none">
+            <div className="absolute inset-0 border border-indigo-500/10 rounded-full scale-75 flex items-center justify-center pointer-events-none">
               <div className="border border-indigo-400/5 rounded-full w-48 h-48"></div>
             </div>
 
@@ -833,12 +833,12 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                 >
                   <div className="relative flex flex-col items-center">
                     {/* Ring glow */}
-                    <span className={`absolute inline-flex h-6 w-6 rounded-full opacity-60 animate-ping ${
+                    <span className={`absolute inline-flex h-6 w-6 rounded-full opacity-40 ${
                       hotspot.strength === "Excellent" ? "bg-emerald-400" : "bg-blue-400"
                     }`}></span>
 
                     <MapPin className={`h-6 w-6 relative filter drop-shadow ${
-                      isSelected ? "text-red-505 scale-125" : hotspot.strength === "Excellent" ? "text-emerald-500 hover:text-emerald-400" : "text-blue-500 hover:text-blue-400"
+                      isSelected ? "text-red-500 scale-125" : hotspot.strength === "Excellent" ? "text-emerald-500 hover:text-emerald-400" : "text-blue-500 hover:text-blue-400"
                     }`} />
 
                     {/* Micro tooltip label overlay */}
@@ -870,13 +870,13 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
             <div className="p-4 bg-stone-50 border border-stone-200 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-left font-sans">
               <div className="space-y-1">
                 <div className="flex items-center space-x-2">
-                  <span className="inline-block p-1 bg-blue-105 text-blue-700 rounded-lg">
+                  <span className="inline-block p-1 bg-blue-100 text-blue-700 rounded-lg">
                     <Navigation className="h-4 w-4 transform rotate-45" />
                   </span>
                   <strong className="text-stone-900 text-xs sm:text-sm font-black text-left">{selectedMapNode.name}</strong>
                 </div>
                 <p className="text-[11px] text-stone-500 text-left pl-7 font-semibold">
-                  SSID: <span className="font-mono font-bold text-slate-800 pl-0.5">{selectedMapNode.ssid}</span> • Status: <span className="text-emerald-700 font-bold">Active ({selectedMapNode.strength} Link)</span> • Users: <span className="font-bold text-slate-850">{selectedMapNode.clients} tied telemetry</span>
+                  SSID: <span className="font-mono font-bold text-slate-800 pl-0.5">{selectedMapNode.ssid}</span> • Status: <span className="text-emerald-700 font-bold">Active ({selectedMapNode.strength} Link)</span> • Users: <span className="font-bold text-slate-800">{selectedMapNode.clients} tied telemetry</span>
                 </p>
               </div>
 
@@ -886,7 +886,7 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                   onClick={() => handleOpenQrConnection(selectedMapNode.ssid, `WPA_ZION_SECURE_${selectedMapNode.id}`)}
                   className="bg-slate-900 hover:bg-slate-950 font-sans font-bold text-[10px] uppercase text-white px-3.5 py-2.5 rounded-xl transition flex items-center space-x-1.5 shadow w-full sm:w-auto justify-center cursor-pointer"
                 >
-                  <QrCode className="h-3.5 w-3.5 text-blue-400 animate-pulse" />
+                  <QrCode className="h-3.5 w-3.5 text-blue-400" />
                   <span>View Connection QR</span>
                 </button>
               </div>
@@ -898,21 +898,21 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
         <div className="lg:col-span-5 bg-white border border-stone-200 rounded-3xl p-6 shadow-sm flex flex-col justify-between space-y-4">
           <div className="border-b pb-4 text-left">
             <h3 className="font-display text-lg font-black text-stone-900 flex items-center space-x-2">
-              <Activity className="h-5 w-5 text-indigo-600 animate-pulse" />
+              <Activity className="h-5 w-5 text-indigo-600" />
               <span>D3 Shared Bandwidth Analytics</span>
             </h3>
-            <p className="text-stone-505 text-xs mt-0.5">Real-time telemetry measuring active client bypass streams against limits over time.</p>
+            <p className="text-stone-500 text-xs mt-0.5">Real-time telemetry measuring active client bypass streams against limits over time.</p>
           </div>
 
           {/* Real-time statistics widgets */}
           <div className="grid grid-cols-2 gap-3 pb-2 font-mono">
-            <div className="bg-blue-50/45 border border-blue-100 rounded-2xl p-3 text-left">
+            <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-3 text-left">
               <span className="text-[9px] uppercase font-bold text-slate-500">Peak Bandwidth</span>
               <strong className="text-blue-700 block text-base font-black mt-0.5 leading-none">
                 {bandwidthData.length > 0 ? `${Math.max(...bandwidthData.map(d => d.usage)).toFixed(1)} Mbps` : "0.0 Mbps"}
               </strong>
             </div>
-            <div className="bg-red-50/45 border border-red-100 rounded-2xl p-3 text-left">
+            <div className="bg-red-50/50 border border-red-100 rounded-2xl p-3 text-left">
               <span className="text-[9px] uppercase font-bold text-red-500">Shared limit cap</span>
               <strong className="text-red-700 block text-base font-black mt-0.5 leading-none">50.0 Mbps</strong>
             </div>
@@ -928,8 +928,8 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
             />
           </div>
 
-          <div className="text-[10px] font-mono leading-relaxed text-stone-500 bg-stone-50 p-3 rounded-xl border border-stone-150 text-left">
-            📊 The red dashed line denotes our <strong className="text-slate-800">50 Mbps shared target ceiling</strong>. In Zion Wi-Fi mesh protocols, individual clients are dynamic throttled safely during high density usage spikes.
+          <div className="text-[10px] font-mono leading-relaxed text-stone-500 bg-stone-50 p-3 rounded-xl border border-stone-200 text-left">
+            The red dashed line denotes our <strong className="text-slate-800">50 Mbps shared target ceiling</strong>. In Zion Wi-Fi mesh protocols, individual clients are dynamically throttled safely during high density usage spikes.
           </div>
         </div>
       </div>
@@ -941,12 +941,12 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
             <div className="flex items-center justify-between border-b pb-4 mb-4">
               <div>
                 <h3 className="font-display text-lg font-extrabold text-slate-900 flex items-center space-x-1.5">
-                  <Wifi className="h-5 w-5 text-blue-600 animate-pulse" />
+                  <Wifi className="h-5 w-5 text-blue-600" />
                   <span>Available Local Hotspot Tunnels</span>
                 </h3>
                 <p className="text-stone-500 text-xs mt-0.5">Connect to nearby broadcasters using their Safaricom/Zion proxy tunnels.</p>
               </div>
-              <span className="bg-slate-105 text-slate-800 text-[10px] font-mono font-bold uppercase py-1 px-3.5 rounded border">
+              <span className="bg-slate-100 text-slate-800 text-[10px] font-mono font-bold uppercase py-1 px-3.5 rounded border">
                 {activeNodes.length} NODES NEARBY
               </span>
             </div>
@@ -974,12 +974,13 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                 {activeNodes.map((node) => (
                   <div 
                     key={node.id} 
-                    className="p-4 rounded-xl border border-stone-150 bg-stone-50 hover:bg-stone-100 transition duration-150 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+                    className="p-4 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 transition duration-150 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center space-x-2">
-                        <strong className="text-slate-900 font-sans font-bold text-sm">📡 {node.hostName}</strong>
-                        <span className="bg-blue-55 text-blue-805 text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded">
+                        <Wifi className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                        <strong className="text-slate-900 font-sans font-bold text-sm">{node.hostName}</strong>
+                        <span className="bg-blue-50 text-blue-800 text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded">
                           {node.signalStrength} Link
                         </span>
                       </div>
@@ -989,7 +990,7 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                     <button
                       disabled={isConnectingNode !== null}
                       onClick={() => handleConnectTunnel(node)}
-                      className="w-full sm:w-auto font-sans font-bold text-xs uppercase bg-white hover:bg-slate-55 border border-stone-250 text-slate-800 px-4 py-2.5 rounded-xl transition cursor-pointer inline-flex items-center justify-center space-x-1"
+                      className="w-full sm:w-auto font-sans font-bold text-xs uppercase bg-white hover:bg-slate-50 border border-stone-200 text-slate-800 px-4 py-2.5 rounded-xl transition cursor-pointer inline-flex items-center justify-center space-x-1"
                     >
                       {isConnectingNode === node.id ? (
                         <>
@@ -1021,7 +1022,7 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                     onClick={() => setSelectedPack(pack)}
                     className={`p-5 rounded-2xl border transition duration-200 cursor-pointer flex flex-col justify-between space-y-4 relative ${
                       isSelected 
-                        ? "border-blue-605 bg-blue-50/20 shadow-md" 
+                        ? "border-blue-600 bg-blue-50/20 shadow-md" 
                         : "border-stone-200 bg-white hover:border-slate-300"
                     }`}
                   >
@@ -1030,10 +1031,10 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                         <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded uppercase">
                           {pack.durationText}
                         </span>
-                        {isSelected && <span className="text-lg">✅</span>}
+                        {isSelected && <Check className="h-4 w-4 text-emerald-600" />}
                       </div>
                       <h4 className="font-display text-sm font-black text-slate-950 mt-1">{pack.name}</h4>
-                      <p className="text-stone-505 text-[11px] leading-tight">{pack.desc}</p>
+                      <p className="text-stone-500 text-[11px] leading-tight">{pack.desc}</p>
                     </div>
 
                     <div className="border-t pt-3 flex items-center justify-between">
@@ -1048,7 +1049,7 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                           setSelectedPack(pack);
                           handleStartPayment(pack.name, pack.price);
                         }}
-                        className="bg-blue-650 hover:bg-blue-700 text-white font-sans font-bold text-[10px] uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all"
+                        className="bg-blue-600 hover:bg-blue-700 text-white font-sans font-bold text-[10px] uppercase tracking-wider px-3.5 py-2 rounded-lg transition-all"
                       >
                         Buy Now
                       </button>
@@ -1072,9 +1073,9 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
               <p className="text-stone-500 text-xs mt-0.5">Drag to customize target hours & immediately view savings metrics.</p>
             </div>
 
-            <div className="space-y-4 font-sans bg-stone-50 p-4.5 rounded-xl border border-stone-150">
+            <div className="space-y-4 font-sans bg-stone-50 p-4.5 rounded-xl border border-stone-200">
               <div className="flex justify-between items-center">
-                <span className="text-xs uppercase font-extrabold text-stone-605">Target Duration</span>
+                <span className="text-xs uppercase font-extrabold text-stone-600">Target Duration</span>
                 <strong className="text-slate-900 text-sm font-black">{customHours} Hours</strong>
               </div>
 
@@ -1094,9 +1095,9 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                 </div>
                 <div className="flex justify-between items-center text-xs leading-none">
                   <span className="text-emerald-700 font-extrabold uppercase text-[10px]">Wafula Zion WiFi Rate</span>
-                  <strong className="text-slate-905 font-black text-sm text-emerald-700">KES {calculateZionRate(customHours)}</strong>
+                  <strong className="font-black text-sm text-emerald-700">KES {calculateZionRate(customHours)}</strong>
                 </div>
-                <div className="flex justify-between text-[11px] font-mono select-none px-2 py-1.5 bg-emerald-150/50 rounded-lg text-emerald-850 mt-2">
+                <div className="flex justify-between text-[11px] font-mono select-none px-2 py-1.5 bg-emerald-100/60 rounded-lg text-emerald-800 mt-2">
                   <span>Total Saved Budget:</span>
                   <strong>{Math.round(((calculateSafaricomRate(customHours) - calculateZionRate(customHours)) / calculateSafaricomRate(customHours)) * 100)}% Savings</strong>
                 </div>
@@ -1107,7 +1108,7 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
               onClick={handlePayCustomHours}
               className="w-full flex items-center justify-center space-x-2 bg-slate-900 hover:bg-slate-950 font-sans font-bold text-xs uppercase text-white py-3.5 rounded-xl transition shadow cursor-pointer mt-1"
             >
-              <Coins className="h-4 w-4 text-yellow-450" />
+              <Coins className="h-4 w-4 text-yellow-400" />
               <span>Purchase Dynamic Pass</span>
             </button>
           </div>
@@ -1117,16 +1118,15 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
             <div className="rounded-2xl border border-red-200 bg-red-50/40 p-6 shadow-sm space-y-4">
               <div className="flex items-center space-x-2">
                 <span className="relative flex h-3.5 w-3.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-605"></span>
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-600"></span>
                 </span>
                 <h3 className="font-display text-xs font-black uppercase text-red-900 tracking-wider">Broadcaster Node Panel Operations</h3>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-white border border-red-150 space-y-2">
+              <div className="p-3.5 rounded-xl bg-white border border-red-100 space-y-2">
                 <div className="flex justify-between text-xs">
                   <span className="text-stone-500">Transferred Bytes:</span>
-                  <strong className="text-stone-850">4.12 GB (Mesh Peak)</strong>
+                  <strong className="text-stone-800">4.12 GB (Mesh Peak)</strong>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-stone-500">Earned Profit:</span>
@@ -1142,7 +1142,7 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
               </div>
 
               <div className="text-[10px] text-red-800 leading-snug bg-white p-3 border rounded-xl font-mono">
-                💡 Other users logged-in nearby can dynamically tether to your Safaricom hotspot wave safely. Payment allocations auto-deposit KES tokens directly to your registered checkout wallet.
+                Other users logged in nearby can dynamically tether to your Safaricom hotspot wave safely. Payment allocations auto-deposit KES tokens directly to your registered checkout wallet.
               </div>
             </div>
           )}
@@ -1164,17 +1164,17 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                   setStkStatus("idle");
                   setPinSent(false);
                 }}
-                className="p-1.5 rounded-lg border border-stone-105 bg-stone-50 hover:bg-stone-100 text-stone-500 transition cursor-pointer"
+                className="p-1.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-500 transition cursor-pointer"
               >
                 <Check className="h-4 w-4 rotate-45" />
               </button>
             </div>
 
             {/* Selected package specifications detail */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-150 space-y-2.5">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
               <div className="flex justify-between">
                 <div>
-                  <strong className="text-slate-905 block text-sm">{selectedPack.name}</strong>
+                  <strong className="text-slate-900 block text-sm">{selectedPack.name}</strong>
                   <span className="text-[11px] text-stone-500 block leading-tight mt-0.5">{selectedPack.desc}</span>
                 </div>
                 <div className="text-right shrink-0">
@@ -1225,10 +1225,10 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
                       placeholder="712345678"
                       value={checkoutPhone}
                       onChange={(e) => setCheckoutPhone(e.target.value.replace(/[^0-9]/g, ""))}
-                      className="w-full rounded-xl border border-stone-250 bg-white py-3 pl-14 pr-4 font-mono font-bold text-slate-950 outline-none text-xs focus:border-blue-600"
+                      className="w-full rounded-xl border border-stone-200 bg-white py-3 pl-14 pr-4 font-mono font-bold text-slate-950 outline-none text-xs focus:border-blue-600"
                     />
                   </div>
-                  <p className="text-[10px] text-slate-505 font-mono leading-tight">
+                  <p className="text-[10px] text-slate-500 font-mono leading-tight">
                     {paymentGateway === 'mpesa' 
                       ? "A secure real-time STK PIN checkup prompt trigger will launch instantly on your hand device."
                       : "Direct eCitizen Treasury account secure routing integration to clear local or foreign accounts."
@@ -1263,11 +1263,13 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
             {pinSent && stkStatus === "pending" && (
               <div className="space-y-5 py-3">
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start space-x-3">
-                  <div className="p-1 px-2.5 bg-amber-500 text-white font-mono rounded-lg font-black shrink-0 text-sm animate-bounce">📱</div>
+                  <div className="p-2 bg-amber-500 text-white rounded-lg shrink-0">
+                    <Smartphone className="h-4 w-4" />
+                  </div>
                   <div>
                     <h5 className="font-sans font-bold text-xs text-amber-800 uppercase tracking-tight">STK Verification Sent (Interactive Sim)</h5>
-                    <p className="text-stone-650 text-[11px] leading-tight mt-1">
-                      Check your mobile screen now! A simulated payment overlay has appeared request KES <strong>{selectedPack.price}</strong>.
+                    <p className="text-stone-600 text-[11px] leading-tight mt-1">
+                      Check your mobile screen now! A simulated payment overlay has appeared requesting KES <strong>{selectedPack.price}</strong>.
                     </p>
                   </div>
                 </div>
@@ -1295,7 +1297,9 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
 
             {stkStatus === "success" && (
               <div className="py-8 flex flex-col items-center justify-center text-center space-y-3">
-                <div className="p-3 bg-emerald-100/75 text-emerald-700 rounded-full text-2xl animate-bounce">✓</div>
+                <div className="p-3 bg-emerald-100 text-emerald-700 rounded-full">
+                  <Check className="h-6 w-6" />
+                </div>
                 <div>
                   <h4 className="font-sans font-black text-slate-950 text-sm uppercase text-emerald-800">Payment Confirmed Wave Opened</h4>
                   <p className="text-stone-500 text-xs mt-0.5">Your Zion Bypass is successfully configured. Access granted instantly.</p>
@@ -1305,10 +1309,12 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
 
             {stkStatus === "failed" && (
               <div className="py-8 flex flex-col items-center justify-center text-center space-y-3">
-                <div className="p-3 bg-rose-100 text-rose-700 rounded-full text-2xl font-black">✗</div>
+                <div className="p-3 bg-rose-100 text-rose-700 rounded-full">
+                  <X className="h-6 w-6" />
+                </div>
                 <div>
-                  <h4 className="font-sans font-black text-slate-905 text-sm uppercase text-rose-800">Clearance Declined</h4>
-                  <p className="text-stone-550 text-xs mt-1">The STK push token verification was declined. Please try again.</p>
+                  <h4 className="font-sans font-black text-slate-900 text-sm uppercase text-rose-800">Clearance Declined</h4>
+                  <p className="text-stone-500 text-xs mt-1">The STK push token verification was declined. Please try again.</p>
                 </div>
               </div>
             )}
@@ -1323,15 +1329,16 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
             {/* Modal Heading */}
             <div className="flex items-center justify-between border-b pb-3 text-left">
               <div className="flex items-center space-x-2 text-slate-900">
-                <QrCode className="h-5 w-5 text-indigo-600 animate-pulse" />
+                <QrCode className="h-5 w-5 text-indigo-600" />
                 <h3 className="font-display font-black text-sm uppercase tracking-tight">Access Node Scan Code</h3>
               </div>
               <button 
                 type="button"
                 onClick={() => setShowQrCode(false)}
-                className="p-1 px-2.5 rounded-lg hover:bg-stone-100 text-stone-550 cursor-pointer transition font-sans font-bold text-xs"
+                className="p-1 px-2.5 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer transition font-sans font-bold text-xs inline-flex items-center gap-1"
               >
-                ✕ Close
+                <X className="h-3.5 w-3.5" />
+                <span>Close</span>
               </button>
             </div>
 
@@ -1379,14 +1386,14 @@ export default function ZionWifi({ currentUser, isOnline, onLogIn }: ZionWifiPro
               <div className="w-full text-center space-y-1 font-sans">
                 <span className="text-[10px] text-stone-500 uppercase font-mono font-bold tracking-tight">Mesh HotSpot SSID</span>
                 <br />
-                <h4 className="font-mono text-xs font-black text-slate-900 border border-dashed border-stone-250 bg-stone-50 px-2.5 py-1.5 rounded-lg inline-block select-all">{qrSsid}</h4>
+                <h4 className="font-mono text-xs font-black text-slate-900 border border-dashed border-stone-300 bg-stone-50 px-2.5 py-1.5 rounded-lg inline-block select-all">{qrSsid}</h4>
                 <p className="text-[10px] text-stone-500 font-mono mt-0.5">Security Token: <span className="font-bold underline text-stone-700">{qrSecurityToken}</span></p>
               </div>
             </div>
 
             {/* Steps text instructions */}
-            <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 text-left font-sans text-[11px] leading-relaxed text-stone-605">
-              <span className="font-black text-blue-700 uppercase tracking-tight block mb-1">⚡ SCAN & CONNECT INSTANTLY</span>
+            <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 text-left font-sans text-[11px] leading-relaxed text-stone-600">
+              <span className="font-black text-blue-700 uppercase tracking-tight block mb-1">Scan & Connect Instantly</span>
               Open your smartphone camera or QR Scanner, and aim directly at the vector code above. Your device will automatically latch into the private decentralized proxy tunnel with no extra configuration needed.
             </div>
 

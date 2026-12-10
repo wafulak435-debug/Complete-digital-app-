@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Upload as UploadIcon, FileText, Video, Image, CheckCircle, RefreshCw, Trash2, HeartHandshake, AlertCircle, Download, Music, Headphones, Eye, Loader2, Search, Play, Pause, X, Zap, Wifi } from "lucide-react";
+import { Upload as UploadIcon, FileText, Video, Image, RefreshCw, Trash2, HeartHandshake, AlertCircle, Download, Music, Headphones, Eye, Search, Play, Pause, X, Lock, Unlock, Clock, CheckCircle2 } from "lucide-react";
 import { MemberUploadRequest, User, AppSettings } from "../types";
 import { getPdfFromOfflineDb, savePdfToOfflineDb } from "../utils/pdfDb";
 import { getUserFileSignedUrl } from "../lib/supabaseClient";
@@ -57,11 +57,17 @@ export default function Upload({
   const [categorySelect, setCategorySelect] = useState<string>("General Education");
   const [ledgerCategoryFilter, setLedgerCategoryFilter] = useState<string>("All Categories");
 
-  // States for immersive preview & search
   const [activePreviewUpload, setActivePreviewUpload] = useState<MemberUploadRequest | null>(null);
   const [activePreviewUrl, setActivePreviewUrl] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [uploadSearchQuery, setUploadSearchQuery] = useState("");
+  const [confirmDeleteUploadId, setConfirmDeleteUploadId] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
+
+  const showUploadNotice = (type: "success" | "error" | "info", text: string) => {
+    setUploadNotice({ type, text });
+    setTimeout(() => setUploadNotice(null), 5000);
+  };
 
   React.useEffect(() => {
     return () => {
@@ -287,14 +293,14 @@ export default function Upload({
     setTimeout(() => {
       onPayUpload(id);
       setPayingId(null);
-      alert("🎉 M-PESA KES 200 fee paid successfully! Your approved document is now live in the library catalog.");
+      showUploadNotice("success", "M-PESA KES 200 fee paid successfully. Your approved document is now live in the library catalog.");
     }, 1800);
   };
 
   const handleUploadSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isRestricted) {
-      alert("❌ Upload Paused: Member eBook uploads have been temporarily restricted/paused by the Admin. Only Administrators can upload files at this time.");
+      showUploadNotice("error", "Upload paused: member uploads have been temporarily restricted by the Administrator.");
       return;
     }
     if (!currentUser) {
@@ -379,7 +385,7 @@ export default function Upload({
         setActiveUploadId(null);
         setUploadPausedState(false);
         window.dispatchEvent(new Event("storage"));
-        alert("Upload has been cancelled by Overseer.");
+        showUploadNotice("info", "Upload has been cancelled by Overseer.");
         return;
       }
 
@@ -711,12 +717,12 @@ export default function Upload({
           }
         }
         if (u.hasLocalBlob) {
-          alert("Attached file payload could not be loaded from local IndexedDB or cloud storage.");
+          showUploadNotice("error", "Attached file payload could not be loaded from local IndexedDB or cloud storage.");
           return;
         }
       } catch (err) {
         console.error("Failed to load file blob for inline reader:", err);
-        alert("Error launching secure inline reader.");
+        showUploadNotice("error", "Error launching secure inline reader.");
         return;
       } finally {
         setIsPreviewLoading(false);
@@ -745,13 +751,13 @@ export default function Upload({
         <text x="50%" y="200" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="14" fill="#a78bfa" font-weight="bold">Verified Public Publication</text>
         <text x="50%" y="240" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="13" fill="#cbd5e1">Uploaded By: ${u.userName} (${u.fileSize})</text>
         <rect x="150" y="290" width="300" height="40" rx="8" fill="#1e1b4b" stroke="#4c1d95" stroke-width="2"/>
-        <text x="50%" y="310" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="12" fill="#fbbf24" font-weight="bold">🔒 DRM INTEGRITY ENFORCED</text>
+        <text x="50%" y="310" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="12" fill="#fbbf24" font-weight="bold">DRM INTEGRITY ENFORCED</text>
       </svg>`;
     } else if (u.type === "video") {
-      alert("This is a legacy seed sample representing outreach video files of 100+ MB category size. Real actual videos can be uploaded directly via dragging files into the zone, watched smoothly via direct sandbox decoding!");
+      showUploadNotice("info", "This is a legacy sample entry. Drag a real video file into the upload zone to watch it directly in the player.");
       return;
     } else if (u.type === "audio") {
-      alert("This is a legacy seed sample representing praise song records. Attach a real MP3 file in the dragzone to play and stream the audio tracks directly inside the local audio deck!");
+      showUploadNotice("info", "This is a legacy sample entry. Attach a real MP3 or audio file in the upload zone to stream it in the audio deck.");
       return;
     }
 
@@ -774,10 +780,10 @@ export default function Upload({
       {/* Immersive Inline Media Viewer / Reader Overlays */}
       {activePreviewUpload && activePreviewUrl && (
         <div id="immersive_member_viewer_overlay" className="fixed inset-0 bg-stone-950/95 z-[2100] flex flex-col p-4 md:p-6 animate-fade-in text-left select-text">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-stone-900 border border-stone-850 p-4 rounded-xl mb-4 gap-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-stone-900 border border-stone-800 p-4 rounded-xl mb-4 gap-4">
             <div className="text-left">
-              <span className="bg-amber-500/20 text-amber-300 text-[8.5px] font-bold uppercase tracking-wider py-0.5 px-2 rounded font-mono border border-amber-500/30">
-                🔒 VERIFIED VAULT PLAYER
+              <span className="inline-flex items-center gap-1 bg-amber-500/20 text-amber-300 text-[8.5px] font-bold uppercase tracking-wider py-0.5 px-2 rounded font-mono border border-amber-500/30">
+                <Lock className="h-3 w-3" /> VERIFIED VAULT PLAYER
               </span>
               <h3 className="text-sm md:text-base font-bold text-white mt-1 flex items-center gap-1.5 font-sans">
                 {activePreviewUpload.type === "pdf" && <FileText className="h-4.5 w-4.5 text-indigo-400" />}
@@ -796,12 +802,13 @@ export default function Upload({
               onClick={handleClosePreviewInline}
               className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-all flex items-center space-x-1 border border-rose-500 cursor-pointer shadow-sm select-none"
             >
-              <span>× EXIT IMMERSIVE VIEW</span>
+              <X className="h-3.5 w-3.5" />
+              <span>EXIT IMMERSIVE VIEW</span>
             </button>
           </div>
 
           {/* Dynamic player framework */}
-          <div className="flex-grow w-full bg-stone-900 rounded-xl border border-stone-850 p-2 overflow-hidden flex flex-col justify-center items-center relative">
+          <div className="flex-grow w-full bg-stone-900 rounded-xl border border-stone-800 p-2 overflow-hidden flex flex-col justify-center items-center relative">
             {activePreviewUpload.type === "pdf" && (
               <iframe 
                 src={activePreviewUrl + "#view=FitH"} 
@@ -830,7 +837,7 @@ export default function Upload({
 
             {activePreviewUpload.type === "audio" && (
               <div className="bg-stone-950 p-8 rounded-2xl border border-stone-800 max-w-md w-full text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-sky-500/10 rounded-full flex items-center justify-center animate-pulse border border-sky-500/20">
+                <div className="mx-auto w-16 h-16 bg-sky-500/10 rounded-full flex items-center justify-center border border-sky-500/20">
                   <Headphones className="h-8 w-8 text-sky-400" />
                 </div>
                 <div>
@@ -863,6 +870,35 @@ export default function Upload({
         </p>
       </div>
 
+      {uploadNotice && (
+        <div
+          role="status"
+          className={`mb-6 rounded-xl border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 ${
+            uploadNotice.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : uploadNotice.type === "error"
+              ? "bg-rose-50 border-rose-200 text-rose-900"
+              : "bg-blue-50 border-blue-200 text-blue-900"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {uploadNotice.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-blue-600" />
+            )}
+            <span>{uploadNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUploadNotice(null)}
+            className="text-stone-500 hover:text-stone-800 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
         {/* Upload Form Area */}
         <div className="lg:col-span-7">
@@ -871,9 +907,9 @@ export default function Upload({
             
             {isRestricted && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex items-start space-x-2.5 shadow-sm">
-                <AlertCircle className="h-4.5 w-4.5 text-amber-600 shrink-0 mt-0.5 animate-pulse" />
+                <AlertCircle className="h-4.5 w-4.5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-extrabold text-[11px] uppercase tracking-wider block mb-0.5 text-amber-800">⚠️ Upload System Paused by Admin</span>
+                  <span className="font-extrabold text-[11px] uppercase tracking-wider block mb-0.5 text-amber-800">Upload System Paused by Admin</span>
                   Member eBook submissions have been temporarily restricted/paused by the Administrator. Only Administrators can upload documents or release books at this time.
                 </div>
               </div>
@@ -882,7 +918,7 @@ export default function Upload({
             <div className="rounded-xl bg-red-50 p-4 text-xs text-red-900 flex items-start space-x-2.5">
               <AlertCircle className="h-4.5 w-4.5 text-red-700 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold">Important Notice</span>: To cover cloud hosting and validation reviews, a minor upload fee of **KES 200** applies to member contributions. Admin uploads are exempt and are automatically featured.
+                <span className="font-bold">Important Notice</span>: To cover cloud hosting and validation reviews, a minor upload fee of <strong>KES 200</strong> applies to member contributions. Admin uploads are exempt and are automatically featured.
               </div>
             </div>
 
@@ -933,7 +969,7 @@ export default function Upload({
               onDragLeave={handleDrag}
               onDrop={handleDrop}
               className={`border-2 border-dashed rounded-xl p-5 text-center transition cursor-pointer flex flex-col items-center justify-center space-y-2 select-none ${
-                dragActive ? "border-[#4f46e5] bg-[#eeebff55]" : "border-stone-250 bg-neutral-50/50 hover:bg-neutral-50"
+                dragActive ? "border-[#4f46e5] bg-[#eeebff55]" : "border-stone-300 bg-neutral-50/50 hover:bg-neutral-50"
               }`}
             >
               <input 
@@ -949,21 +985,21 @@ export default function Upload({
                 }
               />
               <label htmlFor="file_input_uploader" className="cursor-pointer flex flex-col items-center w-full h-full justify-center">
-                <UploadIcon className="h-7 w-7 text-stone-400 animate-pulse mb-1" />
-                <span className="text-xs font-bold text-stone-700">Drag & Drop file here or <span className="text-indigo-600 underline text-indigo-700">click to browse</span></span>
-                <span className="text-[9.5px] text-stone-450 mt-1 block">
+                <UploadIcon className="h-7 w-7 text-stone-400 mb-1" />
+                <span className="text-xs font-bold text-stone-700">Drag & Drop file here or <span className="text-indigo-700 underline">click to browse</span></span>
+                <span className="text-[9.5px] text-stone-500 mt-1 block">
                   Supports .pdf, .mp3, .wav, .mp4, and images. Real-time duration & audio tenses instantly computed.
                 </span>
               </label>
             </div>
 
             {selectedFile && (
-              <div className="bg-emerald-50 border border-emerald-150 rounded-xl p-3 flex flex-col space-y-1.5 text-xs text-emerald-950 text-left relative font-mono">
-                <p className="font-bold shrink truncate max-w-sm">✓ Loaded: {selectedFile.name}</p>
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-col space-y-1.5 text-xs text-emerald-950 text-left relative font-mono">
+                <p className="font-bold shrink truncate max-w-sm">Loaded: {selectedFile.name}</p>
                 <div className="flex gap-4 text-[10px] text-emerald-800">
                   <span>Size: {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB</span>
                   {audioDurationMeta && (
-                    <span className="text-amber-850 font-extrabold">⏱ Extracted Duration: {audioDurationMeta}</span>
+                    <span className="text-amber-800 font-extrabold inline-flex items-center gap-1"><Clock className="h-3 w-3" /> Extracted Duration: {audioDurationMeta}</span>
                   )}
                   {audioCodecMeta && (
                     <span>Codec: {audioCodecMeta}</span>
@@ -978,7 +1014,7 @@ export default function Upload({
                 <button 
                   type="button" 
                   onClick={() => { setSelectedFile(null); setAudioDurationMeta(""); setAudioCodecMeta(""); setGeneratedThumbnail(""); }}
-                  className="absolute top-2 right-3 text-red-650 font-bold hover:underline"
+                  className="absolute top-2 right-3 text-red-600 font-bold hover:underline"
                 >
                   Clear File
                 </button>
@@ -1023,13 +1059,13 @@ export default function Upload({
                   type="file"
                   accept="image/*"
                   onChange={handleCustomCoverChange}
-                  className="w-full text-xs text-stone-550 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-red-50 file:text-red-755 hover:file:bg-red-100 cursor-pointer"
+                  className="w-full text-xs text-stone-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 cursor-pointer"
                 />
                 {customCoverBase64 && (
                   <div className="mt-2 text-left flex items-start gap-3">
                     <img src={customCoverBase64} alt="Cover preview" className="h-20 w-14 rounded border object-cover shadow-sm bg-neutral-50" />
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-red-750 block">Cover Page Loaded</span>
+                      <span className="text-[10px] uppercase font-bold text-red-700 block">Cover Page Loaded</span>
                       <p className="text-[10px] text-stone-400">This image will serve as the book/document cover featured inside the public catalogs.</p>
                     </div>
                   </div>
@@ -1071,7 +1107,7 @@ export default function Upload({
                           setNewQueueFileName("");
                         }
                       }}
-                      className="px-3.5 py-2 bg-neutral-900 hover:bg-neutral-850 text-white font-bold rounded-lg transition text-xs shrink-0 cursor-pointer"
+                      className="px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 text-white font-bold rounded-lg transition text-xs shrink-0 cursor-pointer"
                     >
                       Add To Batch
                     </button>
@@ -1084,7 +1120,7 @@ export default function Upload({
                       </span>
                       <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
                         {queuedFiles.map((file, idx) => (
-                          <div key={idx} className="flex justify-between items-center bg-white border border-stone-150 rounded px-2.5 py-1 text-[11px] font-mono">
+                          <div key={idx} className="flex justify-between items-center bg-white border border-stone-200 rounded px-2.5 py-1 text-[11px] font-mono">
                             <span className="truncate text-stone-700">{file}</span>
                             <button
                               type="button"
@@ -1098,7 +1134,7 @@ export default function Upload({
                       </div>
                     </div>
                   ) : (
-                    <div className="text-center py-4 border-2 border-dashed border-stone-200 rounded-lg text-stone-405 italic text-[11px] bg-white">
+                    <div className="text-center py-4 border-2 border-dashed border-stone-200 rounded-lg text-stone-400 italic text-[11px] bg-white">
                       No additional files queued. Use inputs above to queue multiple docs.
                     </div>
                   )}
@@ -1106,7 +1142,7 @@ export default function Upload({
               )}
 
               {/* Info text alerting about free submission and post-approval payment */}
-              <div className="rounded-xl border border-amber-250 bg-amber-50/55 p-3.5 space-y-1 text-[11px] text-amber-900 leading-normal">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/55 p-3.5 space-y-1 text-[11px] text-amber-900 leading-normal">
                 <span className="font-bold flex items-center gap-1">
                   <HeartHandshake className="h-4 w-4 text-amber-700 shrink-0" />
                   Free Draft Submission Flow
@@ -1117,7 +1153,7 @@ export default function Upload({
               </div>
 
               {isUploading ? (
-                <div className="rounded-xl border border-stone-200 bg-slate-900 text-white p-5 space-y-4 shadow-lg animate-pulse-subtle">
+                <div className="rounded-xl border border-stone-200 bg-slate-900 text-white p-5 space-y-4 shadow-lg">
                   <div className="flex justify-between items-start">
                     <div>
                       <span className="bg-red-500/20 text-red-300 border border-red-500/30 text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded">
@@ -1187,7 +1223,7 @@ export default function Upload({
                           }
                         } catch (_) {}
                       }}
-                      className="px-3 py-1.5 bg-slate-850 hover:bg-slate-800 border border-slate-750 text-[10px] font-bold rounded-lg text-slate-300 transition flex items-center gap-1 cursor-pointer select-none"
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold rounded-lg text-slate-300 transition flex items-center gap-1 cursor-pointer select-none"
                     >
                       {uploadPausedState ? (
                         <>
@@ -1224,7 +1260,7 @@ export default function Upload({
                 </div>
               ) : success ? (
                 <div className="rounded-lg bg-green-50 p-4 text-green-800 text-center font-semibold">
-                  🎉 Draft submission queued successfully! Sent to the Admin review desk. View validation states and pay KES 200 fee in the Ledger!
+                  Draft submission queued successfully and sent to the Admin review desk. View status and complete the KES 200 fee in the Ledger.
                 </div>
               ) : (
                 <button
@@ -1294,7 +1330,7 @@ export default function Upload({
             {myUploads.length === 0 ? (
               <p className="text-xs text-stone-400 text-center py-6">You haven't uploaded any documents through this portal yet.</p>
             ) : filteredUploads.length === 0 ? (
-              <p className="text-xs text-stone-450 text-center py-6">No uploaded files match "{uploadSearchQuery}".</p>
+              <p className="text-xs text-stone-500 text-center py-6">No uploaded files match "{uploadSearchQuery}".</p>
             ) : (
               <div className="space-y-3">
                 {filteredUploads.map((u) => {
@@ -1314,12 +1350,12 @@ export default function Upload({
                       badgeLabel = "Approved (Unpaid)";
                     }
                   } else if (isPendingDelete) {
-                    badgeColor = "bg-orange-50 text-orange-600 border border-orange-200 animate-pulse";
+                    badgeColor = "bg-orange-50 text-orange-600 border border-orange-200";
                     badgeLabel = "Void Quest";
                   }
 
                   return (
-                    <div key={u.id} className="rounded-xl bg-[#fcfbf9] border border-stone-150 p-4 text-xs text-left space-y-2 relative">
+                    <div key={u.id} className="rounded-xl bg-[#fcfbf9] border border-stone-200 p-4 text-xs text-left space-y-2 relative">
                       <div className="flex justify-between items-start">
                         <div className="flex gap-2">
                           {u.thumbnail ? (
@@ -1330,7 +1366,7 @@ export default function Upload({
                             </div>
                           )}
                           <div>
-                            <h4 className="font-bold text-stone-850 truncate max-w-[130px]">{u.title}</h4>
+                            <h4 className="font-bold text-stone-900 truncate max-w-[130px]">{u.title}</h4>
                             <span className="text-[10px] text-stone-400 font-mono block mt-0.5">
                               {u.date} • {u.type.toUpperCase()}{u.category ? ` • ${u.category}` : " • General Education"}
                             </span>
@@ -1344,14 +1380,14 @@ export default function Upload({
                       </div>
 
                       {u.type === "audio" && (
-                        <div className="p-2 rounded-lg bg-stone-50 border border-stone-150 text-[10.5px] font-mono space-y-0.5 leading-tight">
-                          {u.audioDuration && <p className="text-amber-800 font-extrabold">⏱ Duration: {u.audioDuration}</p>}
+                        <div className="p-2 rounded-lg bg-stone-50 border border-stone-200 text-[10.5px] font-mono space-y-0.5 leading-tight">
+                          {u.audioDuration && <p className="text-amber-800 font-extrabold flex items-center gap-1"><Clock className="h-3 w-3" /> Duration: {u.audioDuration}</p>}
                           {u.audioCodec && <p className="text-stone-500">Codec: {u.audioCodec}</p>}
                         </div>
                       )}
 
                       {u.subFiles && u.subFiles.length > 0 && (
-                        <div className="bg-stone-50 border border-stone-150 rounded-lg p-2.5 mt-2 space-y-1.5">
+                        <div className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 mt-2 space-y-1.5">
                           <span className="text-[10px] font-bold text-stone-500 font-mono block">BATCH QUEUE DOCUMENTS ({u.subFiles.length}):</span>
                           <div className="space-y-1 max-h-24 overflow-y-auto pr-1 font-mono">
                             {u.subFiles.map((file, fIdx) => (
@@ -1364,18 +1400,18 @@ export default function Upload({
                         </div>
                       )}
 
-                      <div className="text-[11px] text-stone-605 space-y-1 bg-white border border-stone-100 rounded-lg p-2 mt-1">
+                      <div className="text-[11px] text-stone-600 space-y-1 bg-white border border-stone-100 rounded-lg p-2 mt-1">
                         <p className="font-semibold text-stone-700">
                           {u.allowedToPublic ? (
-                            <span className="text-green-700">🔓 Visible & featured in public catalog</span>
+                            <span className="text-green-700 inline-flex items-center gap-1"><Unlock className="h-3.5 w-3.5" /> Visible & featured in public catalog</span>
                           ) : isApproved && !isPaid ? (
-                            <span className="text-blue-700">🔒 Approved by Overseer but Private (Awaiting Payment)</span>
+                            <span className="text-blue-700 inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> Approved by Overseer but Private (Awaiting Payment)</span>
                           ) : (
-                            <span className="text-amber-700">🔒 Private (Moderators evaluating content standards)</span>
+                            <span className="text-amber-700 inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> Private (Moderators evaluating content standards)</span>
                           )}
                         </p>
                         <p className="text-[10px] text-stone-400 font-mono">
-                          Review Fee Status: {isPaid ? "✅ KES 200 Paid" : "❌ Unpaid (KES 200 review fee is due)"}
+                          Review Fee Status: {isPaid ? "KES 200 Paid" : "Unpaid (KES 200 review fee is due)"}
                         </p>
                       </div>
 
@@ -1383,13 +1419,13 @@ export default function Upload({
                       {isApproved && !isPaid && (
                         <div className="bg-blue-50/50 border border-blue-100 rounded-lg p-2.5 mt-2 space-y-2">
                           <p className="text-[10.5px] text-blue-900 leading-tight">
-                            Your upload has been approved by the Admin! Pay the **KES 200** fee to finalize publication.
+                            Your upload has been approved by the Admin! Pay the <strong>KES 200</strong> fee to finalize publication.
                           </p>
                           <button
                             type="button"
                             onClick={() => handlePayAfterApprovalSimulate(u.id)}
                             disabled={payingId === u.id}
-                            className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition text-[11px] cursor-pointer disabled:opacity-50 animate-bounce"
+                            className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition text-[11px] cursor-pointer disabled:opacity-50"
                           >
                             {payingId === u.id ? (
                               <>
@@ -1421,7 +1457,7 @@ export default function Upload({
                           <button
                             type="button"
                             onClick={() => handleDownloadFile(u)}
-                            className="text-stone-550 hover:text-stone-700 font-medium hover:underline flex items-center space-x-1 cursor-pointer bg-transparent border-0 p-0 text-[11px]"
+                            className="text-stone-500 hover:text-stone-700 font-medium hover:underline flex items-center space-x-1 cursor-pointer bg-transparent border-0 p-0 text-[11px]"
                           >
                             <Download className="h-3.5 w-3.5 text-stone-400" />
                             <span>Download ({u.fileSize})</span>
@@ -1429,17 +1465,37 @@ export default function Upload({
                         </div>
 
                         {/* Direct Permanent Deletion */}
-                        <button
-                          onClick={() => {
-                            if (window.confirm(`Are you sure you want to permanently delete "${u.title}"? This cannot be undone.`)) {
-                              onRequestDeleteUpload(u.id);
-                            }
-                          }}
-                          className="text-red-650 hover:text-red-800 font-bold flex items-center space-x-1 cursor-pointer bg-transparent border-0 p-0 text-xs"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Delete Permanently</span>
-                        </button>
+                        {confirmDeleteUploadId === u.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onRequestDeleteUpload(u.id);
+                                setConfirmDeleteUploadId(null);
+                                showUploadNotice("info", `"${u.title}" deletion requested.`);
+                              }}
+                              className="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] cursor-pointer"
+                            >
+                              Confirm Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteUploadId(null)}
+                              className="px-2 py-1 rounded border border-stone-200 bg-white text-stone-600 font-semibold text-[10px] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUploadId(u.id)}
+                            className="text-red-600 hover:text-red-800 font-bold flex items-center space-x-1 cursor-pointer bg-transparent border-0 p-0 text-xs"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete Permanently</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   );

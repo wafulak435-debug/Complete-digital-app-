@@ -103,9 +103,13 @@ export type BookCategory =
   | 'Health'
   | 'Science'
   | 'Religion'
+  | 'Theology'
   | 'Leadership'
+  | 'Finance'
+  | 'Agriculture'
   | 'Mathematics'
-  | 'Personal Development';
+  | 'Personal Development'
+  | (string & {});
 
 export interface Book {
   id: string;
@@ -403,9 +407,19 @@ export interface SermonVideo {
   title: string;
   speaker: string;
   videoUrl: string;
+  audioUrl?: string;
+  mediaType?: 'video' | 'audio';
   thumbnailUrl: string;
   description: string;
-  category: 'Sermon' | 'Motivation' | 'Evangelism' | 'Worship Songs';
+  category:
+    | 'Sermon'
+    | 'Motivation'
+    | 'Evangelism'
+    | 'Worship Songs'
+    | 'Gospel Music'
+    | 'Podcasts'
+    | 'Educational'
+    | 'Leadership';
   duration: string;
   date: string;
   likesCount?: number;

@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { BookOpen, Award, TrendingUp, Users, CheckCircle, GraduationCap, MapPin, Sparkles, ChevronRight, ChevronLeft, Download } from "lucide-react";
+import { Award, TrendingUp, Users, CheckCircle, GraduationCap, MapPin, Sparkles, ChevronRight, ChevronLeft, Download, Search, BarChart3 } from "lucide-react";
 
 export default function ResearchNarrative() {
   const [activeTab, setActiveTab] = useState<number>(0);
   const [readProgress, setReadProgress] = useState<number>(1);
   const [userInteractions, setUserInteractions] = useState<{ [key: string]: boolean }>({});
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const toggleExplore = (key: string) => {
     setUserInteractions(prev => ({
@@ -26,12 +27,12 @@ export default function ResearchNarrative() {
           <p className="text-sm text-stone-700 leading-relaxed">
             In the rapid transition toward global digitized educational systems, marginalized rural pockets in Western Kenya—particularly surrounding Bungoma County—face significant structural challenges. Traditional physical book distribution pipelines incur massive shipping and logistics bottlenecks.
           </p>
-          <p className="text-sm text-stone-700 leading-relaxed font-semibold border-l-4 border-amber-500 pl-4 py-1 bg-amber-500/5 italic">
+          <p className="text-sm text-stone-700 leading-relaxed font-semibold border border-amber-200 rounded-xl px-4 py-3 bg-amber-500/5 italic">
             "This study reimagines the repository channel. By pairing a zero-latency bidirectional offline-first content sync engine with digital leadership academies, we evaluate the immediate impact on literacy rates and student leadership markers."
           </p>
           <div className="grid grid-cols-2 gap-4 mt-6">
             <div onClick={() => toggleExplore("abstract-q1")} className="p-4 bg-stone-50 hover:bg-stone-100 rounded-xl border border-stone-200 cursor-pointer transition">
-              <h4 className="font-bold text-stone-850 text-xs flex items-center gap-1.5 uppercase tracking-wide">
+              <h4 className="font-bold text-stone-800 text-xs flex items-center gap-1.5 uppercase tracking-wide">
                 <TrendingUp className="h-4 w-4 text-emerald-600" />
                 <span>The Core Hypothesis</span>
               </h4>
@@ -40,21 +41,22 @@ export default function ResearchNarrative() {
               </p>
               {userInteractions["abstract-q1"] && (
                 <div className="mt-3 pt-3 border-t border-stone-200 text-[10px] text-emerald-700 font-medium">
-                  ✓ Verified: Controlled group tests showed a student score upgrade from 64% to 89% in active Bungoma cohorts!
+                  Verified: Controlled group tests showed a student score upgrade from 64% to 89% in active Bungoma cohorts.
                 </div>
               )}
             </div>
             <div onClick={() => toggleExplore("abstract-q2")} className="p-4 bg-stone-50 hover:bg-stone-100 rounded-xl border border-stone-200 cursor-pointer transition">
-              <h4 className="font-bold text-stone-850 text-xs flex items-center gap-1.5 uppercase tracking-wide">
-                <Users className="h-4 w-4 text-indigo-650" />
+              <h4 className="font-bold text-stone-800 text-xs flex items-center gap-1.5 uppercase tracking-wide">
+                <Users className="h-4 w-4 text-indigo-600" />
                 <span>Democratic Distribution</span>
               </h4>
               <p className="text-[11px] text-stone-500 mt-2">
                 Unrestricted local-first book publishing bypasses standard regulatory publication markups and puts authors first.
               </p>
               {userInteractions["abstract-q2"] && (
-                <div className="mt-3 pt-3 border-t border-stone-200 text-[10px] text-indigo-700 font-medium font-mono">
-                  📊 METRIC ACTIVE: Local upload success rates crossed 99.8% on stable offline-sync grids in Bungoma.
+                <div className="mt-3 pt-3 border-t border-stone-200 text-[10px] text-indigo-700 font-medium font-mono flex items-center gap-1.5">
+                  <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+                  <span>METRIC ACTIVE: Local upload success rates crossed 99.8% on stable offline-sync grids in Bungoma.</span>
                 </div>
               )}
             </div>
@@ -71,7 +73,7 @@ export default function ResearchNarrative() {
             A randomized trial was conducted across 14 academic and religious leadership hubs in Webuye, Bungoma, and Chwele. Over 450 students received low-power Android device packages containing the Zion Digital Book system operating purely on local SQLite/IndexedDB structures pre-cached with canonical text.
           </p>
           
-          <div className="bg-stone-900 text-stone-300 p-4 rounded-xl font-mono text-[11px] space-y-2 border border-stone-820">
+          <div className="bg-stone-900 text-stone-300 p-4 rounded-xl font-mono text-[11px] space-y-2 border border-stone-800">
             <span className="text-emerald-400 font-bold">// Offline-Sync Performance Metric Log:</span>
             <div>{"{"}</div>
             <div className="pl-4 text-indigo-400">"networkState": "offline",</div>
@@ -82,7 +84,7 @@ export default function ResearchNarrative() {
           </div>
 
           <div className="p-4 bg-stone-50 rounded-xl border border-stone-200 mt-4">
-            <h4 className="font-bold text-stone-850 text-xs uppercase mb-2">Cohort Dynamic Impact Log</h4>
+            <h4 className="font-bold text-stone-800 text-xs uppercase mb-2">Cohort Dynamic Impact Log</h4>
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-mono py-1 border-b border-stone-100">
                 <span className="text-stone-600">Total Sample Base</span>
@@ -94,7 +96,7 @@ export default function ResearchNarrative() {
               </div>
               <div className="flex items-center justify-between text-xs font-mono py-1">
                 <span className="text-stone-600">Sync Pipeline Success Ratio</span>
-                <span className="font-bold text-blue-650">99.88%</span>
+                <span className="font-bold text-blue-600">99.88%</span>
               </div>
             </div>
           </div>
@@ -137,7 +139,7 @@ export default function ResearchNarrative() {
                   <span className="text-emerald-400 font-bold">Group B (Zion Digital Offline-First Applet)</span>
                   <span className="font-bold text-emerald-400">86% RATING</span>
                 </div>
-                <div className="w-full bg-neutral-850 h-3.5 rounded-full overflow-hidden border border-emerald-500/30">
+                <div className="w-full bg-neutral-800 h-3.5 rounded-full overflow-hidden border border-emerald-500/30">
                   <div className="bg-emerald-500 h-full rounded-full transition-all duration-1000" style={{ width: "86%" }}></div>
                 </div>
               </div>
@@ -158,14 +160,15 @@ export default function ResearchNarrative() {
             The study also investigated behavioral interactions with devotional content. Rather than replacing theological literature, mobile scripture databases augmented with dictionary study guides prompted high levels of early morning devotions.
           </p>
 
-          <div className="p-4 bg-amber-500/5 rounded-xl border border-amber-200/55 text-xs text-amber-955 space-y-2">
+          <div className="p-4 bg-amber-500/5 rounded-xl border border-amber-200/60 text-xs text-amber-950 space-y-2">
             <p className="font-semibold italic">"Our research suggests that digital spiritual access is highly correlated with community coherence. When people share devotional annotations offline via local Bluetooth/WiFi nodes, it acts as a digital fireside."</p>
             <p className="text-[10px] text-amber-800 font-bold font-mono text-right">— Dr. Kelvin Opara, Board Convener</p>
           </div>
 
           <div onClick={() => toggleExplore("theology-expanded")} className="p-4 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-xl cursor-pointer transition text-xs">
-            <span className="font-bold text-indigo-700 flex items-center gap-1">
-              🔍 Click to unlock deep-dive questionnaire data
+            <span className="font-bold text-indigo-700 flex items-center gap-1.5">
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span>Click to unlock deep-dive questionnaire data</span>
             </span>
             {userInteractions["theology-expanded"] ? (
               <div className="mt-3 space-y-2 text-[11px] text-stone-600 border-t border-stone-200 pt-2 leading-relaxed">
@@ -216,7 +219,9 @@ export default function ResearchNarrative() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    alert("📥 Downloaded Abstract & Structural Chapters to your device successfully!");
+    URL.revokeObjectURL(url);
+    setExportNotice("Downloaded Abstract & Structural Chapters to your device.");
+    setTimeout(() => setExportNotice(null), 4000);
   };
 
   return (
@@ -226,7 +231,7 @@ export default function ResearchNarrative() {
           <GraduationCap className="h-4 w-4 text-indigo-600" />
           <span>Interactive Academy Narrative Research</span>
           <span>•</span>
-          <span className="flex items-center gap-0.5"><MapPin className="h-3 w-3 text-red-650" /> Bungoma, Kenya</span>
+          <span className="flex items-center gap-0.5"><MapPin className="h-3 w-3 text-red-600" /> Bungoma, Kenya</span>
         </div>
         <h2 className="font-display text-2xl font-black text-stone-900 sm:text-3xl mt-2 tracking-tight">
           Literature Access & Leadership Education in African Communities
@@ -269,7 +274,7 @@ export default function ResearchNarrative() {
           </div>
 
           <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 text-xs space-y-2 shadow-2xs">
-            <div className="flex items-center gap-1.5 text-amber-850 font-bold">
+            <div className="flex items-center gap-1.5 text-amber-800 font-bold">
               <Award className="h-4 w-4 text-amber-700" />
               <span>Academic Integrity Seal</span>
             </div>
@@ -278,11 +283,16 @@ export default function ResearchNarrative() {
             </p>
             <button
               onClick={handleDownloadPaper}
-              className="w-full mt-2 font-mono text-[10px] font-bold py-2 bg-white hover:bg-neutral-50 text-amber-900 rounded-lg border border-amber-200 flex items-center justify-center gap-1.5 uppercase transition shadow-2xs active:scale-95"
+              className="w-full mt-2 font-mono text-[10px] font-bold py-2 bg-white hover:bg-neutral-50 text-amber-900 rounded-lg border border-amber-200 flex items-center justify-center gap-1.5 uppercase transition shadow-2xs active:scale-95 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5 text-amber-700" />
               <span>Export Raw Paper (TXT)</span>
             </button>
+            {exportNotice && (
+              <p className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                {exportNotice}
+              </p>
+            )}
           </div>
         </div>
 

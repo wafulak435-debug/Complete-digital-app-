@@ -19,6 +19,11 @@ import {
   AlertCircle,
   Send,
   BookOpen,
+  PenTool,
+  Eraser,
+  Download,
+  Trash2,
+  HelpCircle,
 } from "lucide-react";
 import {
   googleSignIn,
@@ -154,6 +159,122 @@ export default function GoogleWorkspaceSchoolHub({
     action: () => Promise<void>;
   } | null>(null);
   const [isExecutingConfirm, setIsExecutingConfirm] = useState(false);
+
+  // Virtual Classroom Whiteboard & Live Q&A
+  const whiteboardCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const isDrawingRef = React.useRef(false);
+  const [wbColor, setWbColor] = useState<string>("#155EEF");
+  const [wbSize, setWbSize] = useState<number>(3);
+  const [wbEraser, setWbEraser] = useState<boolean>(false);
+  const [showOfflineClassroomTools, setShowOfflineClassroomTools] = useState<boolean>(false);
+  const [classQaInput, setClassQaInput] = useState("");
+  const [classQaAuthor, setClassQaAuthor] = useState("Student");
+  const [classQaItems, setClassQaItems] = useState<Array<{ id: string; author: string; question: string; reply?: string; resolved: boolean; time: string }>>(() => {
+    try {
+      const saved = localStorage.getItem("ZION_VIRTUAL_CLASS_QA");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      {
+        id: "qa-1",
+        author: "Grace W.",
+        question: "Will today's slides on Biblical Leadership & Governance be uploaded to the study vault?",
+        reply: "Yes — slides and the annotated whiteboard PNG are posted immediately after session Q&A.",
+        resolved: true,
+        time: "09:15 AM",
+      },
+    ];
+  });
+  const [qaReplyDrafts, setQaReplyDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("ZION_VIRTUAL_CLASS_QA", JSON.stringify(classQaItems));
+    } catch {}
+  }, [classQaItems]);
+
+  const initCanvasBackground = () => {
+    const canvas = whiteboardCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  };
+
+  useEffect(() => {
+    if (activeTab === "meet" || showOfflineClassroomTools) {
+      const timer = setTimeout(initCanvasBackground, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [activeTab, showOfflineClassroomTools]);
+
+  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = whiteboardCanvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = whiteboardCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const { x, y } = getCanvasPoint(e);
+    isDrawingRef.current = true;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current) return;
+    const canvas = whiteboardCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const { x, y } = getCanvasPoint(e);
+    ctx.strokeStyle = wbEraser ? "#FFFFFF" : wbColor;
+    ctx.lineWidth = wbEraser ? Math.max(14, wbSize * 4) : wbSize;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+
+  const handleCanvasPointerUp = () => {
+    isDrawingRef.current = false;
+  };
+
+  const handleDownloadWhiteboard = () => {
+    const canvas = whiteboardCanvasRef.current;
+    if (!canvas) return;
+    const url = canvas.toDataURL("image/png");
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `zion-whiteboard-${new Date().toISOString().slice(0, 10)}.png`;
+    link.click();
+    setStatusSuccess("Whiteboard snapshot downloaded as PNG.");
+  };
+
+  const handlePostClassQuestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!classQaInput.trim()) return;
+    setClassQaItems((prev) => [
+      {
+        id: `qa_${Date.now()}`,
+        author: classQaAuthor.trim() || "Student",
+        question: classQaInput.trim(),
+        resolved: false,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      },
+      ...prev,
+    ]);
+    setClassQaInput("");
+  };
 
   const requestConfirmation = (
     title: string,
@@ -427,7 +548,7 @@ export default function GoogleWorkspaceSchoolHub({
               Sign in with Google to view your live Google Classroom courses, launch Google Meet learning rooms, check upcoming Calendar lectures, open Drive and Docs materials, create Forms assessments, and send school Gmail messages.
             </p>
           </div>
-          <div className="flex justify-center">
+          <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
               onClick={handleConnect}
@@ -437,7 +558,158 @@ export default function GoogleWorkspaceSchoolHub({
               <LogIn className="h-4 w-4" />
               <span>{isConnecting ? "Connecting Google Account..." : "Sign in with Google"}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setShowOfflineClassroomTools((prev) => !prev)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#155EEF] text-[#0B254D] dark:text-white px-5 py-3 text-xs font-bold transition cursor-pointer"
+            >
+              <PenTool className="h-4 w-4 text-[#155EEF]" />
+              <span>{showOfflineClassroomTools ? "Hide Whiteboard & Q&A" : "Open Digital Whiteboard & Live Q&A"}</span>
+            </button>
           </div>
+          {showOfflineClassroomTools && (
+            <div className="pt-6 text-left grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-display text-sm font-bold text-[#0B254D] dark:text-white">
+                      Interactive Class Whiteboard
+                    </h4>
+                    <p className="text-[11px] text-slate-500">Sketch diagrams, formulas, and scripture outlines live.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {["#155EEF", "#0B254D", "#059669", "#F5B82E", "#DC2626"].map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          setWbColor(c);
+                          setWbEraser(false);
+                        }}
+                        className={`h-6 w-6 rounded-full border-2 cursor-pointer transition ${
+                          !wbEraser && wbColor === c ? "border-slate-900 scale-110" : "border-slate-200"
+                        }`}
+                        style={{ backgroundColor: c }}
+                        aria-label={`Select color ${c}`}
+                      />
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setWbEraser((p) => !p)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                        wbEraser
+                          ? "bg-[#0B254D] text-white border-[#0B254D]"
+                          : "bg-slate-50 text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      <Eraser className="h-3.5 w-3.5" />
+                      <span>Eraser</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={initCanvasBackground}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Clear</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadWhiteboard}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold bg-[#155EEF] text-white hover:bg-[#0F49C7] cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Save PNG</span>
+                    </button>
+                  </div>
+                </div>
+                <canvas
+                  ref={whiteboardCanvasRef}
+                  width={760}
+                  height={340}
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerLeave={handleCanvasPointerUp}
+                  className="w-full h-64 rounded-xl border border-slate-200 bg-white touch-none cursor-crosshair"
+                />
+              </div>
+
+              <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 flex flex-col">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-display text-sm font-bold text-[#0B254D] dark:text-white flex items-center gap-1.5">
+                    <HelpCircle className="h-4 w-4 text-[#155EEF]" />
+                    <span>Live Class Q&amp;A Desk</span>
+                  </h4>
+                  <span className="text-[11px] font-semibold text-slate-400 tabular-nums">{classQaItems.length} threads</span>
+                </div>
+                <form onSubmit={handlePostClassQuestion} className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={classQaAuthor}
+                      onChange={(e) => setClassQaAuthor(e.target.value)}
+                      placeholder="Your name"
+                      className="w-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs outline-none focus:border-[#155EEF]"
+                    />
+                    <input
+                      type="text"
+                      value={classQaInput}
+                      onChange={(e) => setClassQaInput(e.target.value)}
+                      placeholder="Ask the lecturer a class question..."
+                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs outline-none focus:border-[#155EEF]"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white px-3 py-2 text-xs font-bold cursor-pointer"
+                    >
+                      Ask
+                    </button>
+                  </div>
+                </form>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {classQaItems.map((item) => (
+                    <div key={item.id} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-[#0B254D] dark:text-white">{item.author}</span>
+                        <span className="text-slate-400 tabular-nums">{item.time}</span>
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 leading-snug">{item.question}</p>
+                      {item.reply ? (
+                        <p className="rounded-lg bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1.5 text-[11px] text-[#0B254D] dark:text-blue-200">
+                          <strong>Tutor Reply:</strong> {item.reply}
+                        </p>
+                      ) : (
+                        <div className="flex gap-1.5 pt-1">
+                          <input
+                            type="text"
+                            value={qaReplyDrafts[item.id] || ""}
+                            onChange={(e) => setQaReplyDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                            placeholder="Write tutor response..."
+                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rep = (qaReplyDrafts[item.id] || "").trim();
+                              if (!rep) return;
+                              setClassQaItems((prev) =>
+                                prev.map((q) => (q.id === item.id ? { ...q, reply: rep, resolved: true } : q))
+                              );
+                              setQaReplyDrafts((prev) => ({ ...prev, [item.id]: "" }));
+                            }}
+                            className="rounded-lg bg-[#0B254D] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                          >
+                            Reply
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -939,6 +1211,160 @@ export default function GoogleWorkspaceSchoolHub({
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Interactive Digital Whiteboard & Live Class Q&A */}
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-[#0B254D] dark:text-white">
+                      Interactive Digital Whiteboard
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Draw live formulas, diagrams, and outline points during lectures.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {["#155EEF", "#0B254D", "#059669", "#F5B82E", "#DC2626"].map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          setWbColor(c);
+                          setWbEraser(false);
+                        }}
+                        className={`h-6 w-6 rounded-full border-2 cursor-pointer transition ${
+                          !wbEraser && wbColor === c ? "border-slate-900 scale-110" : "border-slate-200"
+                        }`}
+                        style={{ backgroundColor: c }}
+                        aria-label={`Select pen color ${c}`}
+                      />
+                    ))}
+                    <select
+                      value={wbSize}
+                      onChange={(e) => setWbSize(Number(e.target.value))}
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-[11px] font-semibold"
+                    >
+                      <option value={2}>Fine</option>
+                      <option value={4}>Medium</option>
+                      <option value={7}>Bold</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setWbEraser((p) => !p)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                        wbEraser
+                          ? "bg-[#0B254D] text-white border-[#0B254D]"
+                          : "bg-slate-50 text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      <Eraser className="h-3.5 w-3.5" />
+                      <span>Eraser</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={initCanvasBackground}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Clear</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadWhiteboard}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold bg-[#155EEF] text-white hover:bg-[#0F49C7] cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Save PNG</span>
+                    </button>
+                  </div>
+                </div>
+                <canvas
+                  ref={whiteboardCanvasRef}
+                  width={760}
+                  height={340}
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerLeave={handleCanvasPointerUp}
+                  className="w-full h-64 rounded-xl border border-slate-200 bg-white touch-none cursor-crosshair"
+                />
+              </div>
+
+              <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 flex flex-col">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-sm font-bold text-[#0B254D] dark:text-white flex items-center gap-1.5">
+                    <HelpCircle className="h-4 w-4 text-[#155EEF]" />
+                    <span>Live Class Q&amp;A</span>
+                  </h3>
+                  <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+                    {classQaItems.length} threads
+                  </span>
+                </div>
+                <form onSubmit={handlePostClassQuestion} className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={classQaAuthor}
+                      onChange={(e) => setClassQaAuthor(e.target.value)}
+                      placeholder="Your name"
+                      className="w-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs outline-none focus:border-[#155EEF]"
+                    />
+                    <input
+                      type="text"
+                      value={classQaInput}
+                      onChange={(e) => setClassQaInput(e.target.value)}
+                      placeholder="Ask a question during live lecture..."
+                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs outline-none focus:border-[#155EEF]"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white px-3.5 py-2 text-xs font-bold cursor-pointer"
+                    >
+                      Post
+                    </button>
+                  </div>
+                </form>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {classQaItems.map((item) => (
+                    <div key={item.id} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-[#0B254D] dark:text-white">{item.author}</span>
+                        <span className="text-slate-400 tabular-nums">{item.time}</span>
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 leading-snug">{item.question}</p>
+                      {item.reply ? (
+                        <p className="rounded-lg bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1.5 text-[11px] text-[#0B254D] dark:text-blue-200">
+                          <strong>Tutor Reply:</strong> {item.reply}
+                        </p>
+                      ) : (
+                        <div className="flex gap-1.5 pt-1">
+                          <input
+                            type="text"
+                            value={qaReplyDrafts[item.id] || ""}
+                            onChange={(e) => setQaReplyDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                            placeholder="Write tutor answer..."
+                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rep = (qaReplyDrafts[item.id] || "").trim();
+                              if (!rep) return;
+                              setClassQaItems((prev) =>
+                                prev.map((q) => (q.id === item.id ? { ...q, reply: rep, resolved: true } : q))
+                              );
+                              setQaReplyDrafts((prev) => ({ ...prev, [item.id]: "" }));
+                            }}
+                            className="rounded-lg bg-[#0B254D] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                          >
+                            Reply
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}

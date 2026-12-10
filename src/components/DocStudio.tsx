@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
 import { 
-  FileText, Image, Mic, PenTool, FolderPlus, Download, Trash, FileVideo, 
-  RefreshCw, Sparkles, Plus, Folder, AlertCircle, Mail, CheckCircle2, 
-  Eye, Printer, ZoomIn, ZoomOut, Cloud, CloudOff, Upload, Calculator, Clock, HelpCircle, FileText as FileIcon, Landmark, Search
+  FileText, Image, Mic, PenTool, Download, FileVideo, 
+  RefreshCw, Sparkles, Folder, AlertCircle, Mail, CheckCircle2, 
+  Eye, Printer, ZoomIn, ZoomOut, Cloud, CloudOff, Upload, Calculator, Landmark, Search,
+  Globe, Paperclip, Bookmark, Zap, AlertTriangle, ShieldCheck
 } from "lucide-react";
 import { SavedDocument } from "../types";
 import { getAccessToken, googleSignIn, sendGmailMessage } from "../lib/firebase";
 import { saveDocumentToFirestore, deleteSavedDocumentFromFirestore } from "../lib/firestoreUtils";
 import { DeleteConfirmationModal } from "./DeleteConfirmationModal";
-import { jsPDF } from "jspdf";
-import { exportVaultSummariesPDF } from "../lib/docExporter";
+import { exportVaultSummariesPDF, exportDraftSummaryPDF } from "../lib/docExporter";
 import { invokeGeminiAction } from "../lib/aiClient";
 import QuotePosterDesigner from "./QuotePosterDesigner";
 
@@ -70,7 +70,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
     const end = textarea.selectionEnd;
     
     if (start === end || start === undefined || end === undefined) {
-      alert("Please highlight/select some text within the Direct Outliner textarea first!");
+      showStudioNotice("error", "Please select some text within the Direct Outliner textarea first.");
       return;
     }
     
@@ -88,6 +88,12 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
     };
 
     setCurrentHighlights(prev => [...prev, newHl]);
+  };
+
+  const [editorStatusNotice, setEditorStatusNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const showStudioNotice = (type: "success" | "error", text: string) => {
+    setEditorStatusNotice({ type, text });
+    setTimeout(() => setEditorStatusNotice(null), 4500);
   };
 
   // Sync and Network States
@@ -178,7 +184,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   // Sync queued pending unsynced documents on transition to online
   const triggerExplicitSync = async () => {
     if (!isOnline) {
-      alert("You are currently working offline. Syncing files requires active network connectivity.");
+      showStudioNotice("error", "You are currently working offline. Syncing files requires active network connectivity.");
       return;
     }
     await syncPendingDocumentsToDb();
@@ -366,34 +372,41 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
   // Gmail Exporter States
   const [showGmailModal, setShowGmailModal] = useState(false);
+  const [showGmailConnectConfirm, setShowGmailConnectConfirm] = useState(false);
+  const [pendingGmailConfirm, setPendingGmailConfirm] = useState(false);
   const [emailRecipient, setEmailRecipient] = useState("");
   const [emailSubject, setEmailSubject] = useState("");
   const [isEmailSending, setIsEmailSending] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [emailSuccess, setEmailSuccess] = useState(false);
 
-  const triggerGmailExportDialog = async () => {
+  const triggerGmailExportDialog = () => {
     const token = getAccessToken();
     if (!token) {
-      const confirmed = window.confirm(
-        "Direct Gmail sharing requires Google Authentication.\nWould you like to connect your Google Gmail account now?"
-      );
-      if (confirmed) {
-        try {
-          const res = await googleSignIn();
-          if (res) {
-            setEmailSubject(`Doc Studio Export: ${docTitle}`);
-            setShowGmailModal(true);
-          }
-        } catch (e: any) {
-          alert("Could not complete Google Pop-up authentication: " + (e.message || "Unknown error"));
-        }
-      }
+      setShowGmailConnectConfirm(true);
     } else {
       setEmailSubject(`Doc Studio Export: ${docTitle}`);
       setEmailError("");
       setEmailSuccess(false);
+      setPendingGmailConfirm(false);
       setShowGmailModal(true);
+    }
+  };
+
+  const handleConfirmGoogleSignInForGmail = async () => {
+    try {
+      const res = await googleSignIn();
+      if (res) {
+        setShowGmailConnectConfirm(false);
+        setEmailSubject(`Doc Studio Export: ${docTitle}`);
+        setEmailError("");
+        setEmailSuccess(false);
+        setPendingGmailConfirm(false);
+        setShowGmailModal(true);
+      }
+    } catch (e: any) {
+      setShowGmailConnectConfirm(false);
+      showStudioNotice("error", "Could not complete Google authentication: " + (e.message || "Unknown error"));
     }
   };
 
@@ -404,11 +417,13 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
       return;
     }
 
-    const confirmedConfirm = window.confirm(
-      `Confirm Action:\nAre you sure you want to send this document draft via Gmail to "${emailRecipient}"?`
-    );
-    if (!confirmedConfirm) return;
+    if (!pendingGmailConfirm) {
+      setPendingGmailConfirm(true);
+      setEmailError("");
+      return;
+    }
 
+    setPendingGmailConfirm(false);
     setIsEmailSending(true);
     setEmailError("");
     setEmailSuccess(false);
@@ -494,7 +509,6 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   const [linkInputUrl, setLinkInputUrl] = useState("");
 
   // States for Photos & Videos -> PDF and Media Extraction
-  const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]); // Base64 list
   const [mediaFiles, setMediaFiles] = useState<{ id: string; type: "photo" | "video" | "document"; name: string; dataUrl: string; size: string }[]>([]);
   const [isMediaProcessing, setIsMediaProcessing] = useState(false);
   const [isOcrProcessing, setIsOcrProcessing] = useState(false);
@@ -838,7 +852,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   const handleDownloadWordDoc = () => {
     const activeText = editorContent || extractedOcrText || voiceText || conversionOutput || "";
     if (!activeText.trim()) {
-      alert("No document content to export. Please type some text or extract content first.");
+      showStudioNotice("error", "No document content to export. Please type some text or extract content first.");
       return;
     }
 
@@ -937,127 +951,37 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
       URL.revokeObjectURL(url);
     } catch (err: any) {
       console.error("Word export failed:", err);
-      alert("Could not export document as Word: " + err.message);
+      showStudioNotice("error", "Could not export document as Word: " + err.message);
     }
   };
 
-  // Direct PDF download using jsPDF (with double borders and parchment style)
+  // Direct PDF download using jsPDF via exportDraftSummaryPDF
   const handleDownloadPdfFile = () => {
     const activeText = editorContent || extractedOcrText || voiceText || conversionOutput || "";
     if (!activeText.trim()) {
-      alert("No document content to export. Please type some text or extract content first.");
+      showStudioNotice("error", "No draft content to export. Write or extract summary text first.");
       return;
     }
 
     try {
-      const doc = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "a4"
+      const result = exportDraftSummaryPDF({
+        title: docTitle || "Untitled Document",
+        content: activeText,
+        folder: selectedFolder,
+        authorName: currentUser?.name || currentUser?.email || "Zion Digital Studio Member",
+        typography: previewStyle,
+        marginPreset: previewMargin,
+        highlights: currentHighlights,
       });
 
-      const w = 210;
-      const h = 297;
-      const pageMargin = 20;
-      const contentWidth = w - (pageMargin * 2);
-
-      // Light linen shading background
-      doc.setFillColor(254, 253, 249);
-      doc.rect(0, 0, w, h, "F");
-
-      doc.setProperties({
-        title: docTitle,
-        subject: "Zion AI Document Export"
-      });
-
-      // Frame borders
-      doc.setDrawColor(185, 28, 28);
-      doc.setLineWidth(0.4);
-      doc.rect(10, 10, w - 20, h - 20);
-
-      doc.setDrawColor(218, 165, 32);
-      doc.setLineWidth(0.15);
-      doc.rect(11.5, 11.5, w - 23, h - 23);
-
-      // Running header
-      doc.setTextColor(100, 110, 120);
-      doc.setFont("courier", "bold");
-      doc.setFontSize(7.5);
-      doc.text("ZION DIGITAL PUBLISHERS • AI DESIGN MACHINE", pageMargin, 16);
-      doc.text(new Date().toLocaleDateString(), w - pageMargin, 16, { align: "right" });
-
-      doc.setDrawColor(200, 200, 200);
-      doc.setLineWidth(0.2);
-      doc.line(pageMargin, 18, w - pageMargin, 18);
-
-      // Title
-      doc.setTextColor(185, 28, 28);
-      doc.setFont("times", "bold");
-      doc.setFontSize(20);
-      const titleLines = doc.splitTextToSize(docTitle, contentWidth);
-      doc.text(titleLines, pageMargin, 28);
-      
-      let currentY = 28 + (titleLines.length * 8) + 6;
-
-      const splitLines = activeText.split("\n");
-      for (let line of splitLines) {
-        let trimmed = line.trim();
-        if (!trimmed) {
-          currentY += 5;
-          continue;
-        }
-
-        if (currentY > h - 25) {
-          doc.addPage();
-          doc.setFillColor(254, 253, 249);
-          doc.rect(0, 0, w, h, "F");
-
-          doc.setDrawColor(185, 28, 28);
-          doc.setLineWidth(0.4);
-          doc.rect(10, 10, w - 20, h - 20);
-          
-          doc.setDrawColor(218, 165, 32);
-          doc.setLineWidth(0.15);
-          doc.rect(11.5, 11.5, w - 23, h - 23);
-
-          // Running header
-          doc.setTextColor(100, 110, 120);
-          doc.setFont("courier", "bold");
-          doc.setFontSize(7.5);
-          doc.text("ZION DIGITAL PUBLISHERS • AI DESIGN MACHINE", pageMargin, 16);
-          doc.text(new Date().toLocaleDateString(), w - pageMargin, 16, { align: "right" });
-
-          doc.setDrawColor(200, 200, 200);
-          doc.setLineWidth(0.2);
-          doc.line(pageMargin, 18, w - pageMargin, 18);
-
-          currentY = 25;
-        }
-
-        const isHeading = trimmed.startsWith("##") || trimmed.startsWith("#") || trimmed.startsWith("CHAPTER") || trimmed.startsWith("TOPIC:");
-        if (isHeading) {
-          const headingText = trimmed.replace(/^[#\s]+/, "").trim();
-          doc.setTextColor(30, 58, 138);
-          doc.setFont("times", "bold");
-          doc.setFontSize(12);
-          const linesWrapped = doc.splitTextToSize(headingText, contentWidth);
-          doc.text(linesWrapped, pageMargin, currentY);
-          currentY += (linesWrapped.length * 6) + 2;
-        } else {
-          doc.setTextColor(26, 26, 26);
-          doc.setFont("times", "normal");
-          doc.setFontSize(10);
-          const linesWrapped = doc.splitTextToSize(trimmed, contentWidth);
-          doc.text(linesWrapped, pageMargin, currentY);
-          currentY += (linesWrapped.length * 4.4) + 2.2;
-        }
+      if (result.success) {
+        showStudioNotice("success", `Downloaded formatted PDF: ${result.filename}`);
+      } else {
+        showStudioNotice("error", "Could not generate PDF. Ensure the draft contains readable text.");
       }
-
-      const sanitizedFilename = docTitle.trim().replace(/[^a-zA-Z0-9\s-_]+/g, "").replace(/\s+/g, "_") || "Document";
-      doc.save(`${sanitizedFilename}.pdf`);
     } catch (err: any) {
       console.error("Direct PDF compilation failed:", err);
-      alert("Failed to compile direct PDF: " + err.message);
+      showStudioNotice("error", "Failed to compile PDF: " + (err?.message || "Unexpected error"));
     }
   };
 
@@ -1109,10 +1033,6 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               };
               
               setMediaFiles((current) => [...current, newMedia]);
-              
-              if (type === "photo") {
-                setSelectedPhotos((prev) => [...prev, reader.result as string]);
-              }
             };
             reader.readAsDataURL(file);
           });
@@ -1133,7 +1053,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   // Extract from uploaded photos & documents sequentially using Gemini server OCR
   const handleOcrProcess = async () => {
     if (mediaFiles.length === 0) {
-      alert("Please upload at least one photo or document to extract text from.");
+      showStudioNotice("error", "Please upload at least one photo or document to extract text from.");
       return;
     }
     
@@ -1181,13 +1101,13 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
         const cleanedText = concatenatedResult.trim();
         setExtractedOcrText(cleanedText);
         setEditorContent(cleanedText); // load to editor instantly
-        alert(`🎉 Extraction Complete!\nAI successfully processed ${mediaFiles.length} file(s) and loaded the compiled text into the Direct Outliner editor.`);
+        showStudioNotice("success", `Extraction complete. Processed ${mediaFiles.length} file(s) into the Direct Outliner editor.`);
       } else {
-        alert("Extraction failed: could not extract clear text from the uploaded files.");
+        showStudioNotice("error", "Extraction failed: could not extract clear text from the uploaded files.");
       }
     } catch (e: any) {
       console.error(e);
-      alert("Error reaching the extraction server: " + e.message);
+      showStudioNotice("error", "Error reaching the extraction server: " + e.message);
     } finally {
       setIsOcrProcessing(false);
       setIsMediaProcessing(false);
@@ -1249,7 +1169,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   // Document formatting converter (Supporting pasted text OR physically uploaded files!)
   const handleConvert = async () => {
     if (!conversionFile && !sourceCode.trim()) {
-      alert("Please upload a file (.docx, .txt, .pdf) or paste outline text to convert first.");
+      showStudioNotice("error", "Please upload a file (.docx, .txt, .pdf) or paste outline text to convert first.");
       return;
     }
     setIsConverting(true);
@@ -1273,13 +1193,13 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
         const textValue = data.text || data.content || "";
         setConversionOutput(textValue);
         setEditorContent(textValue);
-        alert(`🎉 Document Format Conversion Completed Successfully!\n"${docTitle}" has been converted, structured via Zion AI, and loaded into the Direct Outliner editor.`);
+        showStudioNotice("success", `Document conversion completed: "${docTitle}" loaded into the Direct Outliner editor.`);
       } else {
-        alert("Conversion failed: " + (data.error || "Reason unknown"));
+        showStudioNotice("error", "Conversion failed: " + (data.error || "Reason unknown"));
       }
     } catch (e: any) {
       console.error(e);
-      alert("Error occurred during document conversion: " + e.message);
+      showStudioNotice("error", "Error occurred during document conversion: " + e.message);
     } finally {
       setIsConverting(false);
     }
@@ -1307,7 +1227,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
         setEditorContent(data.notes);
         setDocTitle(`${data.subject} Curricular Notes`);
         setActiveTab("write");
-        alert(`🎉 Complete Study Notes on "${data.subject}" Generated Successfully!\nAll 10 Topics & 50 Subtopics have been written in high-integrity academic prose and loaded directly in the Direct Outliner editor.`);
+        showStudioNotice("success", `Complete study notes on "${data.subject}" generated and loaded into the Direct Outliner editor.`);
       } else {
         setCurriculumError(data.error || "Generation request was rejected by learning model controls.");
       }
@@ -1323,7 +1243,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   const handleSolveProblem = async (problemPrompt?: string, attachmentsOverride?: typeof solverAttachedFiles) => {
     const promptToSend = (problemPrompt || solverInput).trim();
     if (!promptToSend) {
-      alert("Please enter a math equation, logical puzzle, or complex programming issue to solve.");
+      showStudioNotice("error", "Please enter a math equation, logical puzzle, or complex programming issue to solve.");
       return;
     }
 
@@ -1356,11 +1276,11 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           setSolvingSources(data.groundingSources);
         }
       } else {
-        alert("Zion Solver failed: " + (data.error || "Unknown server rejection."));
+        showStudioNotice("error", "Zion Solver failed: " + (data.error || "Unknown server rejection."));
       }
     } catch (e: any) {
       console.error(e);
-      alert("Error reaching AI Problem Solver server: " + e.message);
+      showStudioNotice("error", "Error reaching AI Problem Solver server: " + e.message);
     } finally {
       setIsSolving(false);
     }
@@ -1395,7 +1315,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   const handleVoiceQuerySolve = async () => {
     const promptToSend = voiceText.trim();
     if (!promptToSend) {
-      alert("Please record or dictate your verbal query first.");
+      showStudioNotice("error", "Please record or dictate your verbal query first.");
       return;
     }
 
@@ -1424,7 +1344,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           setVoiceResponseSources(data.groundingSources);
         }
         
-        // Let's do optional TTS simulation if SpeechSynthesis is supported
+        // Optional TTS playback if SpeechSynthesis is supported
         if (typeof window !== "undefined" && window.speechSynthesis) {
           try {
             const utterance = new SpeechSynthesisUtterance("I have solved your verbal query. Here is the step by step explanation.");
@@ -1433,19 +1353,14 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           } catch(e) {}
         }
       } else {
-        alert("Zion Verbal AI Solver failed: " + (data.error || "No response."));
+        showStudioNotice("error", "Zion Verbal AI Solver failed: " + (data.error || "No response."));
       }
     } catch (e: any) {
       console.error(e);
-      alert("Verbal AI Solver network error: " + e.message);
+      showStudioNotice("error", "Verbal AI Solver network error: " + e.message);
     } finally {
       setIsVoiceQuerying(false);
     }
-  };
-
-  // Legacy uploader fallback
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    handleMediaUpload(e);
   };
 
   const queueDocumentForSync = (docObj: SavedDocument) => {
@@ -1499,7 +1414,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
       queueDocumentForSync(newDoc);
     }
 
-    alert(`Successfully saved to Folder [ ${selectedFolder} ]! View details in 'Saved Vault Docs' tab.`);
+    showStudioNotice("success", `Successfully saved to Folder [ ${selectedFolder} ]. View details in Vault Folders.`);
   };
 
   // Direct offline-first synchronized delete handler
@@ -1794,7 +1709,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
   return (
     <div id="doc_studio_dashboard" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 md:py-8">
       {/* Zion Digital Academic Center Banner */}
-      <div className="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-gradient-to-r from-red-900 via-neutral-900 to-amber-955 text-white rounded-2xl p-5 shadow-sm border border-stone-250">
+      <div className="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-gradient-to-r from-red-900 via-neutral-900 to-amber-950 text-white rounded-2xl p-5 shadow-sm border border-stone-200">
         <div className="flex items-center space-x-3">
           <div className="rounded-xl bg-white text-red-900 h-12 w-12 flex items-center justify-center font-black text-xl shadow-md border-2 border-amber-300 select-all shrink-0">
             ZION
@@ -1826,7 +1741,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
             {/* Database Sync Status Indicator Badge */}
             <div id="firestore_sync_badge" className="inline-flex items-center gap-2">
               {isSyncing ? (
-                <span className="inline-flex items-center space-x-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200 animate-pulse">
+                <span className="inline-flex items-center space-x-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200">
                   <RefreshCw className="h-2.5 w-2.5 animate-spin" />
                   <span>Syncing to Cloud...</span>
                 </span>
@@ -1854,7 +1769,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
               {/* LocalStorage Auto-Save Status Badge */}
               <span className="inline-flex items-center space-x-1.5 rounded-full bg-stone-50 dark:bg-slate-900 px-2.5 py-0.5 text-[10px] font-bold text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-slate-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-700 animate-pulse block" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 block" />
                 <span>{autoSaveStatus}</span>
               </span>
             </div>
@@ -1867,16 +1782,16 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           <button
             onClick={() => setActiveTab("ocr")}
             className={`flex items-center space-x-1.5 rounded-lg px-3 py-2 transition ${
-              activeTab === "ocr" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-105"
+              activeTab === "ocr" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
             <Image className="h-4 w-4" />
-            <span>Photos & Videos ➔ Text/PDF</span>
+            <span>Photos & Videos -&gt; Text/PDF</span>
           </button>
           <button
             onClick={() => setActiveTab("convert")}
             className={`flex items-center space-x-1.5 rounded-lg px-3 py-2 transition ${
-              activeTab === "convert" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-105"
+              activeTab === "convert" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
             <FileText className="h-4 w-4" />
@@ -1885,7 +1800,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           <button
             onClick={() => setActiveTab("write")}
             className={`flex items-center space-x-1.5 rounded-lg px-3 py-2 transition ${
-              activeTab === "write" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-105"
+              activeTab === "write" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
             <PenTool className="h-4 w-4" />
@@ -1894,16 +1809,16 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           <button
             onClick={() => setActiveTab("media")}
             className={`flex items-center space-x-1.5 rounded-lg px-3 py-2 transition ${
-              activeTab === "media" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-105"
+              activeTab === "media" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
             <Mic className="h-4 w-4" />
-            <span>Voice Voice</span>
+            <span>Voice & Dictation</span>
           </button>
           <button
             onClick={() => setActiveTab("curriculum")}
             className={`flex items-center space-x-1.5 rounded-lg px-3 py-2 transition ${
-              activeTab === "curriculum" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-105"
+              activeTab === "curriculum" ? "bg-red-700 text-white shadow-xs" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
             <Sparkles className="h-4 w-4" />
@@ -1929,6 +1844,61 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           </button>
         </div>
       </div>
+
+      {editorStatusNotice && (
+        <div
+          role="status"
+          className={`mb-4 rounded-xl border px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 ${
+            editorStatusNotice.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-amber-50 border-amber-200 text-amber-900"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {editorStatusNotice.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+            )}
+            <span>{editorStatusNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditorStatusNotice(null)}
+            className="text-xs font-bold opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {showGmailConnectConfirm && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-blue-900">
+            <Mail className="h-4 w-4 shrink-0 mt-0.5 text-blue-700" />
+            <div>
+              <p className="font-bold">Connect Google Gmail Account</p>
+              <p className="text-[11px] text-blue-800">Direct Gmail sharing requires Google authentication. Connect your Google account now to continue?</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowGmailConnectConfirm(false)}
+              className="rounded-lg border border-blue-200 bg-white px-3 py-1.5 font-bold text-blue-800 hover:bg-blue-100 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmGoogleSignInForGmail}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white hover:bg-blue-700 cursor-pointer"
+            >
+              Connect Google
+            </button>
+          </div>
+        </div>
+      )}
 
       {activeTab === "posters" ? (
         <QuotePosterDesigner currentUser={currentUser} />
@@ -1996,7 +1966,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                           {docFileName}
                         </h4>
                       </div>
-                      <span className="text-[10px] font-mono font-bold text-slate-350">{docSpeed}</span>
+                      <span className="text-[10px] font-mono font-bold text-slate-300">{docSpeed}</span>
                     </div>
 
                     <div className="space-y-1.5">
@@ -2004,7 +1974,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         <span className="text-slate-400 font-semibold">{docStatusText}</span>
                         <span className="text-xs font-bold text-red-400">{docProgress}%</span>
                       </div>
-                      <div className="w-full bg-neutral-800 rounded-full h-2 overflow-hidden border border-neutral-750 p-[1px]">
+                      <div className="w-full bg-neutral-800 rounded-full h-2 overflow-hidden border border-neutral-700 p-[1px]">
                         <div 
                           className="bg-gradient-to-r from-red-600 via-amber-500 to-emerald-500 h-full rounded-full transition-all duration-200"
                           style={{ width: `${docProgress}%` }}
@@ -2019,7 +1989,9 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                   </div>
                 ) : (
                   <div className="rounded-xl border-2 border-dashed border-stone-200 p-6 text-center space-y-3 bg-neutral-50 animate-fade-in">
-                    <span className="text-3xl text-stone-400">📽️</span>
+                    <div className="mx-auto w-10 h-10 rounded-xl bg-stone-200/70 flex items-center justify-center text-stone-600">
+                      <FileVideo className="w-5 h-5" />
+                    </div>
                     <div className="text-xs">
                       <p className="font-bold text-neutral-800">Upload Photos or Documents for AI Extraction</p>
                       <p className="text-stone-400 mt-1">Accepts multiple images, transcripts, video clips, PDFs, Word (.docx) or Text (.txt) files.</p>
@@ -2046,10 +2018,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                     <div className="flex justify-between items-center text-xs">
                       <span className="font-bold text-stone-700">{mediaFiles.length} File(s) Staged</span>
                       <button 
-                        onClick={() => {
-                          setMediaFiles([]);
-                          setSelectedPhotos([]);
-                        }} 
+                        onClick={() => setMediaFiles([])} 
                         className="text-red-700 underline font-semibold cursor-pointer"
                       >
                         Clear All
@@ -2150,7 +2119,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                             {docFileName}
                           </h4>
                         </div>
-                        <span className="text-[10px] font-mono font-bold text-slate-350">{docSpeed}</span>
+                        <span className="text-[10px] font-mono font-bold text-slate-300">{docSpeed}</span>
                       </div>
 
                       <div className="space-y-1.5">
@@ -2158,7 +2127,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                           <span className="text-slate-400 font-semibold">{docStatusText}</span>
                           <span className="text-xs font-bold text-red-400">{docProgress}%</span>
                         </div>
-                        <div className="w-full bg-neutral-800 rounded-full h-2 overflow-hidden border border-neutral-750 p-[1px]">
+                        <div className="w-full bg-neutral-800 rounded-full h-2 overflow-hidden border border-neutral-700 p-[1px]">
                           <div 
                             className="bg-gradient-to-r from-red-600 via-amber-500 to-emerald-500 h-full rounded-full transition-all duration-200"
                             style={{ width: `${docProgress}%` }}
@@ -2172,8 +2141,8 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl border-2 border-dashed border-stone-200 p-5 text-center bg-stone-50/50 hover:bg-stone-55 transition">
-                    <span className="text-xl">📄</span>
+                    <div className="rounded-xl border-2 border-dashed border-stone-200 p-5 text-center bg-stone-50/50 hover:bg-stone-50 transition">
+                    <FileText className="w-6 h-6 text-stone-400 mx-auto" />
                     <p className="font-bold text-neutral-800 text-[11px] mt-1">Upload .docx, .txt, or .pdf</p>
                     <input
                       type="file"
@@ -2226,7 +2195,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                       }
                     }}
                     placeholder="Paste raw Word copy-pastes, transcripts, or plain text notes here to format..."
-                    className="w-full rounded-lg border border-stone-200 bg-neutral-50 px-3 py-2 outline-none focus:bg-white focus:border-red-750 font-mono text-xs"
+                    className="w-full rounded-lg border border-stone-200 bg-neutral-50 px-3 py-2 outline-none focus:bg-white focus:border-red-700 font-mono text-xs"
                   />
                 </div>
 
@@ -2261,7 +2230,9 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                   
                   {/* Zion Academy Course Code Template Charger */}
                   <div className="flex items-center gap-1.5 shrink-0 self-end">
-                    <span className="text-[10px] font-bold text-red-900 font-mono tracking-tight shrink-0">🏛️ Quick Zion Courses:</span>
+                    <span className="text-[10px] font-bold text-red-900 font-mono tracking-tight shrink-0 inline-flex items-center gap-1">
+                      <Landmark className="w-3.5 h-3.5" /> Quick Zion Courses:
+                    </span>
                     <select
                       onChange={(e) => {
                         const val = e.target.value;
@@ -2272,13 +2243,13 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
                         if (val === "it") {
                           title = "ZION IT Fundamental Outline";
-                          content = `🏛️ ZION DIGITAL ACADEMY\nCOURSE CODE: ZIO01/001/26\nOFFICIAL RESEARCH OUTLINE & MANUSCRIPT\nDATE: ${dateStr}\n-----------------------------------------------\n\n## TOPIC: Fundamentals of ICT Infrastructure & Local Area Servers\n\n### MODULE 1: Computer Ingress & Reverse Proxy Paradigms\n- Structural routing strategies\n- Safe local bindings for development servers\n- Port configurations in sandboxed host environments\n\n### MODULE 2: Operating System Architectures\n- Dual-stack networks\n- Persistent storage queues\n- Client-side caching and SQLite engines`;
+                          content = `ZION DIGITAL ACADEMY\nCOURSE CODE: ZIO01/001/26\nOFFICIAL RESEARCH OUTLINE & MANUSCRIPT\nDATE: ${dateStr}\n-----------------------------------------------\n\n## TOPIC: Fundamentals of ICT Infrastructure & Local Area Servers\n\n### MODULE 1: Computer Ingress & Reverse Proxy Paradigms\n- Structural routing strategies\n- Safe local bindings for development servers\n- Port configurations in sandboxed host environments\n\n### MODULE 2: Operating System Architectures\n- Dual-stack networks\n- Persistent storage queues\n- Client-side caching and SQLite engines`;
                         } else if (val === "db") {
                           title = "Zion System Security notes";
-                          content = `🏛️ ZION DIGITAL ACADEMY\nCOURSE CODE: ZIO02/002/26\nOFFICIAL RESEARCH OUTLINE & MANUSCRIPT\nDATE: ${dateStr}\n-----------------------------------------------\n\n## TOPIC: Advanced Cyber Security & Firestore Real-time Queries\n\n### SECTION 1: Firestore Rule Optimization\n- Safe request.auth token verification patterns\n- Secure collection mapping and read constraints\n\n### SECTION 2: Cryptographic Hash Transcripts\n- Securing client sessions\n- Local credentials storage guidelines`;
+                          content = `ZION DIGITAL ACADEMY\nCOURSE CODE: ZIO02/002/26\nOFFICIAL RESEARCH OUTLINE & MANUSCRIPT\nDATE: ${dateStr}\n-----------------------------------------------\n\n## TOPIC: Advanced Cyber Security & Firestore Real-time Queries\n\n### SECTION 1: Firestore Rule Optimization\n- Safe request.auth token verification patterns\n- Secure collection mapping and read constraints\n\n### SECTION 2: Cryptographic Hash Transcripts\n- Securing client sessions\n- Local credentials storage guidelines`;
                         } else if (val === "sec") {
                           title = "Zion Servant Leadership series";
-                          content = `🏛️ ZION DIGITAL ACADEMY\nCOURSE CODE: ZIO03/003/26\nOFFICIAL RESEARCH OUTLINE & MANUSCRIPT\nDATE: ${dateStr}\n-----------------------------------------------\n\n## TOPIC: Servant Leadership & Cooperative Local Empowerment\n\n### TOPIC 1: Community Empowerment\n- Bungoma Central youth leadership guidelines\n- Teamwork frameworks of digital literacy cooperatives\n\n### TOPIC 2: Ethical Decision Making\n- Maintaining horizontal accountability structures\n- Community asset ownership models`;
+                          content = `ZION DIGITAL ACADEMY\nCOURSE CODE: ZIO03/003/26\nOFFICIAL RESEARCH OUTLINE & MANUSCRIPT\nDATE: ${dateStr}\n-----------------------------------------------\n\n## TOPIC: Servant Leadership & Cooperative Local Empowerment\n\n### TOPIC 1: Community Empowerment\n- Bungoma Central youth leadership guidelines\n- Teamwork frameworks of digital literacy cooperatives\n\n### TOPIC 2: Ethical Decision Making\n- Maintaining horizontal accountability structures\n- Community asset ownership models`;
                         }
 
                         setDocTitle(title);
@@ -2299,7 +2270,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
                 {/* Interactive Highlighting Tools */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl p-3">
-                  <span className="text-[10px] uppercase font-extrabold text-stone-600 font-mono">🎨 Text Selection Highlighting Tools:</span>
+                  <span className="text-[10px] uppercase font-extrabold text-stone-600 font-mono">Text Selection Highlighting Tools:</span>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <button
                       type="button"
@@ -2324,7 +2295,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         type="button"
                         onClick={() => {
                           setCurrentHighlights([]);
-                          alert("All active highlights cleared from editor draft cache.");
+                          showStudioNotice("success", "All active highlights cleared from editor draft cache.");
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 font-bold text-[10px] cursor-pointer transition font-mono"
                       >
@@ -2345,8 +2316,8 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
                 {/* Display Current Highlighting Metadata tags */}
                 {currentHighlights.length > 0 && (
-                  <div className="bg-stone-55/40 rounded-xl border border-stone-200 p-3.5 space-y-2">
-                    <span className="text-[10px] font-extrabold text-stone-500 uppercase tracking-wider block">🏷️ Active Highlighting Metadata Tags ({currentHighlights.length}):</span>
+                  <div className="bg-stone-50 rounded-xl border border-stone-200 p-3.5 space-y-2">
+                    <span className="text-[10px] font-extrabold text-stone-500 uppercase tracking-wider block">Active Highlighting Metadata Tags ({currentHighlights.length}):</span>
                     <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
                       {currentHighlights.map((hl) => (
                         <div
@@ -2372,23 +2343,51 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                  <button
-                    onClick={() => handleSaveDocument("pdf")}
-                    className="flex-1 rounded-lg bg-red-700 text-white font-bold py-2.5 text-xs hover:bg-red-850 text-center"
+                {editorStatusNotice && (
+                  <div
+                    role="status"
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium flex items-center gap-2 ${
+                      editorStatusNotice.type === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-amber-50 border-amber-200 text-amber-900"
+                    }`}
                   >
-                    Save As PDF File
+                    {editorStatusNotice.type === "success" ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                    )}
+                    <span>{editorStatusNotice.text}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdfFile}
+                    className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0B254D] hover:bg-slate-900 text-white font-bold py-2.5 px-3 text-xs text-center transition cursor-pointer shadow-xs"
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" />
+                    <span>Download as PDF</span>
                   </button>
                   <button
-                    onClick={() => handleSaveDocument("doc")}
-                    className="flex-1 rounded-lg bg-stone-900 text-white font-bold py-2.5 text-xs hover:bg-stone-950 text-center"
+                    type="button"
+                    onClick={() => handleSaveDocument("pdf")}
+                    className="flex-1 min-w-[130px] rounded-lg bg-red-700 text-white font-bold py-2.5 px-3 text-xs hover:bg-red-800 text-center cursor-pointer transition"
                   >
-                    Save As Word Outline
+                    Save to Vault
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveDocument("doc")}
+                    className="flex-1 min-w-[130px] rounded-lg bg-stone-900 text-white font-bold py-2.5 px-3 text-xs hover:bg-stone-950 text-center cursor-pointer transition"
+                  >
+                    Save Word Outline
                   </button>
                   <button
                     type="button"
                     onClick={triggerGmailExportDialog}
-                    className="flex-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 text-xs text-center flex items-center justify-center space-x-1 whitespace-nowrap"
+                    className="flex-1 min-w-[130px] rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-3 text-xs text-center flex items-center justify-center space-x-1 whitespace-nowrap cursor-pointer transition"
                   >
                     <Mail className="h-3 w-3 shrink-0" />
                     <span>Send via Gmail</span>
@@ -2409,11 +2408,11 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                       setVoiceAnswer("");
                       setVoiceText("");
                     }}
-                    className={`py-2 rounded-lg font-bold text-center transition cursor-pointer ${
+                    className={`py-2 rounded-lg font-bold text-center transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                       voiceQueryMode === "transcribe" ? "bg-white text-red-900 shadow-sm" : "text-stone-500 hover:text-stone-800"
                     }`}
                   >
-                    📝 Speech-to-Text Dictation
+                    <PenTool className="w-3.5 h-3.5" /> Speech-to-Text Dictation
                   </button>
                   <button
                     type="button"
@@ -2422,11 +2421,11 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                       setVoiceAnswer("");
                       setVoiceText("");
                     }}
-                    className={`py-2 rounded-lg font-bold text-center transition cursor-pointer ${
+                    className={`py-2 rounded-lg font-bold text-center transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                       voiceQueryMode === "query" ? "bg-white text-red-900 shadow-sm" : "text-stone-500 hover:text-stone-800"
                     }`}
                   >
-                    ⚡ Verbal AI Query & Solve
+                    <Zap className="w-3.5 h-3.5" /> Verbal AI Query & Solve
                   </button>
                 </div>
 
@@ -2455,17 +2454,19 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
                 {isRecording && (
                   <div className="flex items-center justify-center space-x-1.5 py-2">
-                    <span className="h-4 w-1 bg-red-700 rounded animate-bounce [animation-delay:0.1s]"></span>
-                    <span className="h-6 w-1 bg-red-900 rounded animate-bounce [animation-delay:0.2s]"></span>
-                    <span className="h-8 w-1 bg-stone-900 rounded animate-bounce [animation-delay:0.3s]"></span>
-                    <span className="h-5 w-1 bg-amber-500 rounded animate-bounce [animation-delay:0.4s]"></span>
-                    <span className="h-7 w-1 bg-red-700 rounded animate-bounce [animation-delay:0.5s]"></span>
+                    <span className="h-4 w-1 bg-red-700 rounded animate-pulse [animation-delay:0.1s]"></span>
+                    <span className="h-6 w-1 bg-red-900 rounded animate-pulse [animation-delay:0.2s]"></span>
+                    <span className="h-8 w-1 bg-stone-900 rounded animate-pulse [animation-delay:0.3s]"></span>
+                    <span className="h-5 w-1 bg-amber-500 rounded animate-pulse [animation-delay:0.4s]"></span>
+                    <span className="h-7 w-1 bg-red-700 rounded animate-pulse [animation-delay:0.5s]"></span>
                   </div>
                 )}
 
                 {micError && (
-                  <div className="mx-auto max-w-sm rounded-xl bg-orange-50 border border-orange-100 p-3 text-[10px] text-orange-850 text-left">
-                    <p className="font-bold mb-0.5">⚠️ Pre-recorded Sample Loaded</p>
+                  <div className="mx-auto max-w-sm rounded-xl bg-orange-50 border border-orange-100 p-3 text-[10px] text-orange-800 text-left">
+                    <p className="font-bold mb-0.5 inline-flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-orange-600" /> Pre-recorded Sample Loaded
+                    </p>
                     <p className="leading-relaxed opacity-90 font-medium">
                       Browsing inside sandbox limits browser mic APIs. We have automatically launched our Bungoma speech model simulator to populate the speech ledger!
                     </p>
@@ -2488,13 +2489,13 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         value={voiceText}
                         onChange={(e) => setVoiceText(e.target.value)}
                         rows={3}
-                        className="w-full text-xs font-semibold bg-transparent border-none outline-none leading-relaxed text-stone-850 font-mono resize-none"
+                        className="w-full text-xs font-semibold bg-transparent border-none outline-none leading-relaxed text-stone-800 font-mono resize-none"
                       />
                     </div>
 
                     {voiceQueryMode === "query" ? (
                       <div className="space-y-4">
-                        <div className="flex items-center space-x-2 bg-stone-100 p-2.5 rounded-lg border border-stone-150">
+                        <div className="flex items-center space-x-2 bg-stone-100 p-2.5 rounded-lg border border-stone-200">
                           <input
                             type="checkbox"
                             id="voice_grounding_toggle"
@@ -2526,10 +2527,10 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         </button>
                         
                         {voiceAnswer && (
-                          <div className="rounded-xl border-2 border-stone-250 bg-stone-50/50 p-5 space-y-3.5 shadow-sm text-left animate-in fade-in slide-in-from-bottom-2 duration-300">
+                          <div className="rounded-xl border-2 border-stone-200 bg-stone-50/50 p-5 space-y-3.5 shadow-sm text-left animate-in fade-in slide-in-from-bottom-2 duration-300">
                             <div className="flex items-center justify-between border-b border-stone-200 pb-2.5">
                               <span className="font-extrabold text-neutral-900 text-xs flex items-center space-x-1.5 uppercase font-mono tracking-wider">
-                                <span className="p-1 rounded bg-amber-400 text-stone-900">✏️</span>
+                                <span className="p-1 rounded bg-amber-400 text-stone-900"><PenTool className="w-3 h-3" /></span>
                                 <span>Verbal Solution Outline</span>
                               </span>
                               <div className="flex space-x-1.5">
@@ -2538,7 +2539,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                                   onClick={() => {
                                     setEditorContent(prev => prev + (prev ? "\n\n" : "") + `### VERBAL AI QUERY RESULT\n\n${voiceAnswer}`);
                                     setActiveTab("write");
-                                    alert("Voice solution loaded directly into primary editor!");
+                                    showStudioNotice("success", "Voice solution loaded directly into primary editor.");
                                   }}
                                   className="text-[10px] font-bold text-white bg-neutral-950 px-2.5 py-1 rounded-md cursor-pointer hover:bg-neutral-800 transition"
                                 >
@@ -2554,13 +2555,15 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                               </div>
                             </div>
 
-                            <div className="text-xs font-mono select-text font-medium leading-relaxed text-stone-850 whitespace-pre-wrap">
+                            <div className="text-xs font-mono select-text font-medium leading-relaxed text-stone-800 whitespace-pre-wrap">
                               {voiceAnswer}
                             </div>
 
                             {voiceResponseSources.length > 0 && (
                               <div className="bg-white border border-stone-200 rounded-lg p-3 space-y-1 text-left mt-2 shadow-2xs">
-                                <span className="text-[10px] font-extrabold text-stone-550 uppercase tracking-widest font-mono block">🌐 Grounded Web Intelligence Citations:</span>
+                                <span className="text-[10px] font-extrabold text-stone-500 uppercase tracking-widest font-mono flex items-center gap-1">
+                                  <Globe className="w-3 h-3" /> Grounded Web Intelligence Citations:
+                                </span>
                                 <div className="flex flex-col gap-1 mt-1 font-medium font-mono text-[10px]">
                                   {voiceResponseSources.map((src, i) => (
                                     <a
@@ -2585,7 +2588,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                           onClick={() => {
                             setEditorContent((prev) => prev + (prev ? "\n" : "") + voiceText);
                             setActiveTab("write");
-                            alert("Speech transcribed text appended to editor!");
+                            showStudioNotice("success", "Speech transcribed text appended to editor.");
                           }}
                           className="flex-1 rounded-xl border-2 border-stone-300 bg-white hover:bg-neutral-50 py-3 text-stone-800 text-xs font-bold transition duration-200 cursor-pointer text-center"
                         >
@@ -2593,7 +2596,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         </button>
                         <button
                           onClick={() => handleSaveDocument("doc", voiceText)}
-                          className="flex-1 rounded-xl bg-red-700 text-white font-bold py-3 text-xs hover:bg-red-850 transition duration-200 cursor-pointer text-center"
+                          className="flex-1 rounded-xl bg-red-700 text-white font-bold py-3 text-xs hover:bg-red-800 transition duration-200 cursor-pointer text-center"
                         >
                           Save Transcribed File
                         </button>
@@ -2607,9 +2610,9 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
             {/* TAB 5: Curriculum Maker */}
             {activeTab === "curriculum" && (
               <div className="space-y-4 text-xs text-left">
-                <div className="rounded-xl border border-stone-150 bg-stone-50/50 p-4 space-y-2">
+                <div className="rounded-xl border border-stone-200 bg-stone-50/50 p-4 space-y-2">
                   <h4 className="font-bold text-neutral-900 flex items-center gap-1">
-                    <Sparkles className="h-4 w-4 text-red-700 animate-pulse" />
+                    <Sparkles className="h-4 w-4 text-red-700" />
                     <span>Zion Digital AI Syllabus Architect</span>
                   </h4>
                   <p className="text-stone-500 leading-normal text-[11px]">
@@ -2664,7 +2667,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
             {/* TAB 6: AI Math & STEM Solver (Dynamic Solving Workspace) */}
             {activeTab === "solver" && (
               <div className="space-y-5 text-left text-xs">
-                <div className="rounded-xl border border-rose-150 bg-red-50/20 p-4 space-y-1.5">
+                <div className="rounded-xl border border-rose-200 bg-red-50/20 p-4 space-y-1.5">
                   <h4 className="font-extrabold text-red-950 flex items-center gap-1 text-[13px] tracking-tight">
                     <Calculator className="h-4 w-4 text-red-800" />
                     <span>Zion Live Math & Complex Problem Solver</span>
@@ -2688,35 +2691,37 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
                   {/* Preloaded quick math helpers templates */}
                   <div className="space-y-1">
-                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block font-mono">🚀 Dynamic Math Formula Templates:</span>
+                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider block font-mono">Dynamic Math Formula Templates:</span>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
                         onClick={() => setSolverInput("Find the exact general solution for the second-order ordinary differential equation: d^2y/dx^2 - 4 dy/dx + 13y = e^{2x} cos(3x). State complete characteristic polynomial calculations.")}
-                        className="p-1 px-2.5 rounded bg-stone-105 hover:bg-stone-200 font-mono text-[10px] text-neutral-800 cursor-pointer transition"
+                        className="p-1 px-2.5 rounded bg-stone-100 hover:bg-stone-200 font-mono text-[10px] text-neutral-800 cursor-pointer transition"
                       >
-                        📊 Differential Equation
+                        Differential Equation
                       </button>
                       <button
                         type="button"
                         onClick={() => setSolverInput("Solve this system of linear equations using Gaussian Elimination: \n1) 2x + 4y - z = 11 \n2) -x + 3y + 2z = 4 \n3) 3x - y + 5z = 16. \nWrite out each row echelon matrix mutation step-by-step!")}
-                        className="p-1 px-2.5 rounded bg-stone-105 hover:bg-stone-200 font-mono text-[10px] text-neutral-800 cursor-pointer transition"
+                        className="p-1 px-2.5 rounded bg-stone-100 hover:bg-stone-200 font-mono text-[10px] text-neutral-800 cursor-pointer transition"
                       >
-                        📐 System Matrix Solve
+                        System Matrix Solve
                       </button>
                       <button
                         type="button"
                         onClick={() => setSolverInput("Given f(x) = (2x - 3) / (x^2 + 4x + 5). Find the exact indefinite integral using partial fraction expansion or substitution theorems. Show the calculus steps.")}
-                        className="p-1 px-2.5 rounded bg-stone-105 hover:bg-stone-200 font-mono text-[10px] text-neutral-800 cursor-pointer transition"
+                        className="p-1 px-2.5 rounded bg-stone-100 hover:bg-stone-200 font-mono text-[10px] text-neutral-800 cursor-pointer transition"
                       >
-                        🧮 Indefinite Calculus
+                        Indefinite Calculus
                       </button>
                     </div>
                   </div>
 
                   {/* Multimodal Diagram / Assignment PDF uploader */}
                   <div className="space-y-2 pt-1">
-                    <span className="block text-stone-500 font-extrabold text-[10px] uppercase tracking-wider font-mono">📎 Optional: Upload Diagram Plate, Handwriting Notes or Equations Picture</span>
+                    <span className="text-stone-500 font-extrabold text-[10px] uppercase tracking-wider font-mono flex items-center gap-1">
+                      <Paperclip className="w-3 h-3" /> Optional: Upload Diagram Plate, Handwriting Notes or Equations Picture
+                    </span>
                     
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div className="border-2 border-dashed border-stone-200 hover:border-red-400 p-4 rounded-xl text-center cursor-pointer transition bg-stone-50/50 hover:bg-stone-50 relative">
@@ -2754,7 +2759,9 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                             </div>
                             {solverAttachedFiles.map((f) => (
                               <div key={f.id} className="flex items-center justify-between font-mono text-[10.5px] bg-stone-50 rounded px-2 py-1.5 text-stone-700 border border-stone-100">
-                                <span className="truncate max-w-[150px] font-bold">🖼️ {f.name}</span>
+                                <span className="truncate max-w-[150px] font-bold inline-flex items-center gap-1">
+                                  <Image className="w-3 h-3 shrink-0 text-stone-500" /> {f.name}
+                                </span>
                                 <button 
                                   onClick={() => setSolverAttachedFiles(prev => prev.filter(x => x.id !== f.id))} 
                                   className="text-[12px] text-stone-400 hover:text-red-700 font-extrabold pl-1 cursor-pointer leading-none"
@@ -2807,8 +2814,8 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                 {solverResult && (
                   <div className="rounded-xl border-2 border-neutral-300 bg-neutral-900 text-neutral-100 p-5 space-y-4 shadow-md font-mono select-text font-medium leading-relaxed max-w-full overflow-x-auto text-[11.5px] animate-in fade-in duration-300">
                     <div className="flex items-center justify-between border-b border-white/10 pb-2 flex-wrap gap-2">
-                      <span className="font-extrabold tracking-wider uppercase text-yellow-405 flex items-center space-x-1">
-                        <span>🏛️</span>
+                      <span className="font-extrabold tracking-wider uppercase text-yellow-400 flex items-center space-x-1.5">
+                        <Landmark className="w-3.5 h-3.5" />
                         <span>Official Step-by-Step Mathematics Solution</span>
                       </span>
                       <div className="flex space-x-1.5 flex-wrap gap-1">
@@ -2817,7 +2824,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                           onClick={() => {
                             setEditorContent(prev => prev + (prev ? "\n\n" : "") + `### WAFULA INTENSE STUDY SOLUTIONS\n\n${solverResult}`);
                             setActiveTab("write");
-                            alert("This complete solution step formulation has been integrated inside your primary workspace editor draft (Writer Editor).");
+                            showStudioNotice("success", "Solution step formulation loaded inside your Writer Editor draft.");
                           }}
                           className="bg-white text-neutral-900 font-bold px-2 py-0.5 rounded text-[10px] hover:bg-neutral-100 transition cursor-pointer"
                         >
@@ -2844,7 +2851,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                               fileSize: `${((solverResult.length * 2) / 1024).toFixed(1)} KB`
                             };
                             onAddNewDocument(newDoc);
-                            alert(`Solution successfully archived under vault folder [ ${selectedFolder} ]!`);
+                            showStudioNotice("success", `Solution archived under vault folder [ ${selectedFolder} ].`);
                           }}
                           className="bg-neutral-800 text-neutral-300 border border-white/20 font-bold px-2 py-0.5 rounded text-[10px] hover:bg-neutral-700 hover:text-white transition cursor-pointer"
                         >
@@ -2859,7 +2866,9 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
 
                     {solvingSources.length > 0 && (
                       <div className="bg-white/5 border border-white/10 rounded-lg p-3 space-y-1 text-left text-[10.5px]">
-                        <span className="text-[9.5px] font-extrabold text-white uppercase tracking-widest block font-mono">🛡️ Google Grounding Intelligence Citations:</span>
+                        <span className="text-[9.5px] font-extrabold text-white uppercase tracking-widest flex items-center gap-1 font-mono">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Google Grounding Intelligence Citations:
+                        </span>
                         <div className="flex flex-col gap-1 mt-1">
                           {solvingSources.map((src, i) => (
                             <a
@@ -2892,7 +2901,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               onClick={() => setRightPanelTab("preview")}
               className={`flex-1 flex items-center justify-center space-x-1.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 rightPanelTab === "preview" 
-                  ? "bg-white text-red-755 shadow-xs font-bold" 
+                  ? "bg-white text-red-700 shadow-xs font-bold" 
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
@@ -2904,7 +2913,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               onClick={() => setRightPanelTab("vault")}
               className={`flex-1 flex items-center justify-center space-x-1.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 rightPanelTab === "vault" 
-                  ? "bg-white text-red-755 shadow-xs font-bold" 
+                  ? "bg-white text-red-700 shadow-xs font-bold" 
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
@@ -2934,11 +2943,11 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                   <button
                     type="button"
                     onClick={handleDownloadPdfFile}
-                    className="inline-flex items-center space-x-1 rounded-lg bg-red-700 hover:bg-red-850 px-2.5 py-1.5 text-[11px] font-bold text-white transition shadow-xs cursor-pointer"
+                    className="inline-flex items-center space-x-1 rounded-lg bg-red-700 hover:bg-red-800 px-2.5 py-1.5 text-[11px] font-bold text-white transition shadow-xs cursor-pointer"
                     title="Download styled PDF Document"
                   >
                     <Download className="h-3 w-3" />
-                    <span>Download PDF</span>
+                    <span>Download as PDF</span>
                   </button>
                   <button
                     type="button"
@@ -2953,7 +2962,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               </div>
 
               {/* View Customizations */}
-              <div className="grid grid-cols-2 gap-3 bg-stone-50 p-3 rounded-xl border border-stone-150">
+              <div className="grid grid-cols-2 gap-3 bg-stone-50 p-3 rounded-xl border border-stone-200">
                 <div className="space-y-1 text-left">
                   <label className="text-[10px] uppercase font-bold text-stone-500 block">Typography Mood</label>
                   <div className="flex bg-stone-200/60 rounded-md p-0.5 text-[10px]">
@@ -3034,9 +3043,9 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               </div>
 
               {/* Zion Design Machine Brand Indicator */}
-              <div className="flex items-center justify-between bg-stone-900 border border-stone-850 rounded-xl px-4 py-2.5 mb-3.5 text-xs shadow-md select-none">
+              <div className="flex items-center justify-between bg-stone-900 border border-stone-800 rounded-xl px-4 py-2.5 mb-3.5 text-xs shadow-md select-none">
                 <div className="flex items-center space-x-2 font-bold font-display">
-                  <span className="text-emerald-500 font-extrabold animate-pulse">●</span>
+                  <span className="text-emerald-500 font-extrabold">●</span>
                   <span className="text-stone-200 tracking-tight text-[11px] uppercase">ZION DESIGN SYSTEM MACHINE ACTIVE</span>
                 </div>
                 <div className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-mono font-bold text-amber-500 uppercase tracking-widest">
@@ -3097,7 +3106,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         fontSize: "11pt",
                         lineHeight: "1.65"
                       }}
-                      className="text-stone-850 whitespace-pre-wrap min-h-[220px]"
+                      className="text-stone-800 whitespace-pre-wrap min-h-[220px]"
                     >
                       {(editorContent || extractedOcrText || voiceText || conversionOutput || "").trim() ? (
                         editorContent || extractedOcrText || voiceText || conversionOutput
@@ -3111,18 +3120,18 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                     {/* Active highlight metadata tags print preview */}
                     {currentHighlights.length > 0 && (
                       <div className="mt-6 border-t border-dashed border-stone-200 pt-3 space-y-1 text-left">
-                        <span className="text-[9px] font-bold text-stone-405 font-mono block tracking-wider uppercase">HIGHLIGHTED TRANSCRIPT SECTIONS:</span>
+                        <span className="text-[9px] font-bold text-stone-400 font-mono block tracking-wider uppercase">HIGHLIGHTED TRANSCRIPT SECTIONS:</span>
                         <div className="flex flex-wrap gap-1">
                           {currentHighlights.map((hl) => (
                             <span
                               key={hl.id}
-                              className={`rounded px-1.5 py-0.5 text-[9px] font-mono select-none border leading-normal inline-block ${
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-mono select-none border leading-normal inline-flex items-center gap-1 ${
                                 hl.color === "yellow" 
                                   ? "bg-yellow-50 text-yellow-800 border-yellow-200" 
                                   : "bg-cyan-50 text-cyan-800 border-cyan-200"
                               }`}
                             >
-                              🔖 "{hl.text}"
+                              <Bookmark className="w-2.5 h-2.5 shrink-0" /> "{hl.text}"
                             </span>
                           ))}
                         </div>
@@ -3249,8 +3258,8 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
               </div>
 
               {/* Expandable Multi-Uploader Widget */}
-              <div className="border border-stone-150 rounded-xl bg-neutral-50 p-3.5 text-xs">
-                <h4 className="font-bold text-stone-850 mb-2 flex items-center justify-between">
+              <div className="border border-stone-200 rounded-xl bg-neutral-50 p-3.5 text-xs">
+                <h4 className="font-bold text-stone-800 mb-2 flex items-center justify-between">
                   <span>Vault Multi-Uploader</span>
                   <span className="text-[10px] text-gray-500 font-medium">Any format supported</span>
                 </h4>
@@ -3292,7 +3301,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                   </div>
 
                   {/* Two Sub-Tabs: Upload Files vs. Save URL Link */}
-                  <div className="grid grid-cols-2 gap-2 p-1 bg-stone-105 rounded-lg">
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-stone-100 rounded-lg">
                     <button
                       type="button"
                       onClick={() => setVaultUploadMode("files")}
@@ -3322,7 +3331,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                                 {docFileName}
                               </h4>
                             </div>
-                            <span className="text-[10px] font-mono font-bold text-slate-350">{docSpeed}</span>
+                            <span className="text-[10px] font-mono font-bold text-slate-300">{docSpeed}</span>
                           </div>
 
                           <div className="space-y-1.5">
@@ -3330,7 +3339,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                               <span className="text-slate-400 font-semibold truncate max-w-[120px]">{docStatusText}</span>
                               <span className="text-xs font-bold text-red-400">{docProgress}%</span>
                             </div>
-                            <div className="w-full bg-neutral-800 rounded-full h-2 overflow-hidden border border-neutral-750 p-[1px]">
+                            <div className="w-full bg-neutral-800 rounded-full h-2 overflow-hidden border border-neutral-700 p-[1px]">
                               <div 
                                 className="bg-gradient-to-r from-red-600 via-amber-500 to-emerald-500 h-full rounded-full transition-all duration-200"
                                 style={{ width: `${docProgress}%` }}
@@ -3361,7 +3370,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                         </div>
                       )}
                       {vaultUploadedPreview.length > 0 && (
-                        <div className="space-y-1.5 max-h-[120px] overflow-y-auto bg-white p-2 rounded-lg border border-stone-150 pr-1.5">
+                        <div className="space-y-1.5 max-h-[120px] overflow-y-auto bg-white p-2 rounded-lg border border-stone-200 pr-1.5">
                           {vaultUploadedPreview.map((f, i) => (
                             <div key={i} className="flex items-center justify-between text-[10px] font-mono text-stone-600 bg-stone-50 p-1.5 rounded border border-stone-100">
                               <span className="truncate max-w-[150px] font-bold">{f.name}</span>
@@ -3386,14 +3395,14 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                           placeholder="Link Title (e.g. Leadership Strategy)"
                           value={linkInputTitle}
                           onChange={(e) => setLinkInputTitle(e.target.value)}
-                          className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-red-650 font-medium"
+                          className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-red-600 font-medium"
                         />
                         <input
                           type="text"
                           placeholder="URL (e.g. https://...)"
                           value={linkInputUrl}
                           onChange={(e) => setLinkInputUrl(e.target.value)}
-                          className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-red-650 font-medium"
+                          className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-red-600 font-medium"
                         />
                       </div>
                       <button
@@ -3476,7 +3485,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                                       <span className="bg-stone-200/70 text-stone-700 px-1.5 py-0.5 rounded font-mono font-bold text-[8px] uppercase">
                                         {doc.type || "DOC"}
                                       </span>
-                                      <h4 className="font-bold text-stone-850 truncate max-w-[160px] inline-block align-middle">
+                                      <h4 className="font-bold text-stone-800 truncate max-w-[160px] inline-block align-middle">
                                         {doc.title}
                                       </h4>
                                     </div>
@@ -3506,7 +3515,7 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                                             key={idx}
                                             className={`rounded px-1.5 py-0.5 text-[8px] font-mono select-none leading-none border inline-block ${
                                               hl.color === "yellow"
-                                                ? "bg-yellow-50 text-yellow-850 border-yellow-200"
+                                                ? "bg-yellow-50 text-yellow-800 border-yellow-200"
                                                 : "bg-cyan-50 text-cyan-800 border-cyan-200"
                                             }`}
                                             title="Highlight tag from editor"
@@ -3592,14 +3601,19 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
           <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-stone-100 p-6 overflow-hidden animate-in fade-in zoom-in-95 duration-200 text-xs">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3 mb-4 text-left">
               <div className="flex items-center space-x-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-bold">📧</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-bold">
+                  <Mail className="h-4 w-4" />
+                </span>
                 <div>
                   <h3 className="font-display font-black text-neutral-900 text-sm">Send Document via Gmail</h3>
                   <p className="text-[10px] text-stone-400 font-medium font-mono leading-none">WAFULA WORKSPACE PORTAL</p>
                 </div>
               </div>
               <button
-                onClick={() => setShowGmailModal(false)}
+                onClick={() => {
+                  setPendingGmailConfirm(false);
+                  setShowGmailModal(false);
+                }}
                 className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 font-bold"
               >
                 ✕
@@ -3616,7 +3630,10 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                   Your outline report <strong>"{docTitle}"</strong> has been packaged into structured HTML format and securely mailed using the Gmail active server connection interface.
                 </p>
                 <button
-                  onClick={() => setShowGmailModal(false)}
+                  onClick={() => {
+                    setPendingGmailConfirm(false);
+                    setShowGmailModal(false);
+                  }}
                   className="rounded-lg bg-neutral-900 text-white font-bold px-4 py-2 hover:bg-neutral-800"
                 >
                   Close Mailer
@@ -3647,7 +3664,10 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                     type="email"
                     required
                     value={emailRecipient}
-                    onChange={(e) => setEmailRecipient(e.target.value)}
+                    onChange={(e) => {
+                      setEmailRecipient(e.target.value);
+                      setPendingGmailConfirm(false);
+                    }}
                     placeholder="e.g. wafulak435@gmail.com, editor@school.org"
                     className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2.5 font-medium outline-none focus:bg-white focus:border-blue-600"
                   />
@@ -3659,7 +3679,10 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                     type="text"
                     required
                     value={emailSubject}
-                    onChange={(e) => setEmailSubject(e.target.value)}
+                    onChange={(e) => {
+                      setEmailSubject(e.target.value);
+                      setPendingGmailConfirm(false);
+                    }}
                     placeholder="Subject for recipient inboxes"
                     className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2.5 font-medium outline-none focus:bg-white focus:border-blue-600"
                   />
@@ -3672,13 +3695,25 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                   </div>
                 </div>
 
+                {pendingGmailConfirm && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900 flex items-center justify-between gap-2">
+                    <span className="font-semibold">Send this document draft via Gmail to &ldquo;{emailRecipient}&rdquo;?</span>
+                  </div>
+                )}
+
                 <div className="flex space-x-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowGmailModal(false)}
+                    onClick={() => {
+                      if (pendingGmailConfirm) {
+                        setPendingGmailConfirm(false);
+                      } else {
+                        setShowGmailModal(false);
+                      }
+                    }}
                     className="flex-1 rounded-lg border border-stone-200 hover:bg-stone-50 py-2.5 font-bold"
                   >
-                    Cancel
+                    {pendingGmailConfirm ? "Back" : "Cancel"}
                   </button>
                   <button
                     type="submit"
@@ -3689,6 +3724,11 @@ export default function DocStudio({ currentUser, onAddNewDocument, savedDocument
                       <>
                         <RefreshCw className="h-3 w-3 animate-spin" />
                         <span>Sending secure MIME...</span>
+                      </>
+                    ) : pendingGmailConfirm ? (
+                      <>
+                        <Mail className="h-3 w-3" />
+                        <span>Confirm &amp; Send</span>
                       </>
                     ) : (
                       <>

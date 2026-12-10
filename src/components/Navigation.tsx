@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { BookOpen, User as UserIcon, Menu, X, ArrowUp, ArrowDown, ArrowLeft, Home, Compass, MessageSquare, Trophy, ShieldCheck, HelpCircle, FileText, UploadCloud, Search, Sparkles, Mail, Smartphone, Sun, Moon, Wifi, CreditCard, Megaphone, Monitor, GraduationCap, Settings, HardDrive, Trash2, Database, Video, Crown, Briefcase, Flame, Heart, KeyRound, FolderOpen } from "lucide-react";
+import { BookOpen, User as UserIcon, Menu, X, ArrowUp, ArrowDown, ArrowLeft, Home, Compass, MessageSquare, Trophy, ShieldCheck, HelpCircle, FileText, UploadCloud, Search, Sparkles, Mail, Smartphone, Sun, Moon, Wifi, CreditCard, Megaphone, Monitor, GraduationCap, Settings, HardDrive, Trash2, Database, Video, Crown, Briefcase, Flame, Heart, KeyRound, FolderOpen, Calendar, Globe, Download } from "lucide-react";
 import { User, Book, SavedDocument, CommunityMessage, AppSettings, SectionKey } from "../types";
 import { getCookie, setCookie } from "../utils/cookies";
 import { saveAppSettingsToFirestore } from "../lib/firestoreUtils";
@@ -192,46 +192,75 @@ export default function Navigation({
     }
   }, [isSettingsModalOpen, activeSettingsTab]);
 
-  const handlePruneCacheItem = async (bookId: string) => {
-    if (window.confirm("Are you sure you want to delete this cached book PDF blob from local offline cache storage?")) {
-      const { deletePdfFromOfflineDb } = await import("../utils/pdfDb");
-      await deletePdfFromOfflineDb(bookId);
-      alert("Book blob cleared from local offline cache.");
-      loadOfflineSettingsData();
-    }
+  const [navNotice, setNavNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!navNotice) return;
+    const t = setTimeout(() => setNavNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [navNotice]);
+
+  const handlePruneCacheItem = (bookId: string) => {
+    setPendingConfirm({
+      title: "Delete Cached Book",
+      message: "Remove this cached book PDF from local offline storage?",
+      confirmLabel: "Remove Cache",
+      onConfirm: async () => {
+        const { deletePdfFromOfflineDb } = await import("../utils/pdfDb");
+        await deletePdfFromOfflineDb(bookId);
+        setNavNotice({ type: "ok", text: "Book cleared from local offline cache." });
+        loadOfflineSettingsData();
+      },
+    });
   };
 
-  const handlePruneAllLocalCache = async () => {
-    if (window.confirm("WARNING: This will wipe all offline cached book PDF documents to recover local storage space. Users will need to re-download books to read offline. Proceed?")) {
-      const { getAllOfflinePdfs, deletePdfFromOfflineDb } = await import("../utils/pdfDb");
-      const offlineMap = await getAllOfflinePdfs();
-      const keys = Array.from(offlineMap.keys());
-      for (const k of keys) {
-        await deletePdfFromOfflineDb(k);
-      }
-      alert("All local offline book blobs purged and IndexedDB storage reclaimed.");
-      loadOfflineSettingsData();
-    }
+  const handlePruneAllLocalCache = () => {
+    setPendingConfirm({
+      title: "Purge All Offline Books",
+      message: "This will clear all offline cached PDF documents to recover local storage space. You can re-open books anytime when online.",
+      confirmLabel: "Purge All Cache",
+      onConfirm: async () => {
+        const { getAllOfflinePdfs, deletePdfFromOfflineDb } = await import("../utils/pdfDb");
+        const offlineMap = await getAllOfflinePdfs();
+        const keys = Array.from(offlineMap.keys());
+        for (const k of keys) {
+          await deletePdfFromOfflineDb(k);
+        }
+        setNavNotice({ type: "ok", text: "All local offline book caches cleared." });
+        loadOfflineSettingsData();
+      },
+    });
   };
 
-  const handleClearAnnotations = async () => {
-    if (window.confirm("WARNING: This will delete all your local annotations, highlighted text, and reading notes. This action is irreversible. Proceed?")) {
-      if (typeof window !== "undefined" && window.indexedDB) {
-        const req = window.indexedDB.open("WafulaReadsDB", 1);
-        req.onsuccess = (e) => {
-          const dbObj = (e.target as IDBOpenDBRequest).result;
-          if (dbObj.objectStoreNames.contains("offline_annotations")) {
-            const tx = dbObj.transaction("offline_annotations", "readwrite");
-            const store = tx.objectStore("offline_annotations");
-            const clearReq = store.clear();
-            clearReq.onsuccess = () => {
-              alert("All local annotations and notes deleted.");
-              loadOfflineSettingsData();
-            };
-          }
-        };
-      }
-    }
+  const handleClearAnnotations = () => {
+    setPendingConfirm({
+      title: "Clear Reader Notes",
+      message: "Delete all your local annotations, highlighted text, and reading notes? This action cannot be undone.",
+      confirmLabel: "Delete Notes",
+      onConfirm: () => {
+        if (typeof window !== "undefined" && window.indexedDB) {
+          const req = window.indexedDB.open("WafulaReadsDB", 1);
+          req.onsuccess = (e) => {
+            const dbObj = (e.target as IDBOpenDBRequest).result;
+            if (dbObj.objectStoreNames.contains("offline_annotations")) {
+              const tx = dbObj.transaction("offline_annotations", "readwrite");
+              const store = tx.objectStore("offline_annotations");
+              const clearReq = store.clear();
+              clearReq.onsuccess = () => {
+                setNavNotice({ type: "ok", text: "All local annotations and notes deleted." });
+                loadOfflineSettingsData();
+              };
+            }
+          };
+        }
+      },
+    });
   };
 
   const handleApplyPresetIcon = async () => {
@@ -242,23 +271,23 @@ export default function Navigation({
     );
 
     if (!canUpdateBrand) {
-      alert("Authorization Denied: Only authorized Executive Administrators may update the Zion Digital emblem.");
+      setNavNotice({ type: "err", text: "Only authorized Executive Administrators may update the Zion Digital emblem." });
       return;
     }
 
     if (selectedPresetIndex === null) {
-      alert("Please select one of the certified Zion Graphic Presets first.");
+      setNavNotice({ type: "err", text: "Please select one of the certified Zion Graphic Presets first." });
       return;
     }
     if (!adminCheckedConfirmation) {
-      alert("Admin Certification Required: Check the confirmation checkbox to apply changes.");
+      setNavNotice({ type: "err", text: "Please check the administrator confirmation box to apply changes." });
       return;
     }
 
     setIsUpdatingIcon(true);
     const chosenSvg = ZION_POST_DRAFT_PRESETS[selectedPresetIndex].svgData;
     const updatedSettings = {
-      primaryColor: globalSettings?.primaryColor || "#3B82F6",
+      primaryColor: globalSettings?.primaryColor || "#155EEF",
       fontSizeMultiplier: globalSettings?.fontSizeMultiplier || 1.0,
       customLogoUrl: chosenSvg
     };
@@ -268,12 +297,12 @@ export default function Navigation({
       if (onUpdateSettings) {
         onUpdateSettings(updatedSettings);
       }
-      alert("Zion Enterprise Icon updated and synchronized globally.");
+      setNavNotice({ type: "ok", text: "Zion Enterprise Emblem updated and synchronized globally." });
       setIsLogoModalOpen(false);
       setSelectedPresetIndex(null);
       setAdminCheckedConfirmation(false);
     } catch (err: any) {
-      alert("Could not persist Zion logo: " + err.message);
+      setNavNotice({ type: "err", text: "Could not persist Zion logo: " + err.message });
     } finally {
       setIsUpdatingIcon(false);
     }
@@ -282,6 +311,10 @@ export default function Navigation({
   // Native PWA Install states & helper triggers for PC, Android, iPhone and Macs
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isInstallable, setIsInstallable] = useState(false);
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia?.("(display-mode: standalone)").matches || Boolean((window.navigator as any).standalone);
+  });
   const [showHowToInstallModal, setShowHowToInstallModal] = useState(false);
 
   useEffect(() => {
@@ -431,41 +464,45 @@ export default function Navigation({
           : "Zion Unified Schools",
       items: [
         { id: "school", label: "Zion Unified School Portal", icon: <Compass className="h-4 w-4 text-[#60A5FA]" />, section: "school_1" },
+        { id: "leadership-centre", label: "Leadership Development Centre", icon: <Crown className="h-4 w-4 text-[#F5B82E]" />, section: "school_1" },
         { id: "bible-school", label: "Bible Seminary Track", icon: <Flame className="h-4 w-4 text-[#F5B82E]" />, section: "school_2" },
-        { id: "devotional", label: "Devotional Bible (NIV)", icon: <HelpCircle className="h-4 w-4 text-[#34D399]" />, section: "school_2" },
+        { id: "devotional", label: "Zion Bible Platform", icon: <HelpCircle className="h-4 w-4 text-[#34D399]" />, section: "school_2" },
+        { id: "language-teacher", label: "Language & Translation Centre", icon: <Globe className="h-4 w-4 text-[#60A5FA]" /> },
         { id: "offline-dictionary", label: "Theological Dictionary", icon: <BookOpen className="h-4 w-4 text-[#818CF8]" />, section: "school_2" },
       ],
     },
     {
       category: "AI Study & Publishing",
       items: [
-        { id: "ai-tutor", label: "Zion AI Tutor (Hydrogen 4)", icon: <Sparkles className="h-4 w-4 text-[#F5B82E]" />, section: "school_1" },
-        { id: "companion", label: "Study Assistant Chat", icon: <MessageSquare className="h-4 w-4 text-emerald-400" /> },
+        { id: "ai-tutor", label: "AI Learning Centre", icon: <Sparkles className="h-4 w-4 text-[#F5B82E]" />, section: "school_1" },
+        { id: "companion", label: "AI Study Assistant", icon: <MessageSquare className="h-4 w-4 text-emerald-400" /> },
         { id: "studio", label: "Doc Studio & Publishing", icon: <FileText className="h-4 w-4 text-slate-300" /> },
       ],
     },
     {
-      category: "Evangelism & Mission",
+      category: "Evangelism & Media",
       section: "mission",
       items: [
-        { id: "evangelism-missions", label: "Evangelism & Missions Centre", icon: <Heart className="h-4 w-4 text-[#F87171]" />, section: "mission" },
-        { id: "sermons-motivation", label: "Sermons & Worship Media", icon: <Video className="h-4 w-4 text-amber-400" />, section: "mission" },
+        { id: "evangelism-missions", label: "Evangelism & Ministry Centre", icon: <Heart className="h-4 w-4 text-[#F87171]" />, section: "mission" },
+        { id: "sermons-motivation", label: "Zion Media Centre", icon: <Video className="h-4 w-4 text-amber-400" />, section: "mission" },
+        { id: "events-centre", label: "Events & Programmes Centre", icon: <Calendar className="h-4 w-4 text-[#60A5FA]" /> },
       ],
     },
     {
       category: "Fellowship & Campus",
       items: [
-        { id: "community", label: "Zion Connect & Messages", icon: <MessageSquare className="h-4 w-4 text-[#34D399]" /> },
+        { id: "community", label: "Zion Connect Social", icon: <MessageSquare className="h-4 w-4 text-[#34D399]" /> },
         { id: "professional", label: "Zion Professional", icon: <Briefcase className="h-4 w-4 text-[#F5B82E]" /> },
         { id: "announcements", label: "Campus Announcements", icon: <Megaphone className="h-4 w-4 text-[#F87171]" /> },
         { id: "3d-campus", label: "3D Sanctuary & Campus", icon: <Compass className="h-4 w-4 text-[#60A5FA]" /> },
-        { id: "contact", label: "Contact & Campus Tour", icon: <HelpCircle className="h-4 w-4 text-[#38BDF8]" /> },
+        { id: "contact", label: "Contact & Support", icon: <HelpCircle className="h-4 w-4 text-[#38BDF8]" /> },
       ],
     },
     {
-      category: "Workspace Hub",
+      category: "Workspace & Finance",
       items: [
         { id: "gmail", label: "Google Workspace Hub", icon: <Mail className="h-4 w-4 text-[#F87171]" /> },
+        { id: "finance", label: "Finance & Payments Office", icon: <CreditCard className="h-4 w-4 text-[#F5B82E]" /> },
       ],
     },
   ];
@@ -569,6 +606,18 @@ export default function Navigation({
             >
               <Megaphone className="h-3.5 w-3.5 shrink-0" />
               <span>Updates</span>
+            </button>
+          )}
+
+          {!isStandalone && (
+            <button
+              type="button"
+              onClick={handleInstallApp}
+              className="hidden md:flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-[#EFF6FF] dark:bg-blue-950/60 text-[#155EEF] dark:text-blue-300 hover:bg-blue-100 text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap"
+              title="Install Zion Digital App"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span>{isInstallable ? "Install App" : "Get App"}</span>
             </button>
           )}
 
@@ -862,8 +911,8 @@ export default function Navigation({
                   <div className="mx-auto w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[#155EEF]">
                     <KeyRound className="h-5 w-5" />
                   </div>
-                  <h4 className="font-display font-black text-slate-850 dark:text-slate-200 text-sm">Zion Knowledge Search</h4>
-                  <p className="text-stone-400 dark:text-slate-500 max-w-sm mx-auto leading-relaxed text-[11px]">
+                  <h4 className="font-display font-black text-[#0B254D] dark:text-slate-200 text-sm">Zion Knowledge Search</h4>
+                  <p className="text-slate-400 dark:text-slate-500 max-w-sm mx-auto leading-relaxed text-[11px]">
                     Type keywords above to scan and filter through books in the Digital Store, outlines saved in your Doc Studio, and community discussions.
                   </p>
                 </div>
@@ -875,14 +924,14 @@ export default function Navigation({
                     <Search className="h-5 w-5" />
                   </div>
                   <h4 className="font-bold text-slate-800 dark:text-slate-200">No matches found</h4>
-                  <p className="text-[11px] text-stone-400 dark:text-slate-500">We could not locate documents or discussions matching "{searchQuery}"</p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500">We could not locate documents or discussions matching "{searchQuery}"</p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {/* Category 1: Books */}
                   {searchResults.books.length > 0 && (
                     <div className="space-y-2">
-                      <span className="text-[10px] uppercase font-mono tracking-widest text-orange-700 font-black block">
+                      <span className="text-[10px] uppercase font-mono tracking-widest text-[#155EEF] font-black block">
                         Books & Literature ({searchResults.books.length})
                       </span>
                       <div className="grid gap-2">
@@ -893,20 +942,20 @@ export default function Navigation({
                               onNavigate("store");
                               setIsSearchOpen(false);
                             }}
-                            className="p-3 border border-slate-100 dark:border-slate-800 hover:border-orange-200 bg-slate-50 hover:bg-orange-50/20 rounded-xl transition cursor-pointer flex items-center justify-between text-left"
+                            className="p-3 border border-slate-100 dark:border-slate-800 hover:border-blue-300 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50/40 rounded-xl transition cursor-pointer flex items-center justify-between text-left"
                           >
                             <div className="flex items-center space-x-3 min-w-0">
                               <div className="h-10 w-8 bg-slate-200 dark:bg-slate-700 rounded-sm overflow-hidden shrink-0 shadow-xs">
                                 <img src={book.coverImage} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
                               </div>
                               <div className="min-w-0">
-                                <h4 className="font-bold text-slate-850 dark:text-slate-200 truncate">{book.title}</h4>
+                                <h4 className="font-bold text-[#0B254D] dark:text-slate-200 truncate">{book.title}</h4>
                                 <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium font-mono text-left">
                                   by {book.author} • {book.category}
                                 </p>
                               </div>
                             </div>
-                            <span className="text-[10px] bg-orange-100 text-orange-700 font-bold px-2.5 py-1 rounded-md shrink-0 uppercase tracking-wide">
+                            <span className="text-[10px] bg-blue-100 text-[#155EEF] font-bold px-2.5 py-1 rounded-md shrink-0 uppercase tracking-wide">
                               View Store
                             </span>
                           </div>
@@ -918,7 +967,7 @@ export default function Navigation({
                   {/* Category 2: Drafts & Saved Documents */}
                   {searchResults.savedDocuments.length > 0 && (
                     <div className="space-y-2 pt-2">
-                      <span className="text-[10px] uppercase font-mono tracking-widest text-red-500 font-black block">
+                      <span className="text-[10px] uppercase font-mono tracking-widest text-[#155EEF] font-black block">
                         Doc Studio Drafts ({searchResults.savedDocuments.length})
                       </span>
                       <div className="grid gap-2">
@@ -929,10 +978,10 @@ export default function Navigation({
                               onNavigate("studio");
                               setIsSearchOpen(false);
                             }}
-                            className="p-3 border border-slate-100 dark:border-slate-800 hover:border-red-200 dark:hover:border-red-900 bg-slate-50 dark:bg-slate-850 hover:bg-rose-50/20 dark:hover:bg-rose-950/20 rounded-xl transition cursor-pointer flex items-center justify-between text-left"
+                            className="p-3 border border-slate-100 dark:border-slate-800 hover:border-blue-300 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 rounded-xl transition cursor-pointer flex items-center justify-between text-left"
                           >
                             <div className="min-w-0 flex-1 pr-3">
-                              <h4 className="font-bold text-slate-850 dark:text-slate-200 truncate">{doc.title}</h4>
+                              <h4 className="font-bold text-[#0B254D] dark:text-slate-200 truncate">{doc.title}</h4>
                               <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium font-mono">
                                 Folder: {doc.folder} • Modified: {doc.date}
                               </p>
@@ -940,7 +989,7 @@ export default function Navigation({
                                 "{doc.content}"
                               </p>
                             </div>
-                            <span className="text-[10px] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 font-bold px-2.5 py-1 rounded-md shrink-0 uppercase tracking-wide">
+                            <span className="text-[10px] bg-blue-100 dark:bg-blue-950/60 text-[#155EEF] dark:text-blue-300 font-bold px-2.5 py-1 rounded-md shrink-0 uppercase tracking-wide">
                               Edit Draft
                             </span>
                           </div>
@@ -963,14 +1012,14 @@ export default function Navigation({
                               onNavigate("community");
                               setIsSearchOpen(false);
                             }}
-                            className="p-3 border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-900 bg-slate-50 dark:bg-slate-850 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/20 rounded-xl transition cursor-pointer flex items-center justify-between text-left"
+                            className="p-3 border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-900 bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/20 rounded-xl transition cursor-pointer flex items-center justify-between text-left"
                           >
                             <div className="min-w-0 flex-1 pr-3">
                               <div className="flex items-center space-x-1.5 mb-1">
                                 <span className="font-bold text-slate-800 dark:text-slate-200">{msg.userName}</span>
                                 <span className="text-[10px] text-slate-400 font-mono font-medium">in {msg.channel}</span>
                               </div>
-                              <p className="text-[11px] text-slate-600 dark:text-slate-450 line-clamp-1 leading-relaxed">
+                              <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-1 leading-relaxed">
                                 "{msg.text}"
                               </p>
                               <p className="text-[9px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
@@ -990,9 +1039,9 @@ export default function Navigation({
             </div>
 
             {/* Hint Footer bar */}
-            <div className="bg-slate-50 dark:bg-slate-850 border-t border-slate-100 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between font-mono text-[9px] text-slate-400 dark:text-slate-500 tracking-wide">
+            <div className="bg-slate-50 dark:bg-slate-800 border-t border-slate-100 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between font-mono text-[9px] text-slate-400 dark:text-slate-500 tracking-wide">
               <span>Navigate results with ease • Press Esc to cancel</span>
-              <span>© Zion Global Digital Hub</span>
+              <span>Zion Global Digital Hub</span>
             </div>
           </div>
         </div>
@@ -1029,26 +1078,26 @@ export default function Navigation({
               <div className="grid gap-4 sm:grid-cols-2">
                 
                 {/* PC/Mac card */}
-                <div className="p-3 border border-slate-100 dark:border-slate-850 bg-slate-50 dark:bg-slate-850 rounded-xl space-y-1">
-                  <h4 className="font-bold text-slate-800 dark:text-slate-150">Windows, Mac & PC</h4>
+                <div className="p-3 border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-1">
+                  <h4 className="font-bold text-slate-800 dark:text-slate-100">Windows, Mac & PC</h4>
                   <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                    Look at the browser URL address bar. Click the <strong>Install</strong> symbol (monitor with arrow or ⊕ icon) right on the right end of the bar, then confirm installation!
+                    Look at the browser URL address bar. Click the <strong>Install</strong> symbol (monitor with arrow or + icon) right on the right end of the bar, then confirm installation!
                   </p>
                 </div>
 
                 {/* iPhone card */}
-                <div className="p-3 border border-slate-100 dark:border-slate-850 bg-slate-50 dark:bg-slate-850 rounded-xl space-y-1">
-                  <h4 className="font-bold text-slate-800 dark:text-slate-150">iPhone / iPad (Apple)</h4>
+                <div className="p-3 border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-1">
+                  <h4 className="font-bold text-slate-800 dark:text-slate-100">iPhone / iPad (Apple)</h4>
                   <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                     Open this app in <strong>Safari</strong> browser. Tap the <strong>Share</strong> button at the bottom, swipe down, and tap <strong>Add to Home Screen</strong>.
                   </p>
                 </div>
 
                 {/* Android card */}
-                <div className="p-3 border border-slate-100 dark:border-slate-850 bg-slate-50 dark:bg-slate-850 rounded-xl space-y-1">
-                  <h4 className="font-bold text-slate-800 dark:text-slate-150">Android Phones</h4>
+                <div className="p-3 border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-1">
+                  <h4 className="font-bold text-slate-800 dark:text-slate-100">Android Phones</h4>
                   <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                    Open in Chrome or Edge. Select the option menu (three dots <strong>⋮</strong>) in the top-right corner, and tap <strong>Install App</strong> or <strong>Add to Home Screen</strong>.
+                    Open in Chrome or Edge. Select the option menu (three dots) in the top-right corner, and tap <strong>Install App</strong> or <strong>Add to Home Screen</strong>.
                   </p>
                 </div>
 
@@ -1088,7 +1137,7 @@ export default function Navigation({
                     href="https://play.google.com/store"
                     target="_blank"
                     rel="noreferrer"
-                    className="flex-1 min-w-[130px] flex items-center space-x-2 bg-slate-900 border border-slate-850 hover:bg-black text-white p-2.5 rounded-lg transition-all"
+                    className="flex-1 min-w-[130px] flex items-center space-x-2 bg-slate-900 border border-slate-800 hover:bg-black text-white p-2.5 rounded-lg transition-all"
                   >
                     <Smartphone className="h-5 w-5 text-emerald-400" />
                     <div className="text-left font-sans">
@@ -1100,7 +1149,7 @@ export default function Navigation({
                     href="https://www.apple.com/app-store"
                     target="_blank"
                     rel="noreferrer"
-                    className="flex-1 min-w-[130px] flex items-center space-x-2 bg-slate-900 border border-slate-850 hover:bg-black text-white p-2.5 rounded-lg transition-all"
+                    className="flex-1 min-w-[130px] flex items-center space-x-2 bg-slate-900 border border-slate-800 hover:bg-black text-white p-2.5 rounded-lg transition-all"
                   >
                     <Smartphone className="h-5 w-5 text-amber-400" />
                     <div className="text-left font-sans">
@@ -1112,7 +1161,7 @@ export default function Navigation({
                     href="https://apps.microsoft.com"
                     target="_blank"
                     rel="noreferrer"
-                    className="flex-1 min-w-[130px] flex items-center space-x-2 bg-slate-900 border border-slate-850 hover:bg-black text-white p-2.5 rounded-lg transition-all"
+                    className="flex-1 min-w-[130px] flex items-center space-x-2 bg-slate-900 border border-slate-800 hover:bg-black text-white p-2.5 rounded-lg transition-all"
                   >
                     <Monitor className="h-5 w-5 text-blue-400" />
                     <div className="text-left font-sans">
@@ -1126,11 +1175,11 @@ export default function Navigation({
             </div>
 
             {/* Hint footer and Close */}
-            <div className="bg-slate-50 dark:bg-slate-850 border-t border-slate-100 dark:border-slate-800 p-4 flex justify-between items-center text-[10px] text-slate-400 select-none">
+            <div className="bg-slate-50 dark:bg-slate-800 border-t border-slate-100 dark:border-slate-800 p-4 flex justify-between items-center text-[10px] text-slate-400 select-none">
               <span>Fast & Data Efficient • Standalone Mode</span>
               <button
                 onClick={() => setShowHowToInstallModal(false)}
-                className="bg-slate-900 hover:bg-slate-850 dark:bg-slate-800 dark:hover:bg-slate-750 text-white font-bold px-4 py-2 rounded-lg transition text-xs font-sans cursor-pointer"
+                className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold px-4 py-2 rounded-lg transition text-xs font-sans cursor-pointer"
               >
                 Close Window
               </button>
@@ -1210,7 +1259,7 @@ export default function Navigation({
           <div className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col text-left">
             
             {/* Header */}
-            <div className="p-5 bg-slate-950 border-b border-slate-850 flex items-center justify-between">
+            <div className="p-5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
               <div>
                 <span className="text-[9px] font-mono select-none px-2 py-0.5 rounded bg-orange-500/10 text-orange-400 font-bold inline-block uppercase tracking-wider mb-1">
                   System Settings Manager
@@ -1230,7 +1279,7 @@ export default function Navigation({
             </div>
 
             {/* Tabs List */}
-            <div className="flex overflow-x-auto border-b border-slate-850 bg-slate-950/60 px-3 custom-scrollbar">
+            <div className="flex overflow-x-auto border-b border-slate-800 bg-slate-950/60 px-3 custom-scrollbar">
               <button
                 type="button"
                 onClick={() => setActiveSettingsTab("general")}
@@ -1447,7 +1496,7 @@ export default function Navigation({
 
                 {/* Estimate panel */}
                 <div className="grid gap-3.5 sm:grid-cols-2">
-                  <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-850/70 space-y-1">
+                  <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-800/70 space-y-1">
                     <span className="text-[9px] uppercase font-mono tracking-wider text-slate-400 font-bold block">Estimated Storage Usage</span>
                     <div className="flex items-baseline space-x-1.5">
                       <span className="text-2xl font-black text-white">
@@ -1458,7 +1507,7 @@ export default function Navigation({
                       <span className="text-[10px] text-slate-500 font-mono">used</span>
                     </div>
                     {storageEstimate && (
-                      <div className="w-full bg-slate-850 h-1.5 rounded-full overflow-hidden mt-1.5">
+                      <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-1.5">
                         <div 
                           className="bg-amber-500 h-full transition-all duration-300" 
                           style={{ width: `${Math.min(100, (storageEstimate.usage / storageEstimate.quota) * 100 || 1)}%` }} 
@@ -1467,7 +1516,7 @@ export default function Navigation({
                     )}
                   </div>
 
-                  <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-850/70 space-y-1">
+                  <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-800/70 space-y-1">
                     <span className="text-[9px] uppercase font-mono tracking-wider text-slate-400 font-bold block">Reader Notes & Highlights</span>
                     <div className="flex items-baseline space-x-1.5">
                       <span className="text-2xl font-black text-white">{annotationCount}</span>
@@ -1486,7 +1535,7 @@ export default function Navigation({
 
                 {/* Action Row */}
                 <div className="flex justify-between items-center bg-slate-950/50 p-3 rounded-xl border border-slate-800/60">
-                  <span className="text-[11px] font-bold text-slate-350">IndexedDB Cache Management:</span>
+                  <span className="text-[11px] font-bold text-slate-300">IndexedDB Cache Management:</span>
                   <button
                     type="button"
                     onClick={handlePruneAllLocalCache}
@@ -1503,7 +1552,7 @@ export default function Navigation({
                     Cached Documents Inventory ({offlineCaches.length})
                   </label>
                   
-                  <div className="flex items-center bg-slate-950/80 border border-slate-850 rounded-xl px-3 py-2 text-slate-400">
+                  <div className="flex items-center bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-slate-400">
                     <Search className="h-4 w-4 mr-2 shrink-0 text-slate-500" />
                     <input
                       type="text"
@@ -1521,7 +1570,7 @@ export default function Navigation({
                         <span>Scanning IndexedDB inventory...</span>
                       </div>
                     ) : offlineCaches.filter(c => c.title.toLowerCase().includes(settingsSearchQuery.toLowerCase())).length === 0 ? (
-                      <div className="text-center py-8 bg-slate-950/30 border border-slate-850/60 rounded-2xl space-y-1.5">
+                      <div className="text-center py-8 bg-slate-950/30 border border-slate-800/60 rounded-2xl space-y-1.5">
                         <FolderOpen className="h-6 w-6 mx-auto text-slate-400" />
                         <p className="text-xs font-bold text-slate-400">No cached documents found</p>
                         <p className="text-[10px] text-slate-500 leading-normal max-w-xs mx-auto">
@@ -1531,7 +1580,7 @@ export default function Navigation({
                     ) : (
                       <div className="grid gap-2 max-h-[220px] overflow-y-auto custom-scrollbar">
                         {offlineCaches.filter(c => c.title.toLowerCase().includes(settingsSearchQuery.toLowerCase())).map((item) => (
-                          <div key={item.bookId} className="flex items-center justify-between p-3 rounded-xl bg-slate-950/60 border border-slate-850/80 hover:border-slate-800 transition">
+                          <div key={item.bookId} className="flex items-center justify-between p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 hover:border-slate-700 transition">
                             <div className="min-w-0 flex-1 pr-3">
                               <h4 className="text-xs font-bold text-white truncate">{item.title}</h4>
                               <p className="text-[10px] text-slate-400 font-mono leading-tight mt-0.5">
@@ -1558,7 +1607,7 @@ export default function Navigation({
             {/* Branding Tab Content */}
             {activeSettingsTab === "branding" && (
               <div className="p-6 space-y-4 max-h-[55vh] overflow-y-auto custom-scrollbar">
-                <div className="bg-amber-950/40 border border-amber-900/40 p-3.5 rounded-xl text-amber-350 text-[11px] leading-relaxed">
+                <div className="bg-amber-950/40 border border-amber-900/40 p-3.5 rounded-xl text-amber-300 text-[11px] leading-relaxed">
                   <span className="font-bold">Security Directive Enforced:</span> In accordance with the Admin Council protocols, uploading arbitrary image assets is restricted to prevent memory bloat and offline cache degradation. System logos must be selected from the certified vector graphic presets below.
                 </div>
 
@@ -1577,8 +1626,8 @@ export default function Navigation({
                           onClick={() => setSelectedPresetIndex(index)}
                           className={`p-3 rounded-xl border text-left flex items-start space-x-3 transition-all cursor-pointer ${
                             isSelected 
-                              ? "bg-slate-850/80 border-blue-500 shadow-lg shadow-blue-950/50" 
-                              : "bg-slate-950/40 border-slate-850 hover:bg-slate-850/70"
+                              ? "bg-slate-800/80 border-blue-500 shadow-lg shadow-blue-950/50" 
+                              : "bg-slate-950/40 border-slate-800 hover:bg-slate-800/70"
                           }`}
                         >
                           <img 
@@ -1596,12 +1645,12 @@ export default function Navigation({
                     })}
                   </div>
 
-                  <div className="pt-4 border-t border-slate-850/60 space-y-3">
+                  <div className="pt-4 border-t border-slate-800/60 space-y-3">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-wider font-mono">
                       Administrator Certification:
                     </label>
                     
-                    <label className="flex items-start space-x-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-850 cursor-pointer select-none">
+                    <label className="flex items-start space-x-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={adminCheckedConfirmation}
@@ -1609,7 +1658,7 @@ export default function Navigation({
                         className="mt-0.5 rounded border-slate-800 text-blue-600 bg-slate-900 focus:ring-0 focus:ring-offset-0 shrink-0 h-4 w-4 cursor-pointer"
                       />
                       <div className="space-y-0.5">
-                        <span className="text-[11px] font-bold text-slate-150 leading-tight block text-left">
+                        <span className="text-[11px] font-bold text-slate-100 leading-tight block text-left">
                           I explicitly authorize this system logo modification
                         </span>
                         <span className="text-[9px] text-slate-400 block leading-normal text-left">
@@ -1623,7 +1672,7 @@ export default function Navigation({
             )}
 
             {/* Footer with actions */}
-            <div className="p-4 bg-slate-950 border-t border-slate-850/60 flex justify-end space-x-3">
+            <div className="p-4 bg-slate-950 border-t border-slate-800/60 flex justify-end space-x-3">
               <button
                 type="button"
                 onClick={() => {
@@ -1655,61 +1704,54 @@ export default function Navigation({
         </div>
       )}
 
-      {/* 5. MOBILE BOTTOM NAVIGATION BAR */}
-      <nav id="mobile_bottom_nav" className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 dark:bg-[#07142B]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-2 px-3 flex items-center justify-around text-center shadow-lg safe-area-bottom select-none">
-        <button
-          type="button"
-          onClick={() => handleItemClick("store")}
-          className={`flex flex-col items-center space-y-1 py-1 px-2 rounded-xl transition cursor-pointer ${
-            currentView === "store" ? "text-[#155EEF] font-bold" : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
+      {/* Confirmation Modal & Inline Notice */}
+      {navNotice && (
+        <div
+          className={`fixed top-20 right-4 z-[120] rounded-xl border px-4 py-3 text-xs font-semibold shadow-xl flex items-center gap-3 ${
+            navNotice.type === "err"
+              ? "bg-rose-50 dark:bg-rose-950 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
+              : "bg-[#EFF6FF] dark:bg-blue-950 border-blue-200 dark:border-blue-800 text-[#0B254D] dark:text-blue-200"
           }`}
         >
-          <BookOpen className="h-5 w-5" />
-          <span className="text-[10px] leading-none">Store</span>
-        </button>
+          <span>{navNotice.text}</span>
+          <button type="button" onClick={() => setNavNotice(null)} className="underline cursor-pointer">
+            Close
+          </button>
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={() => handleItemClick("school")}
-          className={`flex flex-col items-center space-y-1 py-1 px-2 rounded-xl transition cursor-pointer ${
-            currentView === "school" ? "text-[#155EEF] font-bold" : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
-          }`}
-        >
-          <Compass className="h-5 w-5" />
-          <span className="text-[10px] leading-none">School</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleItemClick("community")}
-          className={`flex flex-col items-center space-y-1 py-1 px-2 rounded-xl transition cursor-pointer ${
-            currentView === "community" ? "text-[#155EEF] font-bold" : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
-          }`}
-        >
-          <MessageSquare className="h-5 w-5" />
-          <span className="text-[10px] leading-none">Connect</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleItemClick("companion")}
-          className={`flex flex-col items-center space-y-1 py-1 px-2 rounded-xl transition cursor-pointer ${
-            currentView === "companion" ? "text-[#155EEF] font-bold" : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
-          }`}
-        >
-          <Sparkles className="h-5 w-5" />
-          <span className="text-[10px] leading-none">AI Chat</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsSidebarOpen(true)}
-          className="flex flex-col items-center space-y-1 py-1 px-2 rounded-xl transition cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
-        >
-          <Menu className="h-5 w-5" />
-          <span className="text-[10px] leading-none">Menu</span>
-        </button>
-      </nav>
+      {pendingConfirm && (
+        <div className="fixed inset-0 z-[130] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 text-left shadow-2xl">
+            <h3 className="font-display text-base font-bold text-[#0B254D] dark:text-white">
+              {pendingConfirm.title}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {pendingConfirm.message}
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingConfirm(null)}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const fn = pendingConfirm.onConfirm;
+                  setPendingConfirm(null);
+                  await fn();
+                }}
+                className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white px-4 py-2 text-xs font-bold cursor-pointer"
+              >
+                {pendingConfirm.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </>
   );

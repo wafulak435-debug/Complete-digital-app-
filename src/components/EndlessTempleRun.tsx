@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Play, RotateCcw, Trophy, Sparkles, Compass, Flame, Volume2, Shield, Heart } from "lucide-react";
-
-interface EndlessTempleRunProps {
-  onCompleted: (points: number) => void;
-}
+import { Trophy, Compass, ShieldAlert, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from "lucide-react";
 
 type Environment = "auburn" | "rural";
 
@@ -194,7 +190,7 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
           coin.collected = true;
           localCoins += 1;
           setCoins(localCoins);
-          triggerFeedback("✨ Coin Collected! +55 pts");
+          triggerFeedback("Coin Collected! +55 pts");
         }
 
         return { ...coin, y: nextY };
@@ -392,11 +388,11 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
           ctx.fill();
           ctx.stroke();
 
-          // Obstacle symbol/glow details
-          ctx.font = `bold ${Math.max(6, 11 * progressVal)}px monospace`;
+          // Obstacle center ridge highlight
+          ctx.font = `bold ${Math.max(6, 10 * progressVal)}px monospace`;
           ctx.fillStyle = "#ffffff";
           ctx.textAlign = "center";
-          ctx.fillText("🪵", 0, -oh/4);
+          ctx.fillText("ROCK", 0, -oh / 4);
         } else {
           // Tall structural arch or hanging branches
           ctx.strokeStyle = theme === "auburn" ? "#fcd34d" : "#34d399";
@@ -407,16 +403,16 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
           ctx.arc(0, 0, ow/2, Math.PI, 0, false);
           ctx.stroke();
 
-          // Hanging warning warning
+          // Hanging warning marker
           ctx.fillStyle = "#ef4444";
           ctx.beginPath();
           ctx.arc(0, -oh, Math.max(1.5, ow/6), 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.font = `bold ${Math.max(5, 10 * progressVal)}px sans-serif`;
+          ctx.font = `bold ${Math.max(5, 9 * progressVal)}px sans-serif`;
           ctx.fillStyle = "#ffffff";
           ctx.textAlign = "center";
-          ctx.fillText("⚠️", 0, -oh * 0.4);
+          ctx.fillText("!", 0, -oh * 0.4);
         }
 
         ctx.restore();
@@ -531,11 +527,11 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
         <div className="flex gap-4 items-center text-right font-mono text-xs">
           <div>
             <span className="text-stone-400 block text-[9px]">DISTANCE</span>
-            <span className="font-extrabold text-stone-850 text-sm">{distance}m</span>
+            <span className="font-extrabold text-stone-800 text-sm">{distance}m</span>
           </div>
           <div>
             <span className="text-stone-400 block text-[9px]">COINS</span>
-            <span className="font-bold text-amber-600 text-sm">🪙 {coins}</span>
+            <span className="font-bold text-amber-600 text-sm">{coins} COINS</span>
           </div>
           <div>
             <span className="text-stone-400 block text-[9px]">RUN POINTS</span>
@@ -572,11 +568,13 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
           {/* Game Over Screen */}
           {gameOver && (
             <div className="absolute inset-0 bg-stone-950/95 backdrop-blur-md flex flex-col items-center justify-center text-center space-y-4 rounded-2xl p-4">
-              <span className="text-4xl animate-bounce">💀</span>
+              <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-400/30 flex items-center justify-center text-red-400">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
               <h4 className="font-display font-black text-sm text-red-500">YOU CRASHED ON TEMPLE OBSTACLES!</h4>
               <div className="p-3 bg-stone-900 border border-stone-800 rounded-xl space-y-1 w-full max-w-xs text-xs font-mono">
                 <p className="text-stone-400">Total Run Points: <strong className="text-white font-bold">{score} pts</strong></p>
-                <p className="text-stone-400">Coins Gained: <strong className="text-amber-400">🪙 {coins} coins</strong></p>
+                <p className="text-stone-400">Coins Gained: <strong className="text-amber-400">{coins} coins</strong></p>
                 <p className="text-stone-400">Distance run: <strong className="text-stone-200">{distance} meters</strong></p>
               </div>
 
@@ -585,13 +583,13 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
                   onClick={() => startNewRun("auburn")}
                   className="flex-1 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition"
                 >
-                  Run Auburn 🏜️
+                  Run Auburn
                 </button>
                 <button
                   onClick={() => startNewRun("rural")}
                   className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition"
                 >
-                  Run Rural 🌲
+                  Run Rural
                 </button>
               </div>
             </div>
@@ -600,14 +598,16 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
           {/* Start Screen */}
           {!isPlaying && !gameOver && (
             <div className="absolute inset-0 bg-stone-950/90 backdrop-blur-md flex flex-col items-center justify-center text-center space-y-4 rounded-2xl p-4">
-              <span className="text-4xl">🏃‍♂️</span>
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
+                <Compass className="w-6 h-6" />
+              </div>
               <h4 className="font-display font-black text-white text-md tracking-tight">Endless Temple Explorer</h4>
               <p className="text-xs text-stone-300 max-w-xs leading-relaxed">
                 Step inside the sacred temples. Navigate lanes to avoid boulders and arches. Sprint infinitely to compile historical honors!
               </p>
 
               <div className="p-3.5 bg-neutral-900/80 border border-neutral-800 rounded-2xl text-[10.5px] text-stone-300 max-w-xs space-y-1 pb-1.5 text-left">
-                <p className="font-bold text-[#fbbf24] uppercase font-mono tracking-wider text-[9px] mb-1">🎮 Survival Guide:</p>
+                <p className="font-bold text-[#fbbf24] uppercase font-mono tracking-wider text-[9px] mb-1">Survival Guide:</p>
                 <p>• Avoid low rocks / logs by <strong className="text-emerald-400">JUMPING</strong></p>
                 <p>• Avoid high arches / vines by <strong className="text-emerald-400">SLIDING</strong></p>
                 <p>• Steer lanes to grab sparkling <strong className="text-amber-400">Gold Coins</strong></p>
@@ -618,13 +618,13 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
                   onClick={() => startNewRun("auburn")}
                   className="w-full py-2.5 bg-amber-700 hover:bg-amber-800 text-white text-xs font-black rounded-xl uppercase tracking-wider shadow transition"
                 >
-                  Explore Auburn Canyon 🏜️
+                  Explore Auburn Canyon
                 </button>
                 <button
                   onClick={() => startNewRun("rural")}
                   className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black rounded-xl uppercase tracking-wider shadow transition"
                 >
-                  Explore Rural Jungle 🌲
+                  Explore Rural Jungle
                 </button>
               </div>
 
@@ -641,7 +641,7 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
         {/* Lane Steering & Actions D-Pad */}
         <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 text-left flex flex-col justify-between">
           <div>
-            <h4 className="font-bold text-stone-850 text-xs mb-1">Navigational System</h4>
+            <h4 className="font-bold text-stone-800 text-xs mb-1">Navigational System</h4>
             <p className="text-[10px] text-stone-500 leading-snug">
               Steer lanes dynamically to bypass temple obstacles and grab shiny gold tokens!
             </p>
@@ -654,15 +654,15 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
                 <div className="flex gap-3 w-full">
                   <button
                     onClick={() => setPlayerLane((prev) => Math.max(0, prev - 1))}
-                    className="flex-1 py-2.5 bg-stone-800 text-white hover:bg-black rounded-lg text-xs font-bold cursor-pointer text-center text-white"
+                    className="flex-1 py-2.5 bg-stone-800 hover:bg-black rounded-lg text-xs font-bold cursor-pointer text-center text-white inline-flex items-center justify-center gap-1"
                   >
-                    ◀ Left Lane
+                    <ArrowLeft className="w-3.5 h-3.5" /> Left
                   </button>
                   <button
                     onClick={() => setPlayerLane((prev) => Math.min(2, prev + 1))}
-                    className="flex-1 py-2.5 bg-stone-800 text-white hover:bg-black rounded-lg text-xs font-bold cursor-pointer text-center text-white"
+                    className="flex-1 py-2.5 bg-stone-800 hover:bg-black rounded-lg text-xs font-bold cursor-pointer text-center text-white inline-flex items-center justify-center gap-1"
                   >
-                    Right Lane ▶
+                    Right <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -677,9 +677,9 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
                       jumpTimerRef.current = 18;
                     }
                   }}
-                  className="flex-1 py-3 bg-blue-600 active:bg-blue-700 text-white font-extrabold text-xs rounded-xl uppercase hover:bg-blue-650 transition text-center"
+                  className="flex-1 py-3 bg-blue-600 active:bg-blue-700 text-white font-extrabold text-xs rounded-xl uppercase hover:bg-blue-700 transition text-center inline-flex items-center justify-center gap-1"
                 >
-                  🦘 Action JUMP
+                  <ArrowUp className="w-3.5 h-3.5" /> JUMP
                 </button>
                 <button
                   type="button"
@@ -690,9 +690,9 @@ export default function EndlessTempleRunGame({ onCompleted }: { onCompleted: (pt
                       slideTimerRef.current = 18;
                     }
                   }}
-                  className="flex-1 py-3 bg-indigo-600 active:bg-indigo-700 text-white font-extrabold text-xs rounded-xl uppercase hover:bg-indigo-650 transition text-center"
+                  className="flex-1 py-3 bg-indigo-600 active:bg-indigo-700 text-white font-extrabold text-xs rounded-xl uppercase hover:bg-indigo-700 transition text-center inline-flex items-center justify-center gap-1"
                 >
-                  🛹 Action SLIDE
+                  <ArrowDown className="w-3.5 h-3.5" /> SLIDE
                 </button>
               </div>
             </div>

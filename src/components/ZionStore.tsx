@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { User, SavedDocument } from "../types";
-import { Smartphone, Upload, CheckCircle, Download, CreditCard, Play, Eye, ShoppingCart, Check, Trash2, ArrowRight, BookOpen, Clock, AlertCircle, RefreshCw } from "lucide-react";
+import { User } from "../types";
+import { Smartphone, Upload, Download, CreditCard, Play, ShoppingCart, Trash2, Clock, RefreshCw } from "lucide-react";
 
 export interface ZionApp {
   id: string;
@@ -8,7 +8,7 @@ export interface ZionApp {
   developer: string;
   price: number; // in KSh (Kenya Shilling)
   description: string;
-  icon: string; // Emoji representing app icon
+  icon: string;
   category: "Utilities" | "Games" | "Education" | "Spiritual" | "Finance";
   isApproved: boolean; // Must be approved by Kelvin Opara Wafula/Admin
   isUploadedByUser: boolean;
@@ -24,13 +24,14 @@ interface ZionStoreProps {
 export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
   const [apps, setApps] = useState<ZionApp[]>([]);
   const [activeTab, setActiveTab] = useState<"store" | "my-device" | "upload">("store");
+  const [storeNotice, setStoreNotice] = useState<string | null>(null);
   
   // App Creation Form
   const [newAppName, setNewAppName] = useState("");
   const [newAppDeveloper, setNewAppDeveloper] = useState("");
   const [newAppPrice, setNewAppPrice] = useState<number>(150);
   const [newAppDesc, setNewAppDesc] = useState("");
-  const [newAppIcon, setNewAppIcon] = useState("📱");
+  const [newAppIcon, setNewAppIcon] = useState("APP");
   const [newAppCategory, setNewAppCategory] = useState<ZionApp["category"]>("Utilities");
   const [newAppCode, setNewAppCode] = useState("");
 
@@ -45,7 +46,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [checkoutStatus, setCheckoutStatus] = useState<"idle" | "sending" | "waiting" | "unlocked">("idle");
 
-  const emojiIcons = ["📱", "🧮", "🎮", "📚", "🙏", "💰", "🌐", "✝️", "🍿", "🎙️", "💡", "🩺"];
+  const badgeCodes = ["APP", "FIN", "EDU", "BIB", "DEV", "MED", "AGRI", "UTIL"];
 
   // Load apps from localStorage or seed initial high-fidelity apps
   useEffect(() => {
@@ -60,7 +61,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           developer: "Zion Digital Council",
           price: 250,
           description: "Calculate and document monthly tithes, church development pledges, and welfare balances securely offline.",
-          icon: "💰",
+          icon: "FIN",
           category: "Finance",
           isApproved: true,
           isUploadedByUser: false,
@@ -73,7 +74,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           developer: "Simiyu Tech Solutions",
           price: 150,
           description: "Real-time cost tracking of wholesale maize, beans, and millet indexes across Bungoma markets.",
-          icon: "🌾",
+          icon: "AGRI",
           category: "Utilities",
           isApproved: true,
           isUploadedByUser: false,
@@ -86,7 +87,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           developer: "Sudi J.",
           price: 0, // Free
           description: "Speed through the vibrant streets of Bungoma dodging local motorbikes in this lightweight 2D mini game.",
-          icon: "🎮",
+          icon: "GAME",
           category: "Games",
           isApproved: true,
           isUploadedByUser: false,
@@ -99,7 +100,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           developer: "Wafula Academic Labs",
           price: 350,
           description: "Browse academic references and vocabulary for rigorous leadership cohorts and scripture translations.",
-          icon: "📚",
+          icon: "EDU",
           category: "Education",
           isApproved: true,
           isUploadedByUser: false,
@@ -151,7 +152,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
     setNewAppCode("");
     setActiveTab("store");
 
-    alert("📤 Mobile Package upload logged successfully! Your App '" + newApp.name + "' is staged on the server and is currently pending verification from Chancellor Kelvin Wafula.");
+    setStoreNotice(`Mobile package "${newApp.name}" logged and pending administrator verification.`);
   };
 
   // M-Pesa Checkout Flow Initiator
@@ -181,7 +182,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
         });
         saveAppsState(updated);
         setCheckoutStatus("unlocked");
-        alert("💸 STK Push Verified! KSh " + checkoutApp.price + " loaded successfully. '" + checkoutApp.name + "' has been unlocked and added to your ZION Storage cache!");
+        setStoreNotice(`STK Push verified (KSh ${checkoutApp.price}). "${checkoutApp.name}" unlocked and added to your Zion storage cache.`);
         setCheckoutApp(null);
       }, 2500);
     }, 1500);
@@ -196,7 +197,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
       return a;
     });
     saveAppsState(updated);
-    alert("📥 App container cached and downloaded into your application storage! You can launch this app offline within the sandbox anytime.");
+    setStoreNotice("App container cached into your offline application storage.");
   };
 
   // Standard sandbox launcher execution
@@ -232,35 +233,35 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
     if (runningApp.codeSource === "TITHE_APP_V1") {
       const num = parseFloat(query);
       if (isNaN(num)) {
-        setSandboxLog(prev => [...prev, "❌ Input error: Please provide a valid numerical figure representing income."]);
+        setSandboxLog(prev => [...prev, "Input error: Please provide a valid numerical figure representing income."]);
       } else {
         const tithe = num * 0.1;
         const remaining = num - tithe;
         setSandboxLog(prev => [
           ...prev,
-          `📊 CONTRIBUTION BREAKDOWN:`,
+          `CONTRIBUTION BREAKDOWN:`,
           `- Canonical Tithe (10%): KSh ${tithe.toFixed(1)}`,
           `- Discretionary Remaining Balance: KSh ${remaining.toFixed(1)}`,
-          `✓ Click 'Export' to sync this record to your local finances archive.`
+          `Export ready to sync this record to your local finances archive.`
         ]);
       }
     } else if (runningApp.codeSource === "MARKET_APP_V1") {
       if (query.includes("maize")) {
-        setSandboxLog(prev => [...prev, "🌽 Chwele: KSh 90 / Kg | Webuye: KSh 95 / Kg | Sirisia: KSh 88 / Kg"]);
+        setSandboxLog(prev => [...prev, "Chwele: KSh 90 / Kg | Webuye: KSh 95 / Kg | Sirisia: KSh 88 / Kg"]);
       } else if (query.includes("beans")) {
-        setSandboxLog(prev => [...prev, "🫘 Chwele: KSh 120 / Kg | Webuye: KSh 125 / Kg | Sirisia: KSh 115 / Kg"]);
+        setSandboxLog(prev => [...prev, "Chwele: KSh 120 / Kg | Webuye: KSh 125 / Kg | Sirisia: KSh 115 / Kg"]);
       } else if (query.includes("millet")) {
-        setSandboxLog(prev => [...prev, "🌾 Chwele: KSh 150 / Kg | Webuye: KSh 140 / Kg | Sirisia: KSh 155 / Kg"]);
+        setSandboxLog(prev => [...prev, "Chwele: KSh 150 / Kg | Webuye: KSh 140 / Kg | Sirisia: KSh 155 / Kg"]);
       } else {
-        setSandboxLog(prev => [...prev, "⚠️ Unknown constituent. Try typing: 'maize', 'beans', or 'millet'."]);
+        setSandboxLog(prev => [...prev, "Unknown constituent. Try typing: 'maize', 'beans', or 'millet'."]);
       }
     } else if (runningApp.codeSource === "THEOLOGY_DICT_V1") {
       if (query.includes("hermeneutics")) {
-        setSandboxLog(prev => [...prev, "📒 HERMENEUTICS: The scientific study and methodology of interpreting scripture texts logically, preserving original theological intent."]);
+        setSandboxLog(prev => [...prev, "HERMENEUTICS: The scientific study and methodology of interpreting scripture texts logically, preserving original theological intent."]);
       } else if (query.includes("stewardship")) {
-        setSandboxLog(prev => [...prev, "📒 STEWARDSHIP: The spiritual ethic and practice of responsible planning, managing, and conserving community assets and wisdom."]);
+        setSandboxLog(prev => [...prev, "STEWARDSHIP: The spiritual ethic and practice of responsible planning, managing, and conserving community assets and wisdom."]);
       } else {
-        setSandboxLog(prev => [...prev, "⚠️ Term not found. Try searching: 'hermeneutics' or 'stewardship' to extract academic summaries."]);
+        setSandboxLog(prev => [...prev, "Term not found. Try searching: 'hermeneutics' or 'stewardship' to extract academic summaries."]);
       }
     } else {
       setSandboxLog(prev => [...prev, "ECHO: \"" + sandboxInput + "\""]);
@@ -277,17 +278,24 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
       return a;
     });
     saveAppsState(updated);
-    alert("Removed App successfully from local phone caching.");
+    setStoreNotice("Removed app from local storage cache.");
   };
 
   return (
     <div id="zion_store_hub" className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      
+      {storeNotice && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{storeNotice}</span>
+          <button type="button" onClick={() => setStoreNotice(null)} className="text-[11px] font-bold underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Header section */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-stone-200 pb-5 mb-6">
         <div>
           <h2 className="font-display text-2xl font-black text-stone-900 tracking-tight flex items-center gap-1.5">
-            <Smartphone className="h-6 w-6 text-red-700" />
+            <Smartphone className="h-6 w-6 text-[#155EEF]" />
             <span>Zion App Store & Isolated Run Sandbox</span>
           </h2>
           <p className="text-sm text-stone-500 mt-1">
@@ -296,11 +304,11 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
         </div>
 
         {/* Tab Nav */}
-        <div className="flex bg-stone-150 p-1 rounded-xl border border-stone-200 mt-4 md:mt-0 w-fit">
+        <div className="flex bg-stone-100 p-1 rounded-xl border border-stone-200 mt-4 md:mt-0 w-fit">
           <button
             onClick={() => setActiveTab("store")}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-              activeTab === "store" ? "bg-white text-stone-950 shadow-2xs" : "text-stone-500 hover:text-stone-850"
+              activeTab === "store" ? "bg-white text-stone-950 shadow-2xs" : "text-stone-500 hover:text-stone-800"
             }`}
           >
             <Smartphone className="h-3.5 w-3.5" />
@@ -309,7 +317,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           <button
             onClick={() => setActiveTab("my-device")}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-              activeTab === "my-device" ? "bg-white text-stone-950 shadow-2xs" : "text-stone-500 hover:text-stone-850"
+              activeTab === "my-device" ? "bg-white text-stone-950 shadow-2xs" : "text-stone-500 hover:text-stone-800"
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
@@ -318,7 +326,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           <button
             onClick={() => setActiveTab("upload")}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-              activeTab === "upload" ? "bg-white text-stone-950 shadow-2xs" : "text-stone-500 hover:text-stone-850"
+              activeTab === "upload" ? "bg-white text-stone-950 shadow-2xs" : "text-stone-500 hover:text-stone-800"
             }`}
           >
             <Upload className="h-3.5 w-3.5" />
@@ -332,9 +340,9 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           <div className="bg-stone-950 text-white rounded-2xl w-full max-w-lg border border-stone-800 shadow-2xl flex flex-col justify-between overflow-hidden overflow-y-auto max-h-[90vh]">
             
             {/* Title / Close */}
-            <div className="bg-stone-900/80 px-5 py-3 border-b border-stone-850 flex items-center justify-between">
+            <div className="bg-stone-900/80 px-5 py-3 border-b border-stone-800 flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <span className="text-xl">{runningApp.icon}</span>
+                <span className="text-[10px] font-mono font-black px-2 py-1 rounded bg-[#155EEF] text-white">{runningApp.icon}</span>
                 <div>
                   <h4 className="font-bold text-xs text-white">{runningApp.name}</h4>
                   <span className="text-[9px] font-mono text-stone-400">Developer: {runningApp.developer}</span>
@@ -359,9 +367,9 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
               {runningApp.codeSource === "GAME_APP_V1" && sandboxValue && (
                 <div className="bg-stone-900 p-3 rounded-lg border border-stone-800 text-center space-y-2 mt-4 font-sans">
                   <div className="flex items-center justify-around text-xs font-bold">
-                    <span>🏎️ SPEED: 120 Kph</span>
-                    <span className="text-yellow-400">🔥 SCORE: {sandboxValue.score} pts</span>
-                    <span className="text-red-500">❤️ LIVES: {sandboxValue.lives}</span>
+                    <span>SPEED: 120 Kph</span>
+                    <span className="text-yellow-400">SCORE: {sandboxValue.score} pts</span>
+                    <span className="text-red-500">LIVES: {sandboxValue.lives}</span>
                   </div>
                   
                   {sandboxValue.lives > 0 ? (
@@ -369,34 +377,34 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                       <button
                         onClick={() => {
                           setSandboxValue((v: any) => ({ ...v, score: v.score + 20 }));
-                          setSandboxLog(prev => [...prev, "🏎️ Steered left! Overtook boda boda. +20 points."]);
+                          setSandboxLog(prev => [...prev, "Steered left! Overtook boda boda. +20 points."]);
                         }}
                         className="bg-red-700 text-white text-xs px-3 py-1 rounded hover:bg-red-800 font-bold uppercase"
                       >
-                        ← Turn Left
+                        Turn Left
                       </button>
                       <button
                         onClick={() => {
                           setSandboxValue((v: any) => ({ ...v, score: v.score + 30 }));
-                          setSandboxLog(prev => [...prev, "🏎️ Excelerated! Cleared Bungoma Highway, +30 points."]);
+                          setSandboxLog(prev => [...prev, "Accelerated! Cleared Bungoma Highway, +30 points."]);
                         }}
                         className="bg-red-700 text-white text-xs px-3 py-1 rounded hover:bg-red-800 font-bold uppercase"
                       >
-                        Steer Right →
+                        Steer Right
                       </button>
                       <button
                         onClick={() => {
                           setSandboxValue((v: any) => ({ ...v, lives: v.lives - 1 }));
-                          setSandboxLog(prev => [...prev, "💥 Collision! Hit pothole! Lost 1 life."]);
+                          setSandboxLog(prev => [...prev, "Collision! Hit pothole! Lost 1 life."]);
                         }}
-                        className="bg-stone-800 text-stone-400 text-xs px-3 py-1 rounded hover:bg-stone-750 font-bold"
+                        className="bg-stone-800 text-stone-400 text-xs px-3 py-1 rounded hover:bg-stone-700 font-bold"
                       >
-                        Brake! ⚠️
+                        Brake
                       </button>
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      <p className="text-xs font-bold text-red-500">❌ GAME OVER! Final Score: {sandboxValue.score} Points.</p>
+                      <p className="text-xs font-bold text-red-500">GAME OVER! Final Score: {sandboxValue.score} Points.</p>
                       <button
                         onClick={() => {
                           setSandboxValue({ score: 0, lives: 3 });
@@ -414,7 +422,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
 
             {/* Input logic */}
             {runningApp.codeSource !== "GAME_APP_V1" && (
-              <form onSubmit={handleSandboxAction} className="bg-stone-900 border-t border-stone-850 p-3 flex gap-2">
+              <form onSubmit={handleSandboxAction} className="bg-stone-900 border-t border-stone-800 p-3 flex gap-2">
                 <input
                   type="text"
                   required
@@ -439,9 +447,9 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
       {checkoutApp && (
         <div id="mpesa-checkout-modal" className="fixed inset-0 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl relative border border-stone-200">
-            <span className="text-3xl block mb-2">{checkoutApp.icon}</span>
+            <span className="inline-block text-xs font-mono font-black px-2.5 py-1 rounded-lg bg-blue-50 text-[#155EEF] mb-2">{checkoutApp.icon}</span>
             <h4 className="font-display font-bold text-base text-stone-900">Unlock App: {checkoutApp.name}</h4>
-            <p className="text-xs text-stone-500 mt-1">Unlock cost: <strong className="text-stone-850 font-bold">KSh {checkoutApp.price}</strong>. One-time payment, direct download.</p>
+            <p className="text-xs text-stone-500 mt-1">Unlock cost: <strong className="text-stone-800 font-bold">KSh {checkoutApp.price}</strong>. One-time payment, direct download.</p>
             
             <div className="my-5 space-y-3 text-left">
               <label className="text-xs font-semibold text-stone-700 block text-center">Enter Safaricom M-Pesa Phone Number</label>
@@ -451,7 +459,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                 placeholder="e.g. 0712345678"
                 value={mpesaPhone}
                 onChange={(e) => setMpesaPhone(e.target.value)}
-                className="w-full text-center rounded-xl border border-stone-250 bg-white p-2.5 font-bold outline-none text-stone-850 focus:border-red-750 text-xs"
+                className="w-full text-center rounded-xl border border-stone-200 bg-white p-2.5 font-bold outline-none text-stone-800 focus:border-red-700 text-xs"
               />
             </div>
 
@@ -506,7 +514,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                   </span>
 
                   <div>
-                    <span className="text-3xl block mb-2">{a.icon}</span>
+                    <span className="inline-block text-[10px] font-mono font-black px-2 py-1 rounded-md bg-[#EFF6FF] text-[#155EEF] border border-blue-200 mb-2">{a.icon}</span>
                     <h3 className="font-display text-base font-extrabold text-stone-900 group-hover:text-red-700">{a.name}</h3>
                     <p className="text-[10px] text-stone-400 font-mono mt-0.5">Contributor Node: {a.developer}</p>
                     <p className="text-xs text-stone-500 mt-2.5 leading-relaxed font-sans">{a.description}</p>
@@ -526,8 +534,8 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
 
                     <div className="flex gap-1.5 items-center">
                       {!a.isApproved ? (
-                        <span className="bg-amber-55 text-amber-800 text-[10px] font-sans font-bold uppercase py-1 px-2.5 border border-amber-200 rounded-lg">
-                          ⌛ Unapproved
+                        <span className="bg-amber-50 text-amber-800 text-[10px] font-sans font-bold uppercase py-1 px-2.5 border border-amber-200 rounded-lg">
+                          Pending Approval
                         </span>
                       ) : isInstalled ? (
                         <div className="flex gap-1 items-center">
@@ -550,9 +558,9 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                       ) : (
                         <button
                           onClick={() => startMpesaUnlock(a)}
-                          className="bg-red-750 hover:bg-red-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 active:scale-95 shadow-2xs"
+                          className="bg-red-700 hover:bg-red-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 active:scale-95 shadow-2xs"
                         >
-                          <ShoppingCart className="h-3.5 w-3.5 text-red-300" />
+                          <ShoppingCart className="h-3.5 w-3.5 text-red-200" />
                           <span>Get App</span>
                         </button>
                       )}
@@ -570,16 +578,16 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           {apps.filter(a => a.installStatus === "installed").length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {apps.filter(a => a.installStatus === "installed").map((a) => (
-                <div key={a.id} className="bg-white border-2 border-dashed border-stone-250 hover:border-red-500 rounded-2xl p-5 flex flex-col justify-between transition group shadow-2xs">
+                <div key={a.id} className="bg-white border-2 border-dashed border-stone-200 hover:border-red-500 rounded-2xl p-5 flex flex-col justify-between transition group shadow-2xs">
                   <div>
-                    <span className="text-3xl block mb-2">{a.icon}</span>
+                    <span className="inline-block text-[10px] font-mono font-black px-2 py-1 rounded-md bg-[#EFF6FF] text-[#155EEF] border border-blue-200 mb-2">{a.icon}</span>
                     <h3 className="font-display font-extrabold text-sm text-stone-900">{a.name}</h3>
                     <p className="text-[9px] font-mono text-stone-400 mt-1">Local Isolated Package: com.zion.store.{a.codeSource.toLowerCase()}</p>
                     <p className="text-xs text-stone-500 mt-2.5 font-sans leading-relaxed">{a.description}</p>
                   </div>
 
                   <div className="border-t border-stone-100 pt-3 mt-5 flex items-center justify-between">
-                    <span className="text-[10px] font-mono text-emerald-700 font-bold bg-emerald-50 rounded px-2 py-0.5 border border-emerald-100">💻 ACTIVE IN CACHE</span>
+                    <span className="text-[10px] font-mono text-emerald-700 font-bold bg-emerald-50 rounded px-2 py-0.5 border border-emerald-100">ACTIVE IN CACHE</span>
                     
                     <div className="flex gap-2">
                       <button
@@ -603,7 +611,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
             </div>
           ) : (
             <div className="text-center py-12 bg-stone-50 border-2 border-dashed border-stone-200 rounded-2xl max-w-lg mx-auto">
-              <Smartphone className="h-10 w-10 text-stone-400 mx-auto animate-bounce mb-3" />
+              <Smartphone className="h-10 w-10 text-stone-400 mx-auto mb-3" />
               <h4 className="font-display font-extrabold text-sm text-stone-700">Sandbox Drive is Empty</h4>
               <p className="text-xs text-stone-500 max-w-xs mx-auto leading-relaxed mt-1">
                 Go to the App Store catalog Grid and install direct utilities. Running apps here operates strictly inside IndexedDB storage and never clutter your physical home panel screen.
@@ -624,14 +632,14 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
           <form onSubmit={handleUploadApp} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-xs font-bold text-stone-700 block text-left">App Icon Selection</label>
-                <div className="flex gap-2 flex-wrap bg-white rounded-lg p-2.5 border border-stone-250">
-                  {emojiIcons.map((ico) => (
+                <label className="text-xs font-bold text-stone-700 block text-left">App Badge Code</label>
+                <div className="flex gap-1.5 flex-wrap bg-white rounded-lg p-2.5 border border-stone-200">
+                  {badgeCodes.map((ico) => (
                     <button
                       key={ico}
                       type="button"
                       onClick={() => setNewAppIcon(ico)}
-                      className={`text-base p-1.5 rounded transition hover:bg-stone-100 ${newAppIcon === ico ? "bg-red-50 border border-red-300 scale-110" : ""}`}
+                      className={`text-[10px] font-mono font-bold px-2 py-1 rounded transition hover:bg-stone-100 ${newAppIcon === ico ? "bg-[#EFF6FF] text-[#155EEF] border border-blue-300" : "text-stone-600"}`}
                     >
                       {ico}
                     </button>
@@ -644,7 +652,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                 <select
                   value={newAppCategory}
                   onChange={(e) => setNewAppCategory(e.target.value as ZionApp["category"])}
-                  className="w-full text-xs bg-white border border-stone-250 p-2.5 rounded-lg cursor-pointer outline-none focus:border-red-700"
+                  className="w-full text-xs bg-white border border-stone-200 p-2.5 rounded-lg cursor-pointer outline-none focus:border-red-700"
                 >
                   <option value="Utilities">Utilities & Tools</option>
                   <option value="Games">Games & Leisure</option>
@@ -664,7 +672,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                   placeholder="e.g. Bungoma Boda Dispatcher"
                   value={newAppName}
                   onChange={(e) => setNewAppName(e.target.value)}
-                  className="w-full rounded-xl border border-stone-250 bg-white p-2 text-xs outline-none text-stone-850 focus:border-red-700 font-sans"
+                  className="w-full rounded-xl border border-stone-200 bg-white p-2 text-xs outline-none text-stone-800 focus:border-red-700 font-sans"
                 />
               </div>
 
@@ -678,7 +686,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                   placeholder="KES"
                   value={newAppPrice}
                   onChange={(e) => setNewAppPrice(Number(e.target.value))}
-                  className="w-full rounded-xl border border-stone-250 bg-white p-2 text-xs outline-none text-stone-850 focus:border-red-700 font-bold font-mono"
+                  className="w-full rounded-xl border border-stone-200 bg-white p-2 text-xs outline-none text-stone-800 focus:border-red-700 font-bold font-mono"
                 />
               </div>
             </div>
@@ -691,7 +699,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                 placeholder="Give details about your app's main utilities, local cache targets, and operational guidance..."
                 value={newAppDesc}
                 onChange={(e) => setNewAppDesc(e.target.value)}
-                className="w-full rounded-xl border border-stone-250 bg-white p-2.5 text-xs outline-none text-stone-850 focus:border-red-700 font-sans"
+                className="w-full rounded-xl border border-stone-200 bg-white p-2.5 text-xs outline-none text-stone-800 focus:border-red-700 font-sans"
               />
             </div>
 
@@ -702,7 +710,7 @@ export default function ZionStore({ currentUser, onLogIn }: ZionStoreProps) {
                 placeholder="PROMPT CODE e.g. CONSTANT_INDEX = 12 // Runs inside isolated IndexedDB node sandbox"
                 value={newAppCode}
                 onChange={(e) => setNewAppCode(e.target.value)}
-                className="w-full rounded-xl border border-stone-250 bg-white p-2 text-xs outline-none text-stone-850 focus:border-red-700 font-mono"
+                className="w-full rounded-xl border border-stone-200 bg-white p-2 text-xs outline-none text-stone-800 focus:border-red-700 font-mono"
               />
             </div>
 

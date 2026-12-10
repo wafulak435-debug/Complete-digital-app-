@@ -90,7 +90,7 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
               </p>
 
               {/* Boxed Target Specification Indicator */}
-              <div className="p-3 bg-slate-950 border border-slate-850 rounded-xl space-y-1">
+              <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
                 <span className="text-[9px] uppercase font-mono text-slate-500 font-bold tracking-wider block">
                   Target {itemType === "book" ? "Ebook Publication" : "Workspace Document"}
                 </span>
@@ -120,7 +120,7 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
               <button
                 type="button"
                 onClick={onCancel}
-                className="flex-1 bg-slate-900 border border-slate-800 text-slate-350 hover:bg-slate-850 hover:text-white px-4 py-2.5 rounded-xl text-xs font-bold transition duration-150 cursor-pointer text-center"
+                className="flex-1 bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white px-4 py-2.5 rounded-xl text-xs font-bold transition duration-150 cursor-pointer text-center"
               >
                 {cancelText}
               </button>
@@ -134,8 +134,8 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
                 }}
                 className={`flex-1 flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-150 ${
                   isConfirmedPhrase
-                    ? "bg-gradient-to-r from-red-650 to-rose-700 text-white hover:brightness-110 shadow-lg shadow-red-950/40 cursor-pointer"
-                    : "bg-slate-850 text-slate-600 border border-slate-800 cursor-not-allowed"
+                    ? "bg-gradient-to-r from-red-600 to-rose-700 text-white hover:brightness-110 shadow-lg shadow-red-950/40 cursor-pointer"
+                    : "bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed"
                 }`}
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" />

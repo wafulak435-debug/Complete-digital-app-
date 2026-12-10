@@ -4,7 +4,8 @@ import {
   Smartphone, Search, X, Minimize2, Maximize2, RefreshCw, 
   Calculator, BookOpen, Compass, Shield, Grid, HelpCircle,
   FileText, Calendar, Plus, Trash2, CheckSquare, Play, Sparkles,
-  Pin, Folder, Activity, Volume2, VolumeX, Battery, BatteryCharging, GripVertical, History
+  Pin, Folder, Activity, Volume2, VolumeX, Battery, BatteryCharging, GripVertical, History,
+  Globe, Save, Send, MessageSquare, Lightbulb, Check, ChevronLeft, Zap
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from "recharts";
 import GoogleSimView from "./GoogleSimView";
@@ -54,7 +55,7 @@ const apps: PhoneApp[] = [
     name: "Google Web Browser",
     category: "Scholary",
     icon: <Compass className="h-6 w-6" />,
-    color: "bg-indigo-100 hover:bg-indigo-200 border-indigo-300 text-indigo-705 text-indigo-700",
+    color: "bg-indigo-100 hover:bg-indigo-200 border-indigo-300 text-indigo-700",
     description: "Explore the global web index. Browse Google Search, view visual matches, and open secure educational portals."
   },
   {
@@ -62,7 +63,7 @@ const apps: PhoneApp[] = [
     name: "Academic Books Store",
     category: "Scholary",
     icon: <BookOpen className="h-6 w-6" />,
-    color: "bg-red-100 hover:bg-red-200 border-red-300 text-red-750",
+    color: "bg-red-100 hover:bg-red-200 border-red-300 text-red-700",
     description: "Browse and study premium books, leadership books and technical manuals.",
     embedUrl: "store"
   },
@@ -107,7 +108,7 @@ const apps: PhoneApp[] = [
     name: "Gmail Console Client",
     category: "Utilities",
     icon: <Compass className="h-6 w-6" />,
-    color: "bg-rose-100 hover:bg-rose-200 border-rose-300 text-rose-750",
+    color: "bg-rose-100 hover:bg-rose-200 border-rose-300 text-rose-700",
     description: "Draft secure professional emails for schools and churches.",
     embedUrl: "gmail"
   },
@@ -125,7 +126,7 @@ const apps: PhoneApp[] = [
     name: "Academic Lexicon",
     category: "Scholary",
     icon: <BookOpen className="h-6 w-6" />,
-    color: "bg-orange-100 hover:bg-orange-200 border-orange-300 text-orange-750",
+    color: "bg-orange-100 hover:bg-orange-200 border-orange-300 text-orange-700",
     description: "A fast, compiled dictionary covering technical terms.",
     embedUrl: "offline-dictionary"
   },
@@ -134,7 +135,7 @@ const apps: PhoneApp[] = [
     name: "YouTube Hub",
     category: "Entertainment",
     icon: <Play className="h-6 w-6" />,
-    color: "bg-red-50 hover:bg-red-105 border-red-200 text-red-650",
+    color: "bg-red-50 hover:bg-red-100 border-red-200 text-red-600",
     description: "Instant sermon streaming, video tutorials and public bulletins.",
     embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ"
   },
@@ -143,7 +144,7 @@ const apps: PhoneApp[] = [
     name: "TikTok Creativity Core",
     category: "Entertainment",
     icon: <Activity className="h-6 w-6" />,
-    color: "bg-neutral-100 hover:bg-neutral-200 border-stone-300 text-stone-850",
+    color: "bg-neutral-100 hover:bg-neutral-200 border-stone-300 text-stone-800",
     description: "Browse education summaries, micro lessons and cultural guides.",
     embedUrl: "https://www.tiktok.com"
   },
@@ -152,7 +153,7 @@ const apps: PhoneApp[] = [
     name: "Wikipedia World Free",
     category: "Scholary",
     icon: <Compass className="h-6 w-6" />,
-    color: "bg-stone-50 hover:bg-stone-100 border-stone-250 text-stone-750",
+    color: "bg-stone-50 hover:bg-stone-100 border-stone-200 text-stone-700",
     description: "The free online encyclopedia for academic resource verification.",
     embedUrl: "https://www.wikipedia.org"
   },
@@ -753,7 +754,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
       <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-stone-200 pb-5">
         <div>
           <h2 className="font-display text-3xl font-black pb-1 flex items-center gap-2">
-            <Smartphone className="h-7 w-7 text-indigo-600 animate-pulse" />
+            <Smartphone className="h-7 w-7 text-indigo-600" />
             <span>Home <span className="text-indigo-600">Launcher</span></span>
           </h2>
           <p className="text-xs text-neutral-500 font-medium">
@@ -775,7 +776,8 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     : "text-stone-600 hover:text-stone-900"
                 }`}
               >
-                <span>⚡ Native (Always Recommended)</span>
+                <Zap className="h-3 w-3 shrink-0" />
+                <span>Native (Always Recommended)</span>
               </button>
               <button
                 type="button"
@@ -789,7 +791,8 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     : "text-stone-500 hover:text-stone-800"
                 }`}
               >
-                <span>📱 Simulator</span>
+                <Smartphone className="h-3 w-3 shrink-0" />
+                <span>Simulator</span>
               </button>
             </div>
             <p className="text-[10px] text-stone-500 italic">
@@ -826,7 +829,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
               <button
                 type="button"
                 onClick={() => handleAddNewSearch(searchQuery)}
-                className="px-1.5 py-1 text-[9px] font-black text-indigo-600 bg-indigo-50 hover:bg-indigo-100 hover:text-indigo-755 border border-indigo-150 rounded-lg transition shrink-0 cursor-pointer"
+                className="px-1.5 py-1 text-[9px] font-black text-indigo-600 bg-indigo-50 hover:bg-indigo-100 hover:text-indigo-700 border border-indigo-200 rounded-lg transition shrink-0 cursor-pointer"
                 title="Save search to history"
               >
                 Save
@@ -897,10 +900,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
 
             {/* RECENT SEARCHES PANEL */}
             {recentSearches.length > 0 && (
-              <div className="bg-white border border-stone-150 p-3 rounded-xl space-y-2 shadow-xs">
+              <div className="bg-white border border-stone-200 p-3 rounded-xl space-y-2 shadow-xs">
                 <div className="flex items-center justify-between pointer-events-auto">
                   <span className="text-[9px] font-black text-stone-600 uppercase tracking-widest flex items-center gap-1 font-sans">
-                    <History className="h-3 w-3 text-stone-500 animate-spin-reverse" />
+                    <History className="h-3 w-3 text-stone-500" />
                     <span>Recent Searches</span>
                   </span>
                   <button
@@ -925,7 +928,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                       className={`px-2 py-1 rounded-lg border text-[10px] font-semibold flex items-center space-x-1.5 transition active:scale-95 cursor-pointer max-w-full ${
                         searchQuery.toLowerCase() === query.toLowerCase()
                           ? "border-indigo-200 bg-indigo-50 text-indigo-700 font-bold"
-                          : "border-stone-150 bg-stone-50/50 hover:bg-stone-50 text-stone-600"
+                          : "border-stone-200 bg-stone-50/50 hover:bg-stone-50 text-stone-600"
                       }`}
                       title={`Jump back to search: "${query}"`}
                     >
@@ -941,10 +944,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
               <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest font-mono">
                 {drawerTab === "all" ? `Installed Sandbox Apps (${filteredApps.length})` : "Automated Folders"}
               </span>
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
+              <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </div>
 
             {drawerTab === "all" ? (
@@ -959,7 +959,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     className={`p-3.5 rounded-xl border flex items-start space-x-3 transition-all cursor-pointer text-left relative group ${
                       activeAppId === app.id
                         ? "border-indigo-500 bg-indigo-600 text-white shadow-md transform translate-x-1"
-                        : "border-stone-150 bg-white hover:bg-slate-50 text-slate-805"
+                        : "border-stone-200 bg-white hover:bg-slate-50 text-slate-800"
                     }`}
                   >
                     <div className={`p-2 rounded-lg shrink-0 ${app.color}`}>
@@ -1003,7 +1003,6 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     <div 
                       key={folderName} 
                       className="border border-stone-200 bg-white rounded-xl overflow-hidden transition-all duration-200"
-                      style={{ borderLeft: `4px solid ${customization.color}` }}
                     >
                       <button
                         type="button"
@@ -1031,7 +1030,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                             <Sparkles className="h-3.5 w-3.5" style={{ color: customization.color }} />
                           </button>
                           <span className="text-[10px] text-stone-400 font-mono">
-                            {isExpanded ? "Collapse ▲" : "Expand ▼"}
+                            {isExpanded ? "Collapse" : "Expand"}
                           </span>
                         </div>
                       </button>
@@ -1056,7 +1055,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                                   className={`p-2.5 rounded-lg border text-left flex items-start space-x-2 transition cursor-pointer relative group ${
                                     activeAppId === app.id
                                       ? "border-indigo-500 bg-indigo-600 text-white shadow-xs"
-                                      : "border-stone-100 bg-white hover:bg-slate-50 text-slate-805"
+                                      : "border-stone-100 bg-white hover:bg-slate-50 text-slate-800"
                                   }`}
                                 >
                                   <div className={`p-1 rounded text-xs shrink-0 ${app.color}`}>
@@ -1065,7 +1064,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                                   <div className="truncate min-w-0 flex-grow pr-5">
                                     <strong className="text-[11px] font-bold block truncate">{app.name}</strong>
                                     <span className={`text-[9px] block truncate leading-normal ${
-                                      activeAppId === app.id ? "text-indigo-150" : "text-stone-400"
+                                      activeAppId === app.id ? "text-indigo-100" : "text-stone-400"
                                     }`}>
                                       {app.description}
                                     </span>
@@ -1100,7 +1099,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
 
           <div className="pt-4 border-t border-stone-200 mt-4 space-y-4">
             {/* System Status Controls Widget */}
-            <div className="bg-stone-50 border border-stone-150 p-3 rounded-xl space-y-3">
+            <div className="bg-stone-50 border border-stone-200 p-3 rounded-xl space-y-3">
               <span className="text-[9px] font-extrabold text-stone-500 uppercase tracking-wider block font-mono">
                 System Status & Volume Controls
               </span>
@@ -1109,14 +1108,14 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
               <div className="flex items-center justify-between text-xs font-semibold text-stone-700 font-sans">
                 <div className="flex items-center space-x-2">
                   {isCharging ? (
-                    <BatteryCharging className="h-4 w-4 text-emerald-500 animate-pulse" />
+                    <BatteryCharging className="h-4 w-4 text-emerald-500" />
                   ) : (
-                    <Battery className={`h-4 w-4 ${batteryLevel < 20 ? "text-rose-500 animate-bounce" : "text-stone-500"}`} />
+                    <Battery className={`h-4 w-4 ${batteryLevel < 20 ? "text-rose-500" : "text-stone-500"}`} />
                   )}
                   <span>Device Battery</span>
                 </div>
                 <div className="flex items-center space-x-1.5 font-mono text-[11.5px] bg-stone-200/50 px-2 py-0.5 rounded-md">
-                  <span className={batteryLevel < 20 ? "text-rose-600 font-extrabold animate-pulse" : "text-stone-700 font-bold"}>
+                  <span className={batteryLevel < 20 ? "text-rose-600 font-extrabold" : "text-stone-700 font-bold"}>
                     {batteryLevel}%
                   </span>
                   {isCharging && (
@@ -1129,7 +1128,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
 
               {/* Volume Slider Control */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-semibold text-stone-750">
+                <div className="flex items-center justify-between text-xs font-semibold text-stone-700">
                   <span className="flex items-center gap-1.5 font-sans">
                     {volume === 0 ? (
                       <VolumeX className="h-4 w-4 text-rose-500" />
@@ -1138,7 +1137,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     )}
                     <span>Launcher Volume</span>
                   </span>
-                  <span className="font-mono text-xs text-indigo-650 bg-indigo-50 px-1.5 py-0.5 rounded-md font-bold">
+                  <span className="font-mono text-xs text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md font-bold">
                     {volume}%
                   </span>
                 </div>
@@ -1156,7 +1155,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
             </div>
 
             <p className="text-[9.5px] font-mono text-stone-400 leading-normal font-sans text-center">
-              ⚡ Wafula OS Launcher engine is fully configured. App switching requires zero memory reload.
+              Wafula OS Launcher engine is fully configured. App switching requires zero memory reload.
             </p>
           </div>
         </div>
@@ -1168,7 +1167,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
           <div className="flex justify-between items-center text-[#94a3b8] font-mono text-[10px] px-2 pb-3 border-b border-stone-800">
             <div className="flex items-center space-x-1">
               <span className="font-bold">Wafula OS v2.1</span>
-              <span className="bg-emerald-500/20 text-emerald-400 px-1 py-0.5 rounded text-[8px] font-bold">● ONLINE</span>
+              <span className="inline-flex items-center gap-1 bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded text-[8px] font-bold">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 inline-block" />
+                <span>ONLINE</span>
+              </span>
             </div>
             <div>
               <span>4G / Wi-Fi Active</span>
@@ -1198,7 +1200,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 <div className="flex-grow flex flex-col justify-center">
                   {pinnedAppIds.length === 0 ? (
                     <div className="border border-dashed border-slate-800 rounded-2xl p-6 text-center text-stone-500 max-w-xs mx-auto">
-                      <Pin className="h-5 w-5 mx-auto text-stone-600 mb-1.5 animate-pulse" />
+                      <Pin className="h-5 w-5 mx-auto text-stone-600 mb-1.5" />
                       <p className="text-[10px] uppercase font-bold tracking-wider text-stone-400">No Pinned or Favorite Apps</p>
                       <p className="text-[9.5px] mt-1 text-stone-500 leading-normal font-sans">
                         Hover over any application card in the left index list and tap the pin button to display permanent dashboard tiles.
@@ -1206,14 +1208,14 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     </div>
                   ) : (
                     <div className="space-y-2.5 max-w-md mx-auto w-full">
-                      <div className="flex items-center justify-between border-b border-slate-850 pb-1.5">
+                      <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
                         <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest font-mono flex items-center gap-1.5">
                           <Pin className="h-3 w-3 fill-indigo-400" />
                           <span>Pinned & Favorite Applications</span>
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-indigo-400/80 animate-pulse bg-indigo-950/40 border border-indigo-900/45 px-2 py-0.5 rounded font-mono text-[8px] uppercase tracking-wider">
-                            ↕ Drag Tiles to Reorder
+                          <span className="text-[10px] text-indigo-400/80 bg-indigo-950/40 border border-indigo-900/50 px-2 py-0.5 rounded font-mono text-[8px] uppercase tracking-wider">
+                            Drag Tiles to Reorder
                           </span>
                           <span className="text-[9px] font-mono text-slate-500">({pinnedAppIds.length} Active)</span>
                         </div>
@@ -1279,11 +1281,11 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 </div>
 
                 {/* WEEKLY CATEGORY INGESTION METRICS (RECHARTS WIDGET) */}
-                <div className="bg-slate-900 border border-slate-850 rounded-xl p-4 max-w-md mx-auto w-full space-y-3 shadow-md">
-                  <div className="flex items-center justify-between border-b border-slate-850 pb-1.5 pointer-events-auto">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 max-w-md mx-auto w-full space-y-3 shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 pointer-events-auto">
                     <div className="flex items-center space-x-2">
                       <div className="p-1 rounded-md bg-emerald-500/10 text-emerald-400">
-                        <Activity className="h-4 w-4 animate-pulse" />
+                        <Activity className="h-4 w-4" />
                       </div>
                       <div>
                         <strong className="text-xs font-bold text-slate-200 block">Weekly Study Distribution</strong>
@@ -1334,9 +1336,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                   </div>
                   
                   {/* Legend guide & Simulation controller */}
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-850/50">
-                    <span className="text-[8.5px] text-slate-500 font-sans">
-                      💡 Runs while sandbox windows are interactive.
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-800/50">
+                    <span className="text-[8.5px] text-slate-500 font-sans inline-flex items-center gap-1">
+                      <Lightbulb className="h-3 w-3 text-amber-400 shrink-0" />
+                      <span>Runs while sandbox windows are interactive.</span>
                     </span>
                     <button 
                       type="button" 
@@ -1357,8 +1360,8 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 </div>
 
                 {/* SMART FOLDER CONTENT METRICS (RECHARTS WIDGET) */}
-                <div className="bg-slate-900 border border-slate-850 rounded-xl p-4 max-w-md mx-auto w-full space-y-3 shadow-md">
-                  <div className="flex items-center justify-between border-b border-slate-850 pb-1.5 pointer-events-auto">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 max-w-md mx-auto w-full space-y-3 shadow-md">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 pointer-events-auto">
                     <div className="flex items-center space-x-2">
                       <div className="p-1 rounded-md bg-indigo-500/10 text-indigo-400">
                         <Grid className="h-4 w-4" />
@@ -1412,9 +1415,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     </ResponsiveContainer>
                   </div>
                   
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-850/50">
-                    <span className="text-[8.5px] text-slate-500 font-sans">
-                      💡 Long-press folder headers or click the config gear to edit colors.
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-800/50">
+                    <span className="text-[8.5px] text-slate-500 font-sans inline-flex items-center gap-1">
+                      <Lightbulb className="h-3 w-3 text-amber-400 shrink-0" />
+                      <span>Long-press folder headers or click the config gear to edit colors.</span>
                     </span>
                     <span className="text-[9px] font-mono text-slate-400">
                       Total: {apps.length} Apps
@@ -1423,9 +1427,9 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 </div>
 
                 {/* Dashboard Smart Info Widget */}
-                <div className="bg-slate-900 border border-slate-850 rounded-xl p-3 flex items-center justify-between gap-4 max-w-md mx-auto w-full">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-4 max-w-md mx-auto w-full">
                   <div className="flex items-center space-x-2">
-                    <span className="text-xs">📚</span>
+                    <BookOpen className="h-4 w-4 text-indigo-400 shrink-0" />
                     <div>
                       <strong className="text-[10px] text-slate-300 block font-sans">Digital Study Resource Quick Bar</strong>
                       <span className="text-[9px] text-slate-500 block leading-tight font-sans">Fast, zero-load access to educational media in Bungoma.</span>
@@ -1444,7 +1448,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {/* Simulated App Bar Header */}
                 <div className="flex justify-between items-center bg-slate-900 border-b border-slate-800 p-3 rounded-lg mb-3 w-full">
                   <div className="flex items-center space-x-2 min-w-0">
-                    <span className="text-sm shrink-0">📱</span>
+                    <Smartphone className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
                     <strong className="text-xs uppercase font-mono tracking-wider font-extrabold text-indigo-300 truncate">
                       {apps.find((a) => a.id === activeAppId)?.name}
                     </strong>
@@ -1474,7 +1478,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     <button
                       type="button"
                       onClick={() => setActiveAppId(null)}
-                      className="p-1 rounded bg-slate-850 text-slate-400 hover:text-white transition cursor-pointer"
+                      className="p-1 rounded bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
                       title="Close Application"
                     >
                       <X className="h-4 w-4" />
@@ -1485,7 +1489,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {/* APP: STORE INTEGRATION */}
                 {activeAppId === "store" && (
                   <div className="flex-grow flex flex-col space-y-3 h-full overflow-y-auto max-h-[420px] pr-1">
-                    <p className="text-[10px] text-stone-350 italic">Centred micro bookstore preview. Select any volume to load full study course:</p>
+                    <p className="text-[10px] text-stone-300 italic">Centred micro bookstore preview. Select any volume to load full study course:</p>
                     <div className="grid grid-cols-2 gap-3 pb-4">
                       {[
                         { id: "b1", title: "Vocational Leadership", author: "Wafula Opara", cover: bookstoreImg, price: "Free" },
@@ -1503,7 +1507,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                           <button
                             type="button"
                             onClick={() => onNavigate && onNavigate("store")}
-                            className="w-full py-1 bg-indigo-650 hover:bg-indigo-700 rounded text-[9px] font-semibold uppercase tracking-wider transition cursor-pointer text-white"
+                            className="w-full py-1 bg-indigo-600 hover:bg-indigo-700 rounded text-[9px] font-semibold uppercase tracking-wider transition cursor-pointer text-white"
                           >
                             Read Now
                           </button>
@@ -1517,8 +1521,11 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {activeAppId === "devotional" && (
                   <div className="flex-grow flex flex-col space-y-3 h-full overflow-y-auto max-h-[420px] pr-1 text-xs">
                     <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
-                      <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest block font-mono">🕊️ DAILY DEVOTION VERSE</span>
-                      <blockquote className="italic text-stone-200 border-l-2 border-amber-400 pl-2.5 font-sans">
+                      <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest flex items-center gap-1.5 font-mono">
+                        <BookOpen className="h-3 w-3 shrink-0" />
+                        <span>DAILY DEVOTION VERSE</span>
+                      </span>
+                      <blockquote className="italic text-stone-200 border border-amber-400/30 bg-amber-950/20 rounded-lg p-2.5 font-sans">
                         "I am crucified with Christ: nevertheless I live; yet not I, but Christ liveth in me: and the life which I now live in the flesh I live by the faith of the Son of God, who loved me, and gave himself for me."
                       </blockquote>
                       <cite className="block text-right text-[10px] font-mono text-stone-400 font-extrabold">— Galatians 2:20 (KJV)</cite>
@@ -1531,9 +1538,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                             key={i}
                             type="button"
                             onClick={() => onNavigate && onNavigate("devotional")}
-                            className="p-1.5 rounded bg-slate-950 border border-slate-800 hover:border-amber-400 text-[10px] text-stone-300 text-left truncate cursor-pointer transition"
+                            className="p-1.5 rounded bg-slate-950 border border-slate-800 hover:border-amber-400 text-[10px] text-stone-300 text-left truncate cursor-pointer transition flex items-center gap-1.5"
                           >
-                            📖 {topic}
+                            <BookOpen className="h-3 w-3 text-amber-400 shrink-0" />
+                            <span className="truncate">{topic}</span>
                           </button>
                         ))}
                       </div>
@@ -1575,7 +1583,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {activeAppId === "companion" && (
                   <div className="flex-grow flex flex-col space-y-3 h-full overflow-y-auto max-h-[420px] pr-1 text-xs">
                     <div className="p-3.5 bg-slate-900 border border-slate-800 rounded-xl text-center space-y-1.5">
-                      <Sparkles className="h-6 w-6 text-amber-300 mx-auto animate-pulse" />
+                      <Sparkles className="h-6 w-6 text-amber-300 mx-auto" />
                       <strong className="block text-[11px] text-white">Smart Offline Assistant</strong>
                       <p className="text-[10px] text-stone-400 leading-normal">
                         Use offline AI to analyze agricultural records, vocabulary lexicon references, and scripture indices immediately.
@@ -1584,9 +1592,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     <button
                       type="button"
                       onClick={() => onNavigate && onNavigate("companion")}
-                      className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 rounded-xl text-[10px] font-bold uppercase tracking-widest text-white transition cursor-pointer"
+                      className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 rounded-xl text-[10px] font-bold uppercase tracking-widest text-white transition cursor-pointer inline-flex items-center justify-center gap-1.5"
                     >
-                      💬 Start Offline AI Chat
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      <span>Start Offline AI Chat</span>
                     </button>
                   </div>
                 )}
@@ -1605,9 +1614,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                     <button
                       type="button"
                       onClick={() => onNavigate && onNavigate("studio")}
-                      className="w-full py-1.5 bg-sky-655 bg-indigo-600 hover:bg-indigo-700 rounded-lg text-[9px] font-extrabold uppercase tracking-widest text-white cursor-pointer"
+                      className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 rounded-lg text-[9px] font-extrabold uppercase tracking-widest text-white cursor-pointer inline-flex items-center justify-center gap-1.5"
                     >
-                      💾 Persist files to Doc Studio
+                      <Save className="h-3.5 w-3.5" />
+                      <span>Persist files to Doc Studio</span>
                     </button>
                   </div>
                 )}
@@ -1616,7 +1626,10 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {activeAppId === "gmail" && (
                   <div className="flex-grow flex flex-col space-y-2.5 h-full overflow-y-auto max-h-[420px] pr-1 text-xs">
                     <div className="bg-slate-900 border border-slate-800 p-3 rounded-xl space-y-2">
-                      <span className="text-[9px] font-black uppercase text-red-400 block font-mono">📨 Compose secure console message</span>
+                      <span className="text-[9px] font-black uppercase text-red-400 flex items-center gap-1 font-mono">
+                        <Send className="h-3 w-3 shrink-0" />
+                        <span>Compose secure console message</span>
+                      </span>
                       <input type="text" placeholder="Recipient (e.g. registry@zion.org)" className="w-full p-2 rounded bg-slate-950 border border-slate-800 text-[10.5px] text-white outline-none" />
                       <textarea placeholder="Message body..." className="w-full p-2 h-16 rounded bg-slate-950 border border-slate-800 text-[10.5px] text-white outline-none" />
                     </div>
@@ -1625,7 +1638,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                       onClick={() => onNavigate && onNavigate("gmail")}
                       className="w-full py-1.5 bg-rose-700 hover:bg-rose-800 rounded-xl text-[9px] font-bold uppercase tracking-wider text-white cursor-pointer"
                     >
-                      🚀 Open Full Sandbox Mail client
+                      Open Full Sandbox Mail Client
                     </button>
                   </div>
                 )}
@@ -1633,14 +1646,14 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {/* APP: SWAHILI TEACHER */}
                 {activeAppId === "language-teacher" && (
                   <div className="flex-grow flex flex-col space-y-2 h-full overflow-y-auto max-h-[420px] pr-1 text-xs">
-                    <span className="text-[9px] font-black uppercase text-emerald-400 block font-mono">🗣️ VOCABULARY DRILL INDEX</span>
+                    <span className="text-[9px] font-black uppercase text-emerald-400 block font-mono">VOCABULARY DRILL INDEX</span>
                     {[
                       { eng: "Welcome", swa: "Karibu" },
                       { eng: "Let us learn", swa: "Tujifunze" },
                       { eng: "Agribusiness", swa: "Biashara ya kilimo" },
                       { eng: "God bless you", swa: "Mungu akubariki" }
                     ].map((vcb, i) => (
-                      <div key={i} className="p-2 bg-slate-900 border border-slate-850 rounded-lg flex justify-between items-center font-sans">
+                      <div key={i} className="p-2 bg-slate-900 border border-slate-800 rounded-lg flex justify-between items-center font-sans">
                         <span className="text-stone-300 font-medium">{vcb.eng}</span>
                         <span className="text-emerald-400 font-extrabold font-mono text-[11px]">{vcb.swa}</span>
                       </div>
@@ -1658,7 +1671,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {/* APP: ACADEMIC LEXICON */}
                 {activeAppId === "offline-dictionary" && (
                   <div className="flex-grow flex flex-col space-y-2.5 h-full overflow-y-auto max-h-[420px] pr-1 text-xs">
-                    <input type="text" placeholder="Search dictionary definitions..." className="w-full p-2 rounded bg-slate-905 border border-slate-800 text-[10.5px] outline-none" />
+                    <input type="text" placeholder="Search dictionary definitions..." className="w-full p-2 rounded bg-slate-900 border border-slate-800 text-[10.5px] outline-none" />
                     <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1 leading-relaxed">
                       <strong className="text-amber-400 text-[10.5px] font-mono">Hermeneutics:</strong>
                       <p className="text-[10px] text-stone-300 font-sans">
@@ -1674,10 +1687,16 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                   return (
                     <div className="flex-grow flex flex-col space-y-2 h-full overflow-hidden">
                       <div className="bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg flex items-center justify-between text-[10px] font-mono text-indigo-300">
-                        <span className="truncate">🌐 {item?.embedUrl}</span>
-                        <span className="text-emerald-400 font-extrabold select-none shrink-0">✓ IN-APP SANDBOX</span>
+                        <span className="truncate inline-flex items-center gap-1.5">
+                          <Globe className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{item?.embedUrl}</span>
+                        </span>
+                        <span className="text-emerald-400 font-extrabold select-none shrink-0 inline-flex items-center gap-1">
+                          <Check className="h-3 w-3" />
+                          <span>IN-APP SANDBOX</span>
+                        </span>
                       </div>
-                      <div className="border border-slate-800 rounded-xl overflow-hidden bg-white text-slate-850 flex-grow min-h-[290px] relative">
+                      <div className="border border-slate-800 rounded-xl overflow-hidden bg-white text-slate-800 flex-grow min-h-[290px] relative">
                         {/* Interactive local custom browser simulation to avoid X-Frame restrictions */}
                         <iframe 
                           src={item?.embedUrl} 
@@ -1705,12 +1724,12 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                           onClick={() => handleCalcClick(char)}
                           className={`py-3.5 rounded-lg font-mono font-bold text-xs cursor-pointer transition ${
                             char === "=" 
-                              ? "bg-indigo-650 hover:bg-indigo-700 text-white"
+                              ? "bg-indigo-600 hover:bg-indigo-700 text-white"
                               : char === "C"
                               ? "bg-rose-900 hover:bg-rose-950 text-rose-300"
                               : ["+", "-", "*", "/"].includes(char)
-                              ? "bg-slate-800 hover:bg-slate-850 text-indigo-400 font-extrabold"
-                              : "bg-stone-800 hover:bg-stone-850 text-white"
+                              ? "bg-slate-800 hover:bg-slate-700 text-indigo-400 font-extrabold"
+                              : "bg-stone-800 hover:bg-stone-700 text-white"
                           }`}
                         >
                           {char}
@@ -1744,7 +1763,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                         <p className="text-xs text-stone-500 italic text-center py-6">Your notepad is currently empty. Make local drafts of notes instantly.</p>
                       ) : (
                         notes.map((note, idx) => (
-                          <div key={idx} className="p-3 bg-slate-900 border border-slate-850 rounded-lg flex justify-between items-start">
+                          <div key={idx} className="p-3 bg-slate-900 border border-slate-800 rounded-lg flex justify-between items-start">
                             <span className="text-xs text-stone-300 pr-2 leading-relaxed">{note}</span>
                             <button
                               type="button"
@@ -1784,7 +1803,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                         <p className="text-xs text-stone-500 italic text-center py-6">All planned operations completed! Put checklist items above.</p>
                       ) : (
                         tasks.map((task) => (
-                          <div key={task.id} className="p-2.5 bg-slate-900 rounded-lg border border-slate-850 flex items-center justify-between">
+                          <div key={task.id} className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex items-center justify-between">
                             <div className="flex items-center space-x-2 truncate">
                               <input
                                 type="checkbox"
@@ -1814,16 +1833,19 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                 {activeAppId === "browser" && (
                   <div className="flex-grow flex flex-col space-y-2 h-full overflow-y-auto max-h-[420px] pr-1">
                     <div className="bg-slate-900 border border-slate-800 px-3 p-1.5 rounded-lg flex items-center justify-between text-[10px] font-mono text-indigo-300">
-                      <span className="truncate">🌐 {browserUrl}</span>
+                      <span className="truncate inline-flex items-center gap-1.5">
+                        <Globe className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{browserUrl}</span>
+                      </span>
                       <button 
                         type="button"
                         onClick={() => setBrowserUrl("https://www.google.com")}
-                        className="text-emerald-450 hover:text-emerald-350 cursor-pointer text-[9.5px] font-bold uppercase tracking-wider bg-slate-950 px-2 py-0.5 rounded border border-slate-800"
+                        className="text-emerald-400 hover:text-emerald-300 cursor-pointer text-[9.5px] font-bold uppercase tracking-wider bg-slate-950 px-2 py-0.5 rounded border border-slate-800 shrink-0"
                       >
                         Home
                       </button>
                     </div>
-                    <div className="border border-slate-800 rounded-xl overflow-hidden bg-white text-slate-850 flex-grow min-h-[350px] relative">
+                    <div className="border border-slate-800 rounded-xl overflow-hidden bg-white text-slate-800 flex-grow min-h-[350px] relative">
                       {browserUrl.startsWith("https://www.google.com") ? (
                         <GoogleSimView 
                           iframeUrl={browserUrl} 
@@ -1848,17 +1870,21 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
           </div>
 
           {/* Navigation Bar Button Emulators */}
-          <div className="flex justify-around items-center pt-3 text-[#94a3b8] border-t border-stone-850 mt-3 select-none">
+          <div className="flex justify-around items-center pt-3 text-[#94a3b8] border-t border-stone-800 mt-3 select-none">
             <button
               onClick={() => setActiveAppId(null)}
-              className="p-1 text-xs font-mono font-black text-stone-405 hover:text-white"
+              className="p-1 text-xs font-mono font-black text-stone-400 hover:text-white inline-flex items-center gap-1"
             >
-              ◀ BACK
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>BACK</span>
             </button>
-            <div className="w-10 h-10 border-2 border-stone-750 bg-stone-800 rounded-full flex items-center justify-center cursor-pointer hover:bg-stone-750 active:bg-stone-800" onClick={() => setActiveAppId(null)}>
+            <div className="w-10 h-10 border-2 border-stone-700 bg-stone-800 rounded-full flex items-center justify-center cursor-pointer hover:bg-stone-700 active:bg-stone-800" onClick={() => setActiveAppId(null)}>
               <div className="w-4 h-4 bg-stone-300 rounded" />
             </div>
-            <span className="text-xs font-bold text-slate-550 opacity-40">📱 W-OS</span>
+            <span className="text-xs font-bold text-slate-500 opacity-60 inline-flex items-center gap-1">
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>W-OS</span>
+            </span>
           </div>
 
         </div>
@@ -1871,7 +1897,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 p-5 shadow-2xl space-y-4 text-stone-850"
+            className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 p-5 shadow-2xl space-y-4 text-stone-800"
           >
             <div className="flex items-center justify-between border-b border-stone-100 pb-2">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 font-sans">
@@ -1929,7 +1955,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
                       title={item.label}
                     >
                       {tempFolderColor === item.color && (
-                        <span className="text-white text-[9px] font-black">✓</span>
+                        <Check className="h-3.5 w-3.5 text-white" />
                       )}
                     </button>
                   ))}
@@ -1937,7 +1963,7 @@ export default function HomeApps({ onNavigate }: { onNavigate?: (view: string) =
               </div>
             </div>
 
-            <div className="bg-stone-50 border border-stone-150 rounded-xl p-2.5 flex items-center gap-2">
+            <div className="bg-stone-50 border border-stone-200 rounded-xl p-2.5 flex items-center gap-2">
               <div 
                 className="h-5 w-5 rounded-md flex items-center justify-center shrink-0"
                 style={{ backgroundColor: tempFolderColor }}

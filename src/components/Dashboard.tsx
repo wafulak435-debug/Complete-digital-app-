@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "motion/react";
-import { User, Book, Badge, SavedDocument, MemberUploadRequest, CommunityMessage, UserHistoryRecord, StorageFileItem } from "../types";
+import { User, Book, SavedDocument, MemberUploadRequest, CommunityMessage, UserHistoryRecord, StorageFileItem } from "../types";
 import { BADGES } from "../data";
-import { Trophy, Compass, Star, Bookmark, Calendar, CheckSquare, Zap, Clock, BookOpen, Trash2, ShieldCheck, Download, Eye, Sparkles, Video, CreditCard, History, UploadCloud, FileText, Image as ImageIcon, Loader2, RefreshCw, CheckCircle2, AlertCircle, HardDrive } from "lucide-react";
+import { Trophy, Compass, Star, Bookmark, Calendar, Zap, Clock, BookOpen, Trash2, ShieldCheck, Download, Eye, Video, CreditCard, History, UploadCloud, FileText, Image as ImageIcon, Loader2, RefreshCw, CheckCircle2, AlertCircle, HardDrive } from "lucide-react";
 import { db, auth } from "../lib/firebase";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { handleFirestoreError, OperationType } from "../lib/firestoreUtils";
@@ -97,6 +97,7 @@ export default function Dashboard({
   const [syncFilter, setSyncFilter] = useState<"all" | SyncEventStatus>("all");
   const [offlinePdfCount, setOfflinePdfCount] = useState<number>(0);
   const [isSyncingNow, setIsSyncingNow] = useState<boolean>(false);
+  const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
   const hasLoggedProgressSyncRef = useRef<boolean>(false);
 
   // Synchronize reading progress from Firestore
@@ -206,8 +207,9 @@ export default function Dashboard({
     setStorageStatusMsg(null);
     try {
       const folder = file.type.startsWith("image/") ? "images" : "documents";
-      const result = await uploadUserFile(storageOwnerKey, file, folder);
+      await uploadUserFile(storageOwnerKey, file, folder);
       const updated = await listUserFiles(storageOwnerKey);
+      setUserFiles(updated);
       const backendLabel = "Cloud Firestore storage and verified offline cache";
       setStorageStatusMsg(`Saved "${file.name}" securely in ${backendLabel}.`);
       recordSyncEvent({
@@ -487,10 +489,10 @@ export default function Dashboard({
   if (!currentUser) {
     return (
       <div className="ml-0 mr-auto max-w-5xl px-3 sm:px-5 lg:pl-6 py-16 text-center text-xs text-stone-500">
-        <Trophy className="h-12 w-12 text-red-700 mx-auto mb-4 animate-pulse" />
+        <Trophy className="h-12 w-12 text-red-700 mx-auto mb-4" />
         <h3 className="font-display text-lg font-bold text-stone-900">Sign In Required</h3>
         <p className="max-w-xs mx-auto mt-2">Sign into your Wafula Digital account to load your study statistics, streak, wishlists, and purchase histories.</p>
-        <button onClick={onLogIn} className="mt-4 rounded bg-red-700 hover:bg-red-850 px-4 py-2 text-white font-bold">Authenticate Member</button>
+        <button onClick={onLogIn} className="mt-4 rounded bg-red-700 hover:bg-red-800 px-4 py-2 text-white font-bold">Authenticate Member</button>
       </div>
     );
   }
@@ -578,14 +580,14 @@ export default function Dashboard({
                 We observed <strong>15 minutes of inactivity</strong> on your account. Your active reading session has been paused automatically to optimize study logs.
               </p>
               
-              <div className="rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-250 dark:border-stone-850 p-4">
+              <div className="rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 p-4">
                 <span className="text-[10px] uppercase font-mono font-bold text-stone-400 block mb-1">Session minutes waiting to be logged</span>
                 <strong className="text-2xl font-black font-mono text-zinc-950 dark:text-white text-left block">15 MINUTES</strong>
                 <p className="text-[9px] text-zinc-500 dark:text-zinc-400 font-mono mt-1">This will update your daily completion rate and solidify user statistics.</p>
               </div>
             </div>
 
-            <div className="bg-stone-50 dark:bg-stone-850 border-t border-stone-200 dark:border-stone-805 p-4 flex justify-end gap-2.5">
+            <div className="bg-stone-50 dark:bg-stone-800 border-t border-stone-200 dark:border-stone-800 p-4 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -593,7 +595,7 @@ export default function Dashboard({
                   setInactiveSeconds(0);
                   setHasPrompted(false);
                 }}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 px-4 py-2 text-xs font-bold text-slate-705 dark:text-slate-300 transition"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 transition"
               >
                 Dismiss & Reset
               </button>
@@ -657,7 +659,7 @@ export default function Dashboard({
       >
         
         {/* CARD 1: SERMONS & WORSHIP MEDIA */}
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-850 bg-white dark:bg-stone-900/40 p-4 sm:p-5 text-left flex flex-col justify-between shadow-xs">
+        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/40 p-4 sm:p-5 text-left flex flex-col justify-between shadow-xs">
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 uppercase font-mono font-black text-[9px] px-2.5 py-0.5 rounded tracking-widest inline-flex items-center space-x-1">
@@ -681,8 +683,8 @@ export default function Dashboard({
               </p>
             </div>
 
-            <div className="space-y-1 bg-stone-50 dark:bg-stone-950/40 p-3 rounded-xl border border-stone-150 dark:border-stone-800">
-              <div className="flex justify-between text-[10px] font-mono text-stone-400 dark:text-stone-550">
+            <div className="space-y-1 bg-stone-50 dark:bg-stone-950/40 p-3 rounded-xl border border-stone-200 dark:border-stone-800">
+              <div className="flex justify-between text-[10px] font-mono text-stone-400 dark:text-stone-500">
                 <span>Media Collections</span>
                 <span className="font-bold text-amber-500">Live & On-Demand</span>
               </div>
@@ -701,7 +703,7 @@ export default function Dashboard({
         </div>
 
         {/* CARD 2: DEVOTIONAL BIBLE (Recent Bible Verse with Click-to-Translate) */}
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-850 bg-white dark:bg-stone-900/40 p-5 text-left flex flex-col justify-between shadow-xs">
+        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/40 p-5 text-left flex flex-col justify-between shadow-xs">
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="bg-amber-500/10 text-amber-700 dark:text-amber-400 uppercase font-mono font-black text-[9px] px-2.5 py-0.5 rounded tracking-widest inline-flex items-center space-x-1">
@@ -722,9 +724,9 @@ export default function Dashboard({
               <h4 className="font-display font-black text-xs text-stone-900 dark:text-stone-100 uppercase tracking-tight">Interactive Verse of the Day</h4>
               
               {/* English & Swahili Bible text rendered in side-by-side card with click-to-define active words! */}
-              <div className="mt-2 p-3 rounded-lg bg-stone-50 dark:bg-stone-950/40 border border-stone-150 dark:border-stone-800 space-y-2">
+              <div className="mt-2 p-3 rounded-lg bg-stone-50 dark:bg-stone-950/40 border border-stone-200 dark:border-stone-800 space-y-2">
                 {!showSwahiliBibleVerse ? (
-                  <p className="text-[11px] leading-relaxed text-stone-850 dark:text-stone-200 italic font-medium">
+                  <p className="text-[11px] leading-relaxed text-stone-800 dark:text-stone-200 italic font-medium">
                     {`"Thy word is a lamp unto my feet, and a light unto my path."`.split(" ").map((word, idx) => {
                       const cleanWord = word.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, "");
                       return (
@@ -749,7 +751,7 @@ export default function Dashboard({
                     })}
                   </p>
                 ) : (
-                  <p className="text-[11px] leading-relaxed text-stone-850 dark:text-stone-200 italic font-medium">
+                  <p className="text-[11px] leading-relaxed text-stone-800 dark:text-stone-200 italic font-medium">
                     {`"Neno lako ni taa ya miguu yangu, na mwanga wa njia yangu."`.split(" ").map((word, idx) => {
                       const cleanWord = word.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, "");
                       return (
@@ -782,12 +784,12 @@ export default function Dashboard({
                     onClick={() => setShowSwahiliBibleVerse(!showSwahiliBibleVerse)}
                     className="text-amber-600 dark:text-amber-400 font-extrabold hover:underline cursor-pointer"
                   >
-                    {showSwahiliBibleVerse ? "🇺🇸 English" : "🇰🇪 Kiswahili"}
+                    {showSwahiliBibleVerse ? "English" : "Kiswahili"}
                   </button>
                 </div>
               </div>
               <p className="text-[9.5px] text-stone-400 dark:text-stone-500 mt-1 leading-normal italic text-left">
-                💡 <span className="font-bold text-amber-600 dark:text-amber-400">Contextual Translation:</span> Tap or click on any word in the verse to see its definition instantly.
+                <span className="font-bold text-amber-600 dark:text-amber-400">Contextual Translation:</span> Tap or click on any word in the verse to see its definition instantly.
               </p>
             </div>
           </div>
@@ -803,7 +805,7 @@ export default function Dashboard({
         </div>
 
         {/* CARD 3: OFFLINE DICTIONARY (Quick Search & Instant Lookup) */}
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-850 bg-white dark:bg-stone-900/40 p-5 text-left flex flex-col justify-between shadow-xs">
+        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/40 p-5 text-left flex flex-col justify-between shadow-xs">
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400 uppercase font-mono font-black text-[9px] px-2.5 py-0.5 rounded tracking-widest inline-flex items-center space-x-1">
@@ -845,16 +847,16 @@ export default function Dashboard({
                 placeholder="Enter word (e.g. grace, love)..."
                 value={quickSearchWord}
                 onChange={(e) => setQuickSearchWord(e.target.value)}
-                className="flex-grow rounded-lg border border-stone-300 dark:border-stone-850 bg-white dark:bg-stone-950 px-3 py-2 text-[11px] text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-600 focus:border-indigo-500 focus:outline-none"
+                className="flex-grow rounded-lg border border-stone-300 dark:border-stone-800 bg-white dark:bg-stone-950 px-3 py-2 text-[11px] text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-600 focus:border-indigo-500 focus:outline-none"
               />
               <button
                 type="submit"
-                className="bg-indigo-650 hover:bg-indigo-700 hover:scale-105 active:scale-95 transition-all text-white px-3 py-2 rounded-lg text-[10.5px] font-black uppercase tracking-wider cursor-pointer font-mono"
+                className="bg-indigo-600 hover:bg-indigo-700 hover:scale-105 active:scale-95 transition-all text-white px-3 py-2 rounded-lg text-[10.5px] font-black uppercase tracking-wider cursor-pointer font-mono"
               >
                 Search
               </button>
             </form>
-            <p className="text-[9px] text-stone-400 dark:text-stone-550 italic leading-tight">
+            <p className="text-[9px] text-stone-400 dark:text-stone-500 italic leading-tight">
               Searches are real-time, zero-delay, and work 100% offline.
             </p>
           </div>
@@ -863,7 +865,7 @@ export default function Dashboard({
             onClick={() => {
               window.dispatchEvent(new CustomEvent("WAFULA_NAVIGATE", { detail: { view: "offline-dictionary" } }));
             }}
-            className="w-full mt-4 py-2 bg-indigo-600 hover:bg-indigo-750 text-white rounded-lg text-[11px] font-black uppercase tracking-wider transition-colors text-center cursor-pointer"
+            className="w-full mt-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-black uppercase tracking-wider transition-colors text-center cursor-pointer"
           >
             Access Dictionary Index
           </button>
@@ -885,13 +887,13 @@ export default function Dashboard({
           transition={{ duration: 0.3, delay: 0.05 }}
           className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-5 flex items-center space-x-4 shadow-xs"
         >
-          <div className="rounded-full bg-red-50 dark:bg-red-955/35 p-4 text-red-750 shrink-0">
-            <Zap className="h-6 w-6 animate-pulse fill-red-600 dark:fill-red-500" />
+          <div className="rounded-full bg-red-50 dark:bg-red-950/35 p-4 text-red-700 shrink-0">
+            <Zap className="h-6 w-6 fill-red-600 dark:fill-red-500" />
           </div>
           <div className="text-left">
-            <span className="text-stone-400 dark:text-stone-550 text-[10px] font-mono font-bold uppercase block">STREAK GOAL</span>
+            <span className="text-stone-400 dark:text-stone-500 text-[10px] font-mono font-bold uppercase block">STREAK GOAL</span>
             <strong className="text-neutral-900 dark:text-white text-lg font-extrabold">{userStreak} Days Active</strong>
-            <span className="text-[10px] text-green-700 dark:text-green-400 font-bold block mt-0.5">🔥 High Performance</span>
+            <span className="text-[10px] text-green-700 dark:text-green-400 font-bold block mt-0.5">High Performance</span>
           </div>
         </motion.div>
 
@@ -902,13 +904,13 @@ export default function Dashboard({
           transition={{ duration: 0.3, delay: 0.1 }}
           className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-5 flex items-center space-x-4 shadow-xs"
         >
-          <div className="rounded-full bg-stone-50 dark:bg-stone-800 p-4 text-stone-750 dark:text-stone-300 shrink-0">
+          <div className="rounded-full bg-stone-50 dark:bg-stone-800 p-4 text-stone-700 dark:text-stone-300 shrink-0">
             <BookOpen className="h-6 w-6" />
           </div>
           <div className="text-left">
-            <span className="text-stone-400 dark:text-stone-550 text-[10px] font-mono font-bold uppercase block">LIBRARY EXPEDITION</span>
+            <span className="text-stone-400 dark:text-stone-500 text-[10px] font-mono font-bold uppercase block">LIBRARY EXPEDITION</span>
             <strong className="text-neutral-900 dark:text-white text-lg font-extrabold">{myPurchasedBooks.length} E-Books</strong>
-            <span className="text-[10px] text-stone-500 dark:text-stone-405 block mt-0.5">Purchased & Authorized</span>
+            <span className="text-[10px] text-stone-500 dark:text-stone-400 block mt-0.5">Purchased & Authorized</span>
           </div>
         </motion.div>
 
@@ -919,11 +921,11 @@ export default function Dashboard({
           transition={{ duration: 0.3, delay: 0.15 }}
           className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-5 flex items-center space-x-4 shadow-xs"
         >
-          <div className="rounded-full bg-amber-50 dark:bg-amber-955/30 p-4 text-amber-705 dark:text-amber-300 shrink-0">
-            <Trophy className="h-6 w-6 fill-amber-400 dark:fill-amber-550" />
+          <div className="rounded-full bg-amber-50 dark:bg-amber-950/30 p-4 text-amber-700 dark:text-amber-300 shrink-0">
+            <Trophy className="h-6 w-6 fill-amber-400 dark:fill-amber-500" />
           </div>
           <div className="text-left">
-            <span className="text-stone-400 dark:text-stone-550 text-[10px] font-mono font-bold uppercase block">ACHIEVEMENTS</span>
+            <span className="text-stone-400 dark:text-stone-500 text-[10px] font-mono font-bold uppercase block">ACHIEVEMENTS</span>
             <strong className="text-neutral-900 dark:text-white text-lg font-extrabold">{unlockedBadgeIds.length} / 5 Badges</strong>
             <span className="text-[10px] text-amber-700 dark:text-amber-400 font-bold block mt-0.5">Unleashed and saved</span>
           </div>
@@ -949,12 +951,12 @@ export default function Dashboard({
               step="5"
               value={dailyGoalMinutes}
               onChange={(e) => handleUpdateGoal(parseInt(e.target.value))}
-              className="w-full h-1.5 bg-neutral-150 dark:bg-stone-800 rounded-lg accent-blue-600 cursor-pointer mt-3"
+              className="w-full h-1.5 bg-neutral-200 dark:bg-stone-800 rounded-lg accent-blue-600 cursor-pointer mt-3"
             />
             <span className="text-[9px] text-stone-400 dark:text-stone-500 block mt-2 font-mono leading-tight">Drag to calibrate your target reading minutes today.</span>
           </div>
 
-          <div className="border-t border-stone-150 dark:border-stone-800 pt-3.5 mt-3 space-y-1.5">
+          <div className="border-t border-stone-200 dark:border-stone-800 pt-3.5 mt-3 space-y-1.5">
             <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 font-mono uppercase block">Logged Today:</span>
             <div className="flex items-center space-x-2">
               <span className="text-2xl font-black font-mono text-slate-900 dark:text-white">{loggedMinutes}</span>
@@ -971,13 +973,13 @@ export default function Dashboard({
           className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-5 text-left flex flex-col justify-between md:col-span-1 shadow-sm"
         >
           <div>
-            <div className="flex justify-between items-center text-[10px] font-mono font-bold text-stone-500 dark:text-stone-405 uppercase mb-2">
+            <div className="flex justify-between items-center text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase mb-2">
               <span>Progress Status</span>
               <span className="text-blue-600 dark:text-blue-400 font-black font-mono text-xs">{Math.min(100, Math.round((loggedMinutes / dailyGoalMinutes) * 100))}%</span>
             </div>
 
             {/* Visual progress bar with filling gradient */}
-            <div className="w-full h-5 bg-slate-100 dark:bg-stone-950 rounded-lg overflow-hidden border border-slate-250 dark:border-stone-800 relative">
+            <div className="w-full h-5 bg-slate-100 dark:bg-stone-950 rounded-lg overflow-hidden border border-slate-200 dark:border-stone-800 relative">
               <div 
                 className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-500 ease-out flex items-center justify-end pr-2 text-[9px] font-bold text-white font-mono"
                 style={{ width: `${Math.min(100, Math.round((loggedMinutes / dailyGoalMinutes) * 100))}%` }}
@@ -996,7 +998,7 @@ export default function Dashboard({
             </div>
           </div>
 
-          <div className="border-t border-stone-150 dark:border-stone-800 pt-3 mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="border-t border-stone-200 dark:border-stone-800 pt-3 mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -1024,7 +1026,7 @@ export default function Dashboard({
             <button
               type="button"
               onClick={handleResetMinutes}
-              className="text-red-600 hover:text-red-750 dark:text-red-400 dark:hover:text-red-300 text-[9px] font-bold py-1 hover:underline font-mono cursor-pointer"
+              className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 text-[9px] font-bold py-1 hover:underline font-mono cursor-pointer"
             >
               Reset
             </button>
@@ -1037,9 +1039,9 @@ export default function Dashboard({
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.3 }}
-        className="rounded-2xl border border-stone-205 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-3.5 sm:p-5 text-left shadow-sm space-y-3"
+        className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-3.5 sm:p-5 text-left shadow-sm space-y-3"
       >
-        <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-stone-100 dark:border-stone-850 pb-2.5 gap-2">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-stone-100 dark:border-stone-800 pb-2.5 gap-2">
           <div>
             <h3 className="font-display text-xs font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
               <Calendar className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
@@ -1049,11 +1051,11 @@ export default function Dashboard({
           </div>
           <div className="flex items-center gap-3 text-[10px] font-mono font-bold">
             <span className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400">
-              <span className="h-2 w-2 rounded-full bg-indigo-650" />
+              <span className="h-2 w-2 rounded-full bg-indigo-600" />
               Minutes
             </span>
             <span className="flex items-center gap-1 text-red-500">
-              <span className="h-2 w-2 rounded-full bg-red-550" />
+              <span className="h-2 w-2 rounded-full bg-red-500" />
               Goal
             </span>
           </div>
@@ -1098,13 +1100,13 @@ export default function Dashboard({
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.32 }}
-        className="rounded-2xl border border-stone-205 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-6 text-left shadow-sm space-y-4"
+        className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-6 text-left shadow-sm space-y-4"
         id="academy_scores_recharts_section"
       >
-        <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-stone-100 dark:border-stone-850 pb-3 gap-2">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-stone-100 dark:border-stone-800 pb-3 gap-2">
           <div>
             <h3 className="font-display text-xs font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-              <Trophy className="h-4 w-4 text-amber-500 animate-pulse" />
+              <Trophy className="h-4 w-4 text-amber-500" />
               <span>Syllabus Completion & Exam Scores Monitor</span>
             </h3>
             <p className="text-[10px] text-stone-400 font-mono mt-0.5">Academic tracking: syllabus completion vs exam achievements</p>
@@ -1114,7 +1116,7 @@ export default function Dashboard({
               <span className="h-2 w-2 rounded-full bg-[#10b981]" />
               Syllabus Completed (%)
             </span>
-            <span className="flex items-center gap-1 text-[#b91c1c] dark:text-rose-450">
+            <span className="flex items-center gap-1 text-[#b91c1c] dark:text-rose-400">
               <span className="h-2 w-2 rounded-full bg-[#b91c1c]" />
               Exam Score (%)
             </span>
@@ -1163,13 +1165,13 @@ export default function Dashboard({
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.35 }}
-        className="rounded-2xl border border-stone-205 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-3.5 sm:p-5 text-left shadow-sm space-y-3"
+        className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900/60 p-3.5 sm:p-5 text-left shadow-sm space-y-3"
         id="monthly_reading_performance_section"
       >
-        <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-stone-100 dark:border-stone-850 pb-2.5 gap-2">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-stone-100 dark:border-stone-800 pb-2.5 gap-2">
           <div>
             <h3 className="font-display text-xs font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-              <Compass className="h-4 w-4 text-emerald-600 dark:text-emerald-450" />
+              <Compass className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>Zion Digital · Monthly Reading Monitor</span>
             </h3>
             <p className="text-[10px] text-stone-400 font-mono mt-0.5">Daily logged reading minutes over past 30 days</p>
@@ -1236,10 +1238,23 @@ export default function Dashboard({
                 <h3 className="font-display text-base sm:text-lg font-bold text-stone-900">My Purchased Library</h3>
                 <p className="text-[10px] text-stone-400 font-mono">Download bought publications anytime</p>
               </div>
-              <span className="rounded-full bg-stone-100 text-stone-850 font-bold px-2.5 py-0.5 text-[10px] uppercase font-mono">
+              <span className="rounded-full bg-stone-100 text-stone-800 font-bold px-2.5 py-0.5 text-[10px] uppercase font-mono">
                 {myPurchasedBooks.length} Purchases
               </span>
             </div>
+
+            {downloadNotice && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 flex items-center justify-between gap-2">
+                <span>{downloadNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setDownloadNotice(null)}
+                  className="text-emerald-700 hover:text-emerald-950 font-bold cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
 
             {myPurchasedBooks.length === 0 ? (
               <div className="py-8 text-center rounded-xl bg-neutral-50 border border-stone-100 flex flex-col items-center justify-center">
@@ -1252,13 +1267,13 @@ export default function Dashboard({
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {myPurchasedBooks.map((b) => (
-                  <div key={b.id} className="rounded-xl border border-stone-150 dark:border-stone-800 p-3.5 flex items-start space-x-3.5 bg-neutral-50 dark:bg-stone-900/40">
+                  <div key={b.id} className="rounded-xl border border-stone-200 dark:border-stone-800 p-3.5 flex items-start space-x-3.5 bg-neutral-50 dark:bg-stone-900/40">
                     <div className="w-16 h-20 rounded shadow border shrink-0 overflow-hidden bg-white flex items-center justify-center">
                       <img src={b.coverImage} className="w-full h-full object-contain" alt="Cover" />
                     </div>
                     
                     <div className="flex-1 min-w-0 text-left space-y-1">
-                      <h4 className="font-bold text-stone-850 dark:text-stone-100 truncate">{b.title}</h4>
+                      <h4 className="font-bold text-stone-800 dark:text-stone-100 truncate">{b.title}</h4>
                       <p className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">Author: {b.author}</p>
                       
                       {/* Visual Progress Indicator */}
@@ -1269,7 +1284,7 @@ export default function Dashboard({
                         return (
                           <div className="py-1">
                             <div className="flex justify-between items-center text-[9px] font-mono leading-none mb-1">
-                              <span className="text-stone-400 dark:text-stone-550 font-bold">Progress</span>
+                              <span className="text-stone-400 dark:text-stone-500 font-bold">Progress</span>
                               <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">{progress}% (P. {lastPage}/{b.pages})</span>
                             </div>
                             <div className="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
@@ -1294,7 +1309,7 @@ export default function Dashboard({
                             document.body.appendChild(element);
                             element.click();
                             document.body.removeChild(element);
-                            alert(`🎉 Success! Downloading "${b.title}.pdf" (${b.fileSize}) securely to your device.`);
+                            setDownloadNotice(`Downloading "${b.title}.pdf" (${b.fileSize}) to your device.`);
                           }}
                           className="rounded bg-red-700 hover:bg-red-800 text-white font-semibold py-1.5 px-3 text-[10px] transition flex items-center space-x-1 cursor-pointer"
                         >
@@ -1328,17 +1343,17 @@ export default function Dashboard({
                 {myWishlistedBooks.map((b) => (
                   <div key={b.id} className="rounded-lg border border-stone-100 p-3 flex justify-between items-center bg-stone-50 text-left">
                     <div className="flex items-center space-x-2.5">
-                      <span className="text-2xl">📖</span>
+                      <BookOpen className="h-5 w-5 text-blue-600 shrink-0" />
                       <div>
                         <strong className="text-stone-800 font-bold block text-xs">{b.title}</strong>
-                        <span className="text-[10px] text-stone-450 font-mono">By {b.author} • KES {b.price.toLocaleString()}</span>
+                        <span className="text-[10px] text-stone-500 font-mono">By {b.author} · KES {b.price.toLocaleString()}</span>
                       </div>
                     </div>
 
                     <div className="flex space-x-2">
                       <button
                         onClick={() => onRemoveWishlist(b.id)}
-                        className="text-[11px] font-bold text-stone-405 hover:text-red-700 transition"
+                        className="text-[11px] font-bold text-stone-500 hover:text-red-700 transition"
                       >
                         Remove
                       </button>
@@ -1363,6 +1378,7 @@ export default function Dashboard({
             <div className="grid grid-cols-2 gap-3">
               {BADGES.map((bd) => {
                 const isUnlocked = unlockedBadgeIds.includes(bd.id);
+                const BadgeIcon = bd.id === "badge_1" ? BookOpen : bd.id === "badge_2" ? Compass : bd.id === "badge_3" ? ShieldCheck : bd.id === "badge_4" ? Star : Trophy;
                 return (
                   <div
                     key={bd.id}
@@ -1373,7 +1389,9 @@ export default function Dashboard({
                         : "border-stone-100 bg-[#fafafa]/80 opacity-55 saturate-50"
                     }`}
                   >
-                    <span className="text-3xl mb-1.5">{bd.icon}</span>
+                    <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-lg bg-white/80 border border-stone-200">
+                      <BadgeIcon className={`h-4 w-4 ${isUnlocked ? "text-amber-600" : "text-stone-400"}`} />
+                    </div>
                     <strong className="font-bold text-[10.5px] block truncate leading-tight w-full">{bd.name}</strong>
                     <span className="text-[9px] text-stone-400 block mt-0.5 font-mono">{isUnlocked ? "Unlocked" : "Locked"}</span>
                   </div>
@@ -1445,7 +1463,7 @@ export default function Dashboard({
                 return (
                   <div
                     key={item.id}
-                    className="rounded-xl border border-stone-150 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/50 p-3 space-y-2"
+                    className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/50 p-3 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -1574,7 +1592,7 @@ export default function Dashboard({
               {userFiles.map((file) => (
                 <div
                   key={file.path}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-stone-150 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/50 p-2.5"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/50 p-2.5"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     {file.mimeType.startsWith("image/") ? (

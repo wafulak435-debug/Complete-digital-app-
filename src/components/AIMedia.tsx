@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Sparkles, Image as ImageIcon, Video as VideoIcon, Download, Loader2, Play, Plus, RefreshCw, Eye, Save, Smile, Layers, Film, FileText, BookOpen, MessageSquare, Trash2, Shield, CornerDownRight } from "lucide-react";
+import { Sparkles, Image as ImageIcon, Video as VideoIcon, Download, Loader2, Play, RefreshCw, Eye, Save, Smile, Layers, Film, FileText, BookOpen, MessageSquare, CornerDownRight, AlertTriangle } from "lucide-react";
 import { User, SavedDocument } from "../types";
 import { PetAdventureEngine, VectorArtMaker } from "./AICreativeWidgets";
 import ChurchVideoStudio from "./ChurchVideoStudio";
@@ -20,6 +20,8 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
   const [mediaCommentText, setMediaCommentText] = useState("");
   const [mediaReplyTarget, setMediaReplyTarget] = useState<string | null>(null);
   const [mediaReplyText, setMediaReplyText] = useState("");
+  const [studioNotice, setStudioNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<string | null>(null);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
   const handlePostMediaComment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
-      alert("Please sign in or authenticate to post comments!");
+      setStudioNotice({ type: "error", text: "Please sign in to post comments." });
       return;
     }
     if (!mediaCommentText.trim()) return;
@@ -71,7 +73,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
 
   const handlePostMediaReply = (parentId: string) => {
     if (!currentUser) {
-      alert("Please sign in or authenticate to reply to comments!");
+      setStudioNotice({ type: "error", text: "Please sign in to reply to comments." });
       return;
     }
     if (!mediaReplyText.trim()) return;
@@ -181,13 +183,13 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           },
           ...prev
         ]);
-        alert("Image successfully generated with Advanced AI 3.5!");
+        setStudioNotice({ type: "success", text: "Image generated successfully." });
       } else {
-        alert("Generation Error: " + (resData.error || "Failed to generate image."));
+        setStudioNotice({ type: "error", text: "Generation Error: " + (resData.error || "Failed to generate image.") });
       }
     } catch (error: any) {
       console.error(error);
-      alert("Error: Server became unresponsive during rendering.");
+      setStudioNotice({ type: "error", text: "Error: Server became unresponsive during rendering." });
     } finally {
       setIsGeneratingImage(false);
     }
@@ -222,12 +224,12 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
         setVideoProgress(30);
         setVideoStatus("Operation logged successfully. Composing frame structures...");
       } else {
-        alert("Failed to queue rendering operation: " + (resData.error || "Server issue"));
+        setStudioNotice({ type: "error", text: "Failed to queue rendering operation: " + (resData.error || "Server issue") });
         setIsGeneratingVideo(false);
       }
     } catch (e: any) {
       console.error(e);
-      alert("Internal Connection Error starting operation.");
+      setStudioNotice({ type: "error", text: "Internal Connection Error starting operation." });
       setIsGeneratingVideo(false);
     }
   };
@@ -273,7 +275,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           setVideoProgress(100);
           setOperationName(null);
           setIsGeneratingVideo(false);
-          alert("Cinematic video compiled successfully!");
+          setStudioNotice({ type: "success", text: "Cinematic video compiled successfully." });
         } else {
           // Poll again after 3 seconds
           timer = setTimeout(pollStatus, 3000);
@@ -295,18 +297,30 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
       id: "ai_doc_" + Date.now(),
       userId: currentUser?.email || "anonymous",
       title: `${type === "photo" ? "Image" : "Video"}: ${promptRef.slice(0, 30)}...`,
-      content: `URL Link: ${url}\n\nGenerated with Gemini Advanced AI 3.5 Engine.\nPrompt Query: "${promptRef}"`,
+      content: `URL Link: ${url}\n\nGenerated with Zion Creative Studio.\nPrompt Query: "${promptRef}"`,
       type: type,
       folder: "AI Creative Studio",
       date: new Date().toISOString().split("T")[0],
       fileSize: "5.2 MB",
       downloadUrl: url
     });
-    alert("Media record stored in your personal Doc Studio vault under 'AI Creative Studio' folder!");
+    setStudioNotice({ type: "success", text: "Media record stored in your Doc Studio vault under 'AI Creative Studio'." });
   };
 
   return (
     <div id="ai_creative_media_hub" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-8 select-none text-left">
+      {studioNotice && (
+        <div className={`rounded-xl border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-2 ${
+          studioNotice.type === "success"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+            : "bg-rose-50 border-rose-200 text-rose-800"
+        }`}>
+          <span>{studioNotice.text}</span>
+          <button type="button" onClick={() => setStudioNotice(null)} className="text-[11px] font-bold underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Decorative Editorial Studio Header */}
       <div className="rounded-2xl bg-[#2C241E] dark:bg-[#1E1A17] text-[#FAF8F4] p-6 sm:p-8 text-left shadow-sm border border-[#E7E1D8]/20 relative overflow-hidden">
         <div className="relative z-10 space-y-2.5">
@@ -329,10 +343,10 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           className={`pb-3 text-sm font-bold flex items-center space-x-2 transition border-b-2 shrink-0 ${
             activeTab === "church-video"
               ? "text-rose-600 border-rose-600"
-              : "text-stone-450 border-transparent hover:text-stone-800"
+              : "text-stone-500 border-transparent hover:text-stone-800"
           }`}
         >
-          <Film className="h-4.5 w-4.5 text-rose-500 animate-pulse" />
+          <Film className="h-4.5 w-4.5 text-rose-500" />
           <span className="font-extrabold text-stone-900">Gospel & Church Video Studio</span>
         </button>
         <button
@@ -340,7 +354,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           className={`pb-3 text-sm font-bold flex items-center space-x-2 transition border-b-2 shrink-0 ${
             activeTab === "image"
               ? "text-indigo-600 border-indigo-600"
-              : "text-stone-450 border-transparent hover:text-stone-800"
+              : "text-stone-500 border-transparent hover:text-stone-800"
           }`}
         >
           <ImageIcon className="h-4.5 w-4.5" />
@@ -351,7 +365,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           className={`pb-3 text-sm font-bold flex items-center space-x-2 transition border-b-2 shrink-0 ${
             activeTab === "video"
               ? "text-indigo-600 border-indigo-600"
-              : "text-stone-450 border-transparent hover:text-stone-800"
+              : "text-stone-500 border-transparent hover:text-stone-800"
           }`}
         >
           <VideoIcon className="h-4.5 w-4.5" />
@@ -362,7 +376,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           className={`pb-3 text-sm font-bold flex items-center space-x-2 transition border-b-2 shrink-0 ${
             activeTab === "pet-adventure"
               ? "text-indigo-600 border-indigo-600"
-              : "text-stone-450 border-transparent hover:text-stone-800"
+              : "text-stone-500 border-transparent hover:text-stone-800"
           }`}
         >
           <Smile className="h-4.5 w-4.5" />
@@ -373,7 +387,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           className={`pb-3 text-sm font-bold flex items-center space-x-2 transition border-b-2 shrink-0 ${
             activeTab === "vector-art"
               ? "text-indigo-600 border-indigo-600"
-              : "text-stone-450 border-transparent hover:text-stone-800"
+              : "text-stone-500 border-transparent hover:text-stone-800"
           }`}
         >
           <Layers className="h-4.5 w-4.5" />
@@ -392,12 +406,12 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           {activeTab === "image" ? (
             <form onSubmit={handleGenerateImage} className="space-y-4">
               <h3 className="text-sm font-bold text-stone-900 border-b pb-2 flex items-center space-x-2">
-                <Sparkles className="h-4 w-4 text-indigo-505 text-indigo-600 animate-spin" />
+                <Sparkles className="h-4 w-4 text-indigo-600" />
                 <span>Configure Image Blueprint</span>
               </h3>
 
               <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-550">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-500">
                   Descriptive Prompt
                 </label>
                 <textarea
@@ -406,12 +420,12 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                   value={imagePrompt}
                   onChange={(e) => setImagePrompt(e.target.value)}
                   placeholder="e.g. A serene African mountain sunrise at golden hour with soft misty trees, realistic photorealistic cover graphic, warm tones..."
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 outline-none text-xs text-stone-900 focus:bg-white focus:border-indigo-550"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 outline-none text-xs text-stone-900 focus:bg-white focus:border-indigo-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-550">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-500">
                   Aspect Crop Factor
                 </label>
                 <select
@@ -433,7 +447,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                   id="hd_toggle"
                   checked={hdMode}
                   onChange={(e) => setHdMode(e.target.checked)}
-                  className="rounded text-indigo-605 h-4 w-4"
+                  className="rounded text-indigo-600 h-4 w-4"
                 />
                 <label htmlFor="hd_toggle" className="text-xs font-bold text-stone-700 cursor-pointer">
                   Activate 1K High-Definition Render
@@ -443,7 +457,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
               <button
                 type="submit"
                 disabled={isGeneratingImage}
-                className="w-full rounded-xl bg-indigo-650 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 text-xs flex items-center justify-center space-x-2 shadow-md transition-all active:scale-98 disabled:opacity-50"
+                className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 text-xs flex items-center justify-center space-x-2 shadow-md transition-all active:scale-98 disabled:opacity-50"
               >
                 {isGeneratingImage ? (
                   <>
@@ -461,14 +475,14 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           ) : (
             <form onSubmit={handleGenerateVideo} className="space-y-4">
               <h3 className="text-sm font-bold text-stone-900 border-b pb-2 flex items-center space-x-2">
-                <VideoIcon className="h-4 w-4 text-indigo-505 text-indigo-600" />
-                <span>Configure Storyboard Timeline (Gemini 4 Hydrogen)</span>
+                <VideoIcon className="h-4 w-4 text-indigo-600" />
+                <span>Configure Storyboard Timeline</span>
               </h3>
 
               {/* Source Material (Book or Document Selection) */}
               <div className="bg-stone-50 rounded-xl p-3 border border-stone-200 space-y-2.5">
                 <div className="flex justify-between items-center">
-                  <label className="block text-[10px] font-extrabold uppercase tracking-wide text-stone-650">
+                  <label className="block text-[10px] font-extrabold uppercase tracking-wide text-stone-600">
                     Source Material (Book / Document)
                   </label>
                   {selectedMaterialType !== "none" && (
@@ -480,7 +494,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                         setSelectedMaterialTitle("");
                         setVideoPrompt("");
                       }}
-                      className="text-[9px] text-red-650 hover:underline font-mono uppercase font-black cursor-pointer bg-transparent border-0"
+                      className="text-[9px] text-red-600 hover:underline font-mono uppercase font-black cursor-pointer bg-transparent border-0"
                     >
                       Clear Selection
                     </button>
@@ -498,7 +512,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                     className={`flex items-center gap-1.5 p-2 rounded-xl border text-[10.5px] font-extrabold justify-center transition cursor-pointer select-none ${
                       selectedMaterialType === "book"
                         ? "bg-violet-50 text-violet-800 border-violet-300"
-                        : "bg-white text-stone-600 border-stone-150 hover:bg-stone-100"
+                        : "bg-white text-stone-600 border-stone-200 hover:bg-stone-100"
                     }`}
                   >
                     <BookOpen className="h-3.5 w-3.5 text-violet-600" />
@@ -515,7 +529,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                     className={`flex items-center gap-1.5 p-2 rounded-xl border text-[10.5px] font-extrabold justify-center transition cursor-pointer select-none ${
                       selectedMaterialType === "document"
                         ? "bg-amber-50 text-amber-800 border-amber-300"
-                        : "bg-white text-stone-600 border-stone-150 hover:bg-stone-100"
+                        : "bg-white text-stone-600 border-stone-200 hover:bg-stone-100"
                     }`}
                   >
                     <FileText className="h-3.5 w-3.5 text-amber-600" />
@@ -526,7 +540,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                 {/* Sublist based on selection type */}
                 {selectedMaterialType === "book" && books.length > 0 && (
                   <div className="space-y-1 mt-1 animate-fade-in">
-                    <label className="block text-[9px] font-mono text-stone-450 font-bold uppercase">
+                    <label className="block text-[9px] font-mono text-stone-500 font-bold uppercase">
                       Select Target Published Book
                     </label>
                     <select
@@ -541,12 +555,12 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                           setVideoPrompt(`Educational clean clip summary of the scholarly book titled "${title}". Highlight the core academic principles, chapter summaries, and informational milestones with clean motion graphics, textbook layouts, and a professional narrative vibe.`);
                         }
                       }}
-                      className="w-full rounded-lg border border-stone-250 bg-white p-2 outline-none font-semibold text-xs text-stone-850"
+                      className="w-full rounded-lg border border-stone-200 bg-white p-2 outline-none font-semibold text-xs text-stone-800"
                     >
                       <option value="">-- Choose a local/published book --</option>
                       {books.map((b) => (
                         <option key={b.id} value={b.id}>
-                          📖 {b.title} (by {b.author || "Unknown"})
+                          {b.title} (by {b.author || "Unknown"})
                         </option>
                       ))}
                     </select>
@@ -561,7 +575,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
 
                 {selectedMaterialType === "document" && savedDocuments.length > 0 && (
                   <div className="space-y-1 mt-1 animate-fade-in">
-                    <label className="block text-[9px] font-mono text-stone-450 font-bold uppercase">
+                    <label className="block text-[9px] font-mono text-stone-500 font-bold uppercase">
                       Select Target Document Material
                     </label>
                     <select
@@ -576,12 +590,12 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                           setVideoPrompt(`Educational infographic cinematic summary based on the document "${title}". Bring key facts, reference annotations, and educational charts to life on a neat, high-contrast scholastic outline.`);
                         }
                       }}
-                      className="w-full rounded-lg border border-stone-250 bg-white p-2 outline-none font-semibold text-xs text-stone-850"
+                      className="w-full rounded-lg border border-stone-200 bg-white p-2 outline-none font-semibold text-xs text-stone-800"
                     >
                       <option value="">-- Choose a saved document --</option>
                       {savedDocuments.map((d) => (
                         <option key={d.id} value={d.id}>
-                          📄 {d.title} ({d.category || "General"})
+                          {d.title} ({d.category || "General"})
                         </option>
                       ))}
                     </select>
@@ -596,7 +610,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-550">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-500">
                   Animation Prompt Guide
                 </label>
                 <textarea
@@ -605,12 +619,12 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                   value={videoPrompt}
                   onChange={(e) => setVideoPrompt(e.target.value)}
                   placeholder="e.g. A neon hologram of a scholar reading an ancient tablet at high speeds, 4k digital graphic, vibrant lights, cinematic sweep..."
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 outline-none text-xs text-stone-900 focus:bg-white focus:border-indigo-550"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 outline-none text-xs text-stone-900 focus:bg-white focus:border-indigo-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-550">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-500">
                   Video Aspect Ratio
                 </label>
                 <select
@@ -624,7 +638,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-550">
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-500">
                   Target Resolution Spec
                 </label>
                 <select
@@ -640,7 +654,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
               <button
                 type="submit"
                 disabled={isGeneratingVideo}
-                className="w-full rounded-xl bg-violet-650 bg-violet-600 hover:bg-violet-700 text-white font-extrabold py-3 text-xs flex items-center justify-center space-x-2 shadow-md transition-all active:scale-98 disabled:opacity-50"
+                className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold py-3 text-xs flex items-center justify-center space-x-2 shadow-md transition-all active:scale-98 disabled:opacity-50"
               >
                 {isGeneratingVideo ? (
                   <>
@@ -658,9 +672,9 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
           )}
 
           {/* Tips block */}
-          <div className="rounded-xl bg-indigo-50/60 p-4 border border-indigo-100 text-[11px] text-indigo-905 text-left leading-normal space-y-1.5">
-            <strong className="block text-[#1e1b4b]">💡 Pro Tip: Custom Creative Designs</strong>
-            <p className="text-stone-650">
+          <div className="rounded-xl bg-indigo-50/60 p-4 border border-indigo-100 text-[11px] text-indigo-950 text-left leading-normal space-y-1.5">
+            <strong className="block text-[#1e1b4b]">Pro Tip: Custom Creative Designs</strong>
+            <p className="text-stone-600">
               You can formulate specific prompts to design custom templates. For book covers, append <code className="bg-white px-1.5 py-0.5 rounded border">"editorial digital book cover mockup, high contrast graphic layout"</code> to output high usability files!
             </p>
           </div>
@@ -670,14 +684,14 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
         <div className="lg:col-span-7 bg-white rounded-2xl border border-stone-200 p-6 shadow-sm flex flex-col min-h-[400px]">
           <h3 className="text-sm font-bold text-stone-900 border-b pb-2 flex items-center justify-between">
             <span>Visual Workspace Preview</span>
-            <span className="font-mono text-[10px] text-stone-450 uppercase">Active Sandbox</span>
+            <span className="font-mono text-[10px] text-stone-500 uppercase">Active Sandbox</span>
           </h3>
 
           <div className="flex-grow flex flex-col justify-center items-center py-6">
             {activeTab === "image" ? (
               generatedImageUrl ? (
                 <div className="space-y-4 w-full text-center">
-                  <div className="mx-auto rounded-xl overflow-hidden border border-stone-150 inline-block shadow-lg max-w-full max-h-[350px]">
+                  <div className="mx-auto rounded-xl overflow-hidden border border-stone-200 inline-block shadow-lg max-w-full max-h-[350px]">
                     <img
                       src={generatedImageUrl}
                       alt="Neural Masterpiece"
@@ -716,7 +730,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
               ) : (
                 <div className="text-center space-y-2 text-stone-400 py-12">
                   <ImageIcon className="h-12 w-12 mx-auto stroke-[1.2]" />
-                  <h4 className="font-bold text-[11px] uppercase tracking-wider text-stone-605">Ready to Generate</h4>
+                  <h4 className="font-bold text-[11px] uppercase tracking-wider text-stone-600">Ready to Generate</h4>
                   <p className="text-[10px] text-stone-400 max-w-[200px]">
                     Enter your fantasy or cover script guidelines on the left and dispatch the neural render request.
                   </p>
@@ -771,7 +785,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
             ) : (
               <div className="text-center space-y-2 text-stone-400 py-12">
                 <VideoIcon className="h-12 w-12 mx-auto stroke-[1.2]" />
-                <h4 className="font-bold text-[11px] uppercase tracking-wider text-stone-605">Animation Panel Idle</h4>
+                <h4 className="font-bold text-[11px] uppercase tracking-wider text-stone-600">Animation Panel Idle</h4>
                 <p className="text-[10px] text-stone-400 max-w-[200px]">
                   Instruct the timeline with key terms and click Render to assemble spectacular digital videos.
                 </p>
@@ -790,7 +804,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                   <div
                     key={id}
                     onClick={() => setGeneratedImageUrl(item.url)}
-                    className="aspect-square rounded-lg overflow-hidden border cursor-pointer hover:border-indigo-505 hover:border-indigo-600 bg-stone-50 group relative"
+                    className="aspect-square rounded-lg overflow-hidden border cursor-pointer hover:border-indigo-600 bg-stone-50 group relative"
                   >
                     <img
                       src={item.url}
@@ -833,7 +847,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
       <div id="media_comments_board" className="mt-8 bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-6">
         <div className="border-b pb-4 space-y-1">
           <div className="flex items-center space-x-2">
-            <MessageSquare className="h-5 w-5 text-indigo-600 animate-pulse" />
+            <MessageSquare className="h-5 w-5 text-indigo-600" />
             <h3 className="text-lg font-bold text-stone-900 font-display">
               Artistic Studio Discussion Board
             </h3>
@@ -862,8 +876,8 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
             </button>
           </form>
         ) : (
-          <div className="rounded-xl bg-amber-50/50 border border-amber-200/60 p-3.5 text-center text-xs text-stone-650 flex items-center justify-center gap-1.5 font-bold">
-            <span>⚠️</span>
+          <div className="rounded-xl bg-amber-50/50 border border-amber-200/60 p-3.5 text-center text-xs text-stone-600 flex items-center justify-center gap-1.5 font-bold">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
             <span>You must be authenticated to post new comments or reply on this board.</span>
           </div>
         )}
@@ -948,34 +962,52 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                       {(isAdmin || isCommentOwner) && (
                         <>
                           <span className="text-[#E7E1D8]">|</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (confirm("Delete this discussion thread?")) {
-                                handleDeleteMediaComment(c.id);
-                              }
-                            }}
-                            className="text-rose-700 font-bold hover:underline cursor-pointer"
-                          >
-                            Delete
-                          </button>
+                          {confirmDeleteCommentId === c.id ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleDeleteMediaComment(c.id);
+                                  setConfirmDeleteCommentId(null);
+                                }}
+                                className="text-rose-700 font-bold hover:underline cursor-pointer"
+                              >
+                                Confirm Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCommentId(null)}
+                                className="text-stone-500 hover:underline cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCommentId(c.id)}
+                              className="text-rose-700 font-bold hover:underline cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          )}
                         </>
                       )}
                     </div>
 
                     {/* Nested replies list */}
                     {childReplies.length > 0 && (
-                      <div className="border-l-2 border-stone-250 pl-4 space-y-2.5 mt-2 bg-stone-100/30 p-2.5 rounded-r-lg">
+                      <div className="border border-stone-200 pl-4 space-y-2.5 mt-2 bg-stone-100/30 p-2.5 rounded-lg">
                         {childReplies.map((rep) => {
                           const isRepModerated = rep.isModerated;
                           return (
                             <div key={rep.id} className="text-[11px] space-y-1 border-b border-dashed border-stone-100 last:border-b-0 pb-2 last:pb-0">
-                              <div className="flex justify-between items-center text-[10px] text-stone-550">
+                              <div className="flex justify-between items-center text-[10px] text-stone-500">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <CornerDownRight className="h-3.5 w-3.5 text-stone-400 shrink-0" />
                                   <span className="font-bold text-stone-700">{rep.userName}</span>
                                   {isRepModerated && (
-                                    <span className="bg-amber-100 text-amber-800 text-[8px] px-1.5 py-0.2 rounded font-mono font-bold">
+                                    <span className="bg-amber-100 text-amber-800 text-[8px] px-1.5 py-0.5 rounded font-mono font-bold">
                                       Moderated
                                     </span>
                                   )}
@@ -984,17 +1016,17 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                               </div>
 
                               {isRepModerated && !isAdmin ? (
-                                <p className="text-stone-400 italic text-[11px] bg-stone-105 p-1.5 rounded ml-5">
+                                <p className="text-stone-400 italic text-[11px] bg-stone-100 p-1.5 rounded ml-5">
                                   {rep.text}
                                 </p>
                               ) : (
                                 <div className="space-y-0.5 ml-5">
                                   {isRepModerated && isAdmin && (
-                                    <span className="text-[9px] text-amber-770 text-amber-700 bg-amber-50 px-1 py-0.2 rounded block font-mono">
+                                    <span className="text-[9px] text-amber-700 bg-amber-50 px-1 py-0.5 rounded block font-mono">
                                       Admin viewpoint (Original reply):
                                     </span>
                                   )}
-                                  <p className="text-stone-605">
+                                  <p className="text-stone-600">
                                     "{isRepModerated && isAdmin ? rep.originalText : rep.text}"
                                   </p>
                                 </div>
@@ -1006,22 +1038,40 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                                   <button
                                     type="button"
                                     onClick={() => handleModerateMediaComment(rep.id)}
-                                    className="text-amber-705 hover:underline"
+                                    className="text-amber-700 hover:underline cursor-pointer"
                                   >
                                     {isRepModerated ? "Unmoderate Reply" : "Moderate Reply"}
                                   </button>
                                   <span className="text-stone-300">|</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (confirm("Delete this reply?")) {
-                                        handleDeleteMediaComment(rep.id);
-                                      }
-                                    }}
-                                    className="text-red-650 hover:underline"
-                                  >
-                                    Delete Reply
-                                  </button>
+                                  {confirmDeleteCommentId === rep.id ? (
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          handleDeleteMediaComment(rep.id);
+                                          setConfirmDeleteCommentId(null);
+                                        }}
+                                        className="text-red-600 hover:underline cursor-pointer"
+                                      >
+                                        Confirm
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteCommentId(null)}
+                                        className="text-stone-500 hover:underline cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteCommentId(rep.id)}
+                                      className="text-red-600 hover:underline cursor-pointer"
+                                    >
+                                      Delete Reply
+                                    </button>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -1040,7 +1090,7 @@ export default function AIMedia({ currentUser, onAddNewDocument, books = [], sav
                           value={mediaReplyText}
                           onChange={(e) => setMediaReplyText(e.target.value)}
                           placeholder={`Reply to ${c.userName}...`}
-                          className="flex-1 rounded border p-1 text-xs outline-none bg-white focus:border-indigo-650"
+                          className="flex-1 rounded border p-1 text-xs outline-none bg-white focus:border-indigo-600"
                         />
                         <button
                           type="button"

@@ -15,6 +15,7 @@ export function VeoVideoEngine() {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("");
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [renderNotice, setRenderNotice] = useState<string | null>(null);
 
   const startVeoRender = (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,6 +24,7 @@ export function VeoVideoEngine() {
     setIsRendering(true);
     setProgress(15);
     setVideoUrl(null);
+    setRenderNotice(null);
     setStatus("Deconstructing 3D vector volume fields...");
 
     const steps = [
@@ -38,9 +40,8 @@ export function VeoVideoEngine() {
         setStatus(step.s);
         if (step.p === 100) {
           setIsRendering(false);
-          // Standard high fidelity 3D cosmic loop clip
           setVideoUrl("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4");
-          alert("Scene loop animation rendered.");
+          setRenderNotice("Scene loop animation rendered.");
         }
       }, (idx + 1) * 1200);
     });
@@ -48,11 +49,17 @@ export function VeoVideoEngine() {
 
   return (
     <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5 space-y-4">
-      <div className="text-left border-b border-stone-150 pb-3">
+      <div className="text-left border-b border-stone-200 pb-3">
         <span className="text-[10px] font-mono text-violet-700 font-extrabold uppercase tracking-wider">ZION CANVAS STUDIO</span>
         <h3 className="text-sm font-bold text-stone-900 mt-1">Text-to-3D Scene Loop</h3>
         <p className="text-[11px] text-stone-400">Preview three-dimensional texture grids and movement animations.</p>
       </div>
+
+      {renderNotice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+          {renderNotice}
+        </div>
+      )}
 
       <form onSubmit={startVeoRender} className="space-y-3">
         <div className="space-y-1">
@@ -63,7 +70,7 @@ export function VeoVideoEngine() {
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="e.g. Slow pan across a serene sanctuary courtyard at sunrise..."
             rows={2}
-            className="w-full text-xs font-medium bg-white rounded-xl border border-stone-250 p-2.5 outline-none focus:border-violet-650"
+            className="w-full text-xs font-medium bg-white rounded-xl border border-stone-200 p-2.5 outline-none focus:border-violet-600"
           />
         </div>
 
@@ -129,9 +136,10 @@ export function PetAdventureEngine() {
   const [petPhoto, setPetPhoto] = useState<File | null>(null);
   const [petPhotoUrl, setPetPhotoUrl] = useState<string | null>(null);
   const [selectedDestination, setSelectedDestination] = useState("Egypt Pyramids");
-  const [petCategory, setPetCategory] = useState("Puppy 🐕");
+  const [petCategory, setPetCategory] = useState("Puppy");
   const [isAdventuring, setIsAdventuring] = useState(false);
   const [adventureCard, setAdventureCard] = useState<{ url: string; story: string } | null>(null);
+  const [adventureNotice, setAdventureNotice] = useState<string | null>(null);
 
   const destinationBackdrops: { [key: string]: { url: string; story: string } } = {
     "Egypt Pyramids": {
@@ -158,12 +166,14 @@ export function PetAdventureEngine() {
       setPetPhoto(file);
       setPetPhotoUrl(URL.createObjectURL(file));
       setAdventureCard(null);
+      setAdventureNotice(null);
     }
   };
 
   const handleLaunchAdventure = () => {
     if (!petPhoto) return;
     setIsAdventuring(true);
+    setAdventureNotice(null);
 
     setTimeout(() => {
       setIsAdventuring(false);
@@ -172,17 +182,23 @@ export function PetAdventureEngine() {
         url: backdrop.url,
         story: `${petCategory} embarked on a lifetime historical journey to ${selectedDestination}! ${backdrop.story}`
       });
-      alert(`🐾 Adventure Complete! Your pet has safely explored ${selectedDestination} and returned with a postcard narrative.`);
+      setAdventureNotice(`Adventure complete: your companion explored ${selectedDestination} and returned with a postcard narrative.`);
     }, 3800);
   };
 
   return (
     <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5 space-y-4">
-      <div className="text-left border-b border-stone-150 pb-3">
-        <span className="text-[10px] font-mono text-rose-700 font-extrabold uppercase tracking-wider">GEMINI 3.1 TRAVELS</span>
+      <div className="text-left border-b border-stone-200 pb-3">
+        <span className="text-[10px] font-mono text-rose-700 font-extrabold uppercase tracking-wider">CREATIVE TRAVELS STUDIO</span>
         <h3 className="text-sm font-bold text-stone-900 mt-1">Send Your Pet on a Global Adventure</h3>
         <p className="text-[11px] text-stone-400">Segment pet outlines and trace their paws onto global historic milestones.</p>
       </div>
+
+      {adventureNotice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+          {adventureNotice}
+        </div>
+      )}
 
       <div className="space-y-3.5">
         <div className="grid grid-cols-2 gap-3">
@@ -191,12 +207,12 @@ export function PetAdventureEngine() {
             <select
               value={petCategory}
               onChange={(e) => setPetCategory(e.target.value)}
-              className="w-full text-xs bg-white border border-stone-250 p-2 rounded-lg cursor-pointer outline-none focus:border-rose-600"
+              className="w-full text-xs bg-white border border-stone-200 p-2 rounded-lg cursor-pointer outline-none focus:border-rose-600"
             >
-              <option value="Puppy 🐕">Cute Puppy 🐕</option>
-              <option value="Kitten 🐈">Smart Kitten 🐈</option>
-              <option value="Rabbit 🐇">Fluffy Bunny 🐇</option>
-              <option value="Parrot 🦜">Tropical Parrot 🦜</option>
+              <option value="Puppy">Cute Puppy</option>
+              <option value="Kitten">Smart Kitten</option>
+              <option value="Rabbit">Fluffy Bunny</option>
+              <option value="Parrot">Tropical Parrot</option>
             </select>
           </div>
 
@@ -205,19 +221,19 @@ export function PetAdventureEngine() {
             <select
               value={selectedDestination}
               onChange={(e) => setSelectedDestination(e.target.value)}
-              className="w-full text-xs bg-white border border-stone-250 p-2 rounded-lg cursor-pointer outline-none focus:border-rose-600"
+              className="w-full text-xs bg-white border border-stone-200 p-2 rounded-lg cursor-pointer outline-none focus:border-rose-600"
             >
-              <option value="Egypt Pyramids">Pyramids of Egypt 🐪</option>
-              <option value="Paris Eiffel Tower">Eiffel Tower in France 🗼</option>
-              <option value="Bungoma High Cliffs">Bungoma High Cliffs (Kenya) 🧗</option>
-              <option value="The Great Wall of China">Great Wall of China 🧱</option>
+              <option value="Egypt Pyramids">Pyramids of Egypt</option>
+              <option value="Paris Eiffel Tower">Eiffel Tower in France</option>
+              <option value="Bungoma High Cliffs">Bungoma High Cliffs (Kenya)</option>
+              <option value="The Great Wall of China">Great Wall of China</option>
             </select>
           </div>
         </div>
 
         <div className="space-y-1">
           <label className="text-xs font-bold text-stone-700 block text-left">Upload Companion Photo</label>
-          <div className="relative border-2 border-dashed border-stone-250 bg-white rounded-xl p-5 text-center cursor-pointer hover:border-rose-550 transition">
+          <div className="relative border-2 border-dashed border-stone-200 bg-white rounded-xl p-5 text-center cursor-pointer hover:border-rose-500 transition">
             <input
               type="file"
               accept="image/*"
@@ -251,7 +267,7 @@ export function PetAdventureEngine() {
             </>
           ) : (
             <>
-              <Smile className="h-4 w-4 text-rose-350" />
+              <Smile className="h-4 w-4 text-rose-200" />
               <span>Launch Pet Adventure</span>
             </>
           )}
@@ -261,14 +277,14 @@ export function PetAdventureEngine() {
       {/* Render Adventure Card output */}
       {adventureCard ? (
         <div className="bg-white border border-stone-200 rounded-xl p-3 shadow-2xs space-y-3 text-left">
-          <div className="relative aspect-video rounded-lg overflow-hidden border border-stone-150">
+          <div className="relative aspect-video rounded-lg overflow-hidden border border-stone-200">
             <img src={adventureCard.url} className="w-full h-full object-cover" alt="Adventure travelogue" />
             <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-rose-700/80 backdrop-blur-xs text-[10px] text-white font-mono rounded font-bold uppercase flex items-center gap-1.5 shadow-2xs">
               <MapPin className="h-3 w-3" />
               <span>POSTCARD FROM: {selectedDestination}</span>
             </span>
           </div>
-          <p className="text-[11px] text-stone-750 font-sans leading-relaxed italic">
+          <p className="text-[11px] text-stone-700 font-sans leading-relaxed italic">
             "{adventureCard.story}"
           </p>
         </div>
@@ -291,6 +307,7 @@ export function VectorArtMaker() {
   const [isRendering, setIsRendering] = useState(false);
   const [renderedSvg, setRenderedSvg] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
+  const [vectorNotice, setVectorNotice] = useState<string | null>(null);
 
   // Dictionary of high-quality vector templates output based on prompt triggers
   const vectorTemplates: { [key: string]: string } = {
@@ -301,7 +318,7 @@ export function VectorArtMaker() {
   <circle cx="50" cy="52" r="8" fill="#0f172a" />
   <circle cx="75" cy="40" r="4" fill="#ef4444" />
 </svg>`,
-    "galaxy icon": `<svg xmlns="http://www.w3.org/2050/svg" viewBox="0 0 100 100" width="100%" height="100%">
+    "galaxy icon": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
   <circle cx="50" cy="50" r="35" fill="none" stroke="#6366f1" stroke-width="5" stroke-dasharray="10 5" />
   <circle cx="50" cy="50" r="22" fill="none" stroke="#ec4899" stroke-width="4" />
   <circle cx="50" cy="50" r="8" fill="#facc15" />
@@ -325,6 +342,7 @@ export function VectorArtMaker() {
 
     setIsRendering(true);
     setRenderedSvg(null);
+    setVectorNotice(null);
 
     setTimeout(() => {
       setIsRendering(false);
@@ -342,7 +360,7 @@ export function VectorArtMaker() {
         match = vectorTemplates["cross logo"];
       } else {
         // Fallback procedural smart geometric shapes
-        match = `<svg xmlns="http://www.w3.org/2500/svg" viewBox="0 0 100 100" width="100%" height="100%">
+        match = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
           <rect x="25" y="25" width="50" height="50" rx="10" fill="#a855f7" />
           <polygon points="50,30 65,65 35,65" fill="#facc15" />
           <circle cx="50" cy="50" r="6" fill="#fafafa" />
@@ -350,7 +368,7 @@ export function VectorArtMaker() {
       }
 
       setRenderedSvg(match);
-      alert("🎨 Vector Art successfully rendered! Generative dynamic SVG file written to frame.");
+      setVectorNotice("Vector artwork rendered and ready for copy or SVG download.");
     }, 1200);
   };
 
@@ -375,11 +393,17 @@ export function VectorArtMaker() {
 
   return (
     <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5 space-y-4">
-      <div className="text-left border-b border-stone-150 pb-3">
+      <div className="text-left border-b border-stone-200 pb-3">
         <span className="text-[10px] font-mono text-emerald-700 font-extrabold uppercase tracking-wider">VECTOR ART MAKER</span>
         <h3 className="text-sm font-bold text-stone-900 mt-1">Describe and Render Vector Clipart</h3>
         <p className="text-[11px] text-stone-400 font-sans">Compiles actual, responsive, resolution-independent SVG graphic files.</p>
       </div>
+
+      {vectorNotice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+          {vectorNotice}
+        </div>
+      )}
 
       <form onSubmit={handleCreateVector} className="space-y-3">
         <div className="space-y-1">
@@ -390,7 +414,7 @@ export function VectorArtMaker() {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="e.g. retro camera, galaxy icon, shield logo, cross logo..."
-            className="w-full text-xs font-medium bg-white rounded-xl border border-stone-250 p-2.5 outline-none focus:border-emerald-600"
+            className="w-full text-xs font-medium bg-white rounded-xl border border-stone-200 p-2.5 outline-none focus:border-emerald-600"
           />
         </div>
 
@@ -422,7 +446,7 @@ export function VectorArtMaker() {
           <div className="flex gap-2 justify-center pt-2">
             <button
               onClick={handleCopyCode}
-              className="px-3 py-1.5 border border-stone-250 hover:bg-stone-50 rounded-lg text-[11px] font-bold text-stone-700 flex items-center gap-1 transition shadow-2xs active:scale-95"
+              className="px-3 py-1.5 border border-stone-200 hover:bg-stone-50 rounded-lg text-[11px] font-bold text-stone-700 flex items-center gap-1 transition shadow-2xs active:scale-95"
             >
               {isCopied ? (
                 <>

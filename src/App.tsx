@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Megaphone, Mic, Zap, AlertTriangle, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { User, Book, MemberUploadRequest, CommunityMessage, SavedDocument, GameScore, AppSettings, BookOrder } from "./types";
 import { INITIAL_BOOKS, INITIAL_MEMBER_UPLOADS, INITIAL_COMMUNITY_CHATS } from "./data";
@@ -46,6 +46,10 @@ import ZionCampus3DView from "./components/ZionCampus3DView";
 import ZionDesignSystemViewer from "./components/ZionDesignSystemViewer";
 import ZionSettingsPanel from "./components/ZionSettingsPanel";
 import ZionAdminPortal from "./components/ZionAdminPortal";
+import LeadershipCentre from "./components/LeadershipCentre";
+import EventsCentre from "./components/EventsCentre";
+import LanguageTeacher from "./components/LanguageTeacher";
+import FinanceDashboard from "./components/FinanceDashboard";
 import { BOOKS_DEFAULT_COVER } from "./lib/showcase";
 import { secureApiFetch, setSessionToken } from "./lib/aiClient";
 import { syncSqlProfile } from "./lib/sqlClient";
@@ -111,10 +115,19 @@ export default function App() {
 
   // Global application brand and custom themes configuration settings
   const [globalSettings, setGlobalSettings] = useState<AppSettings>({
-    primaryColor: "#A8421B",
+    primaryColor: "#155EEF",
     fontSizeMultiplier: 1.0,
     customLogoUrl: ""
   });
+  const [systemNotice, setSystemNotice] = useState<{ type: "info" | "error"; text: string } | null>(null);
+  const triggerSystemNotice = (text: string, type: "info" | "error" = "info") => {
+    setSystemNotice({ type, text });
+  };
+  useEffect(() => {
+    if (!systemNotice) return;
+    const t = setTimeout(() => setSystemNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [systemNotice]);
 
   const [offlineMode, setOfflineMode] = useState<boolean>(() => {
     return localStorage.getItem("WAFULA_OFFLINE_MODE") === "true";
@@ -1235,7 +1248,7 @@ export default function App() {
           const event = new CustomEvent("WAFULA_SAVE_DRAFT");
           document.dispatchEvent(event);
         } else {
-          alert("📋 Shortcut Info: [Ctrl+S] is configured to automatically save draft content instantly within the 'Doc Studio' editor. Please open the Doc Studio to write and save your professional summaries!");
+          triggerSystemNotice("Shortcut Info: [Ctrl+S] saves draft content inside the Doc Studio editor.", "info");
         }
       }
     };
@@ -1372,7 +1385,7 @@ export default function App() {
     try {
       setAuthError("");
       await sendPasswordResetEmail(auth, authEmail.trim());
-      alert(`A password reset link has been dispatched to ${authEmail.trim()}.`);
+      triggerSystemNotice(`A password reset link has been dispatched to ${authEmail.trim()}.`, "info");
     } catch {
       setAuthError("Live password reset requires Firebase/Supabase email delivery configuration.");
     }
@@ -1396,6 +1409,11 @@ export default function App() {
   // View navigator with history trace tracking and URL synchronization
   const navigateTo = (rawView: string) => {
     const viewStr = normalizeView(rawView);
+    try {
+      const existing: string[] = JSON.parse(localStorage.getItem("ZION_RECENT_VIEWS") || "[]");
+      const updatedRecent = [viewStr, ...existing.filter((v) => v !== viewStr)].slice(0, 6);
+      localStorage.setItem("ZION_RECENT_VIEWS", JSON.stringify(updatedRecent));
+    } catch {}
     if (typeof window !== "undefined") {
       const targetUrl =
         viewStr === "admin"
@@ -1432,7 +1450,7 @@ export default function App() {
 
     const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!Speech) {
-      setVoiceNotification("⚠️ Web Speech API is not supported in this browser.");
+      setVoiceNotification("Web Speech API is not supported in this browser.");
       setVoiceControlActive(false);
       return;
     }
@@ -1453,17 +1471,17 @@ export default function App() {
 
       if (transcript.includes("open library") || transcript.includes("library")) {
         navigateTo("store");
-        setVoiceNotification("🔊 Voice Command: Opened Library");
+        setVoiceNotification("Voice Command: Opened Library");
         const t = setTimeout(() => setVoiceNotification(null), 3000);
         return () => clearTimeout(t);
       } else if (transcript.includes("go back") || transcript.includes("back")) {
         handlePopBackHistory();
-        setVoiceNotification("🔊 Voice Command: Navigated Back");
+        setVoiceNotification("Voice Command: Navigated Back");
         const t = setTimeout(() => setVoiceNotification(null), 3000);
         return () => clearTimeout(t);
       } else if (transcript.includes("save document") || transcript.includes("save")) {
         window.dispatchEvent(new CustomEvent("voice-save-document"));
-        setVoiceNotification("🔊 Voice Command: Save Document triggered");
+        setVoiceNotification("Voice Command: Save Document triggered");
         const t = setTimeout(() => setVoiceNotification(null), 3000);
         return () => clearTimeout(t);
       }
@@ -1472,7 +1490,7 @@ export default function App() {
     rec.onerror = (err: any) => {
       console.warn("Speech recognition error:", err);
       if (err.error === 'not-allowed') {
-        setVoiceNotification("❌ Microphone permission denied.");
+        setVoiceNotification("Microphone permission denied.");
         setVoiceControlActive(false);
       }
     };
@@ -2069,7 +2087,7 @@ export default function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data?.error || "Permission denied: finance administrator authorization required.");
+        triggerSystemNotice(data?.error || "Permission denied: finance administrator authorization required.", "error");
         return;
       }
       setBookOrders((prev) => {
@@ -2086,7 +2104,7 @@ export default function App() {
       });
       syncOrdersFromServer();
     } catch {
-      alert("Could not reach order verification server.");
+      triggerSystemNotice("Could not reach order verification server.", "error");
     }
   };
 
@@ -2100,7 +2118,7 @@ export default function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data?.error || "Permission denied: finance administrator authorization required.");
+        triggerSystemNotice(data?.error || "Permission denied: finance administrator authorization required.", "error");
         return;
       }
       setBookOrders((prev) => {
@@ -2116,7 +2134,7 @@ export default function App() {
         return updated;
       });
     } catch {
-      alert("Could not reach order verification server.");
+      triggerSystemNotice("Could not reach order verification server.", "error");
     }
   };
 
@@ -2149,7 +2167,7 @@ export default function App() {
     deleteUploadRequestFromFirestore(id).catch((err) => {
       console.warn("Could not delete request from Firestore:", err);
     });
-    alert("Member deletion request approved. File completely wiped from database hosts.");
+    triggerSystemNotice("Member deletion request approved. File removed from storage.", "info");
   };
 
   // Admin deletes any upload permanently
@@ -2250,7 +2268,7 @@ export default function App() {
       const res = await secureApiFetch(`/api/books/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (res.status === 403) {
         const data = await res.json().catch(() => ({}));
-        alert(data?.error || "Permission denied: authorized book manager role required to delete books.");
+        triggerSystemNotice(data?.error || "Permission denied: authorized book manager role required to delete books.", "error");
         return;
       }
     } catch {
@@ -2280,7 +2298,7 @@ export default function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data?.error || `Membership is required to post in ${channel}.`);
+        triggerSystemNotice(data?.error || `Membership is required to post in ${channel}.`, "error");
         return;
       }
     } catch {
@@ -2319,7 +2337,7 @@ export default function App() {
       });
       if (res.status === 403) {
         const data = await res.json().catch(() => ({}));
-        alert(data?.error || "Only the message owner or an authorized moderator may edit this message.");
+        triggerSystemNotice(data?.error || "Only the message owner or an authorized moderator may edit this message.", "error");
         return;
       }
     } catch {}
@@ -2345,7 +2363,7 @@ export default function App() {
       });
       if (res.status === 403) {
         const data = await res.json().catch(() => ({}));
-        alert(data?.error || "Only the message owner or an authorized moderator may delete this message.");
+        triggerSystemNotice(data?.error || "Only the message owner or an authorized moderator may delete this message.", "error");
         return;
       }
     } catch {}
@@ -2407,7 +2425,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen safe-area-bottom flex flex-col bg-bg-app text-text-primary font-sans selection:bg-orange-100 selection:text-orange-950 transition-colors duration-200 ${sleekMode ? "sleek-mode-active text-sm font-medium tracking-tight" : ""}`}>
+    <div className={`min-h-screen safe-area-bottom flex flex-col bg-bg-app text-text-primary font-sans selection:bg-blue-100 selection:text-[#0B254D] transition-colors duration-200 ${sleekMode ? "sleek-mode-active text-sm font-medium tracking-tight" : ""}`}>
       
       {/* Universal navigation layout frame */}
       <Navigation
@@ -2436,15 +2454,33 @@ export default function App() {
 
       {/* Main interactive window viewport */}
       <main className="flex-grow pt-3 md:pt-4 pb-24 lg:pb-14 min-h-[calc(100vh-4rem)] w-full max-w-full overflow-x-hidden flex flex-col safe-area-x">
+        {systemNotice && (
+          <div
+            className={`mx-3 sm:mx-4 mb-3 rounded-xl border px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-3 ${
+              systemNotice.type === "error"
+                ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
+                : "bg-[#EFF6FF] dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-[#0B254D] dark:text-blue-200"
+            }`}
+          >
+            <span>{systemNotice.text}</span>
+            <button
+              type="button"
+              onClick={() => setSystemNotice(null)}
+              className="font-bold underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {broadcastAnnouncement && !isBannerClosed && (
-          <div className="mx-3 sm:mx-4 mb-4 md:mb-6 relative overflow-hidden bg-gradient-to-r from-red-700 via-rose-700 to-amber-600 text-white rounded-2xl p-3 sm:p-4 shadow-md flex items-center justify-between gap-2.5 sm:gap-4 animate-fade-in border border-rose-500/25">
+          <div className="mx-3 sm:mx-4 mb-4 md:mb-6 relative overflow-hidden bg-gradient-to-r from-[#0B254D] via-[#123A78] to-[#155EEF] text-white rounded-2xl p-3 sm:p-4 shadow-md flex items-center justify-between gap-2.5 sm:gap-4 animate-fade-in border border-blue-400/25">
             <div className="flex items-center gap-2 sm:gap-3">
-              <div className="bg-white/10 p-1.5 sm:p-2 rounded-xl backdrop-blur-md shrink-0 flex items-center justify-center">
-                <span className="text-base sm:text-xl">📢</span>
+              <div className="bg-white/15 p-2 rounded-xl shrink-0 flex items-center justify-center">
+                <Megaphone className="h-4 w-4 sm:h-5 sm:w-5 text-[#F5B82E]" />
               </div>
               <div className="space-y-0.5 text-left">
-                <span className="text-[8px] sm:text-[9px] font-mono font-extrabold uppercase bg-white/20 px-2 py-0.5 rounded-full select-none tracking-wider">Site-Wide Broadcast Announcement</span>
+                <span className="text-[8px] sm:text-[9px] font-mono font-extrabold uppercase bg-white/15 px-2 py-0.5 rounded-full select-none tracking-wider text-blue-100">Site-Wide Broadcast Announcement</span>
                 <p className="text-[11.5px] sm:text-xs md:text-sm font-semibold tracking-wide text-white leading-normal pt-1">{broadcastAnnouncement}</p>
               </div>
             </div>
@@ -2523,7 +2559,7 @@ export default function App() {
             )}
 
             {currentView === "companion" && (
-              <div className="light-only w-full">
+              <div className="w-full">
                 <AIChat
                   currentUser={currentUser}
                   onUnlockBadge={handleUnlockBadge}
@@ -2664,6 +2700,33 @@ export default function App() {
               />
             )}
 
+            {currentView === "leadership-centre" && (
+              <LeadershipCentre
+                currentUser={currentUser}
+                onLogIn={handleLogIn}
+                onNavigate={navigateTo}
+                onUnlockBadge={handleUnlockBadge}
+              />
+            )}
+
+            {currentView === "events-centre" && (
+              <EventsCentre
+                currentUser={currentUser}
+                onLogIn={handleLogIn}
+                onNavigate={navigateTo}
+              />
+            )}
+
+            {currentView === "language-teacher" && (
+              <LanguageTeacher currentUser={currentUser} onLogIn={handleLogIn} />
+            )}
+
+            {currentView === "finance" && (
+              <div className="mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-6">
+                <FinanceDashboard />
+              </div>
+            )}
+
             {(currentView === "manager-portal" || currentView === "admin") && (
               <ZionAdminPortal
                 currentUser={currentUser}
@@ -2689,14 +2752,14 @@ export default function App() {
 
       {/* Footer copyright */}
       <footer className="bg-bg-surface border-t border-border-main pt-6 pb-20 lg:pb-6 text-center text-xs text-text-secondary font-mono">
-        <div>© 2026 Zion Digital · Read. Lead. Transform. · Bungoma, Kenya.</div>
+        <div>2026 Zion Digital · Read. Lead. Transform. · Bungoma, Kenya.</div>
       </footer>
 
       {/* Universal Floating Voice Commands Assistant Widget */}
       <div className="fixed bottom-20 left-3 lg:bottom-6 lg:left-6 z-40">
         <div className="flex flex-col items-start space-y-2">
           {voiceNotification && (
-            <div className="bg-slate-900 text-white text-[10px] sm:text-xs font-bold py-2 px-3.5 rounded-xl shadow-xl max-w-xs border border-slate-800 animate-bounce">
+            <div className="bg-slate-900 text-white text-[10px] sm:text-xs font-bold py-2 px-3.5 rounded-xl shadow-xl max-w-xs border border-slate-800">
               {voiceNotification}
             </div>
           )}
@@ -2706,12 +2769,12 @@ export default function App() {
             onClick={() => setVoiceControlActive(!voiceControlActive)}
             className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-full border text-[11px] font-black tracking-wide shadow-lg transition duration-300 hover:scale-105 cursor-pointer select-none ${
               voiceControlActive
-                ? "bg-red-650 text-white border-red-700 hover:bg-red-705"
-                : "bg-white text-slate-800 border-slate-205 hover:bg-slate-50"
+                ? "bg-[#155EEF] text-white border-[#0B254D] hover:bg-[#0F49C7]"
+                : "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
             }`}
           >
-            <span className={voiceControlActive ? "animate-ping inline-block h-2 w-2 rounded-full bg-white mr-1" : "inline-block h-2 w-2 rounded-full bg-stone-300 mr-1"} />
-            <span>🎙️ {voiceControlActive ? "Voice Commands Active" : "Enable Voice Control"}</span>
+            <Mic className="h-3.5 w-3.5 shrink-0" />
+            <span>{voiceControlActive ? "Voice Commands Active" : "Enable Voice Control"}</span>
           </button>
         </div>
       </div>
@@ -2722,39 +2785,36 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md" onClick={() => setShowAuthModal(false)} />
           
-          <div className="relative w-full max-w-md bg-stone-900 text-slate-100 rounded-3xl shadow-2xl border border-stone-800 p-8 overflow-hidden animate-in fade-in zoom-in-95 duration-250 select-none">
-            {/* Background absolute ambient glows */}
-            <div className="absolute top-0 right-0 -mr-16 -mt-16 w-36 h-36 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-36 h-36 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
-
-            {/* Design header */}
-            <div className="flex items-center justify-between border-b border-stone-800 pb-5 mb-5 relative z-10">
+          <div className="relative w-full max-w-md bg-[#0B254D] text-slate-100 rounded-3xl shadow-2xl border border-blue-900 p-8 overflow-hidden animate-in fade-in zoom-in-95 duration-250 select-none">
+            <div className="flex items-center justify-between border-b border-blue-900/70 pb-5 mb-5 relative z-10">
               <div className="flex items-center space-x-3.5 text-left">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-extrabold shadow-lg shadow-blue-900/30 font-display text-lg select-none">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#155EEF] to-blue-500 text-white font-extrabold shadow-lg font-display text-lg select-none">
                   Z
                 </div>
                 <div>
                   <h3 className="font-display font-black text-white text-base tracking-tight">Zion Digital Gateway</h3>
-                  <p className="text-[10px] text-stone-400 font-mono tracking-wider uppercase">Bungoma Shared Academic Ledger</p>
+                  <p className="text-[10px] text-blue-200 font-mono tracking-wider uppercase">Bungoma Shared Academic Ledger</p>
                 </div>
               </div>
               <button 
+                type="button"
                 onClick={() => setShowAuthModal(false)} 
-                className="text-stone-400 hover:text-white transition p-1.5 rounded-lg hover:bg-stone-800"
+                className="text-blue-200 hover:text-white transition p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+                aria-label="Close sign in dialog"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Selector Tabs (Login vs Register) */}
-            <div className="flex bg-stone-950/60 p-1 rounded-xl border border-stone-800/80 mb-5 relative z-10 text-xs font-bold text-stone-400">
+            <div className="flex bg-[#07142B] p-1 rounded-xl border border-blue-900/80 mb-5 relative z-10 text-xs font-bold text-blue-200">
               <button
                 type="button"
                 onClick={() => { setAuthMode("login"); setAuthError(""); }}
-                className={`flex-1 py-2 rounded-lg text-center transition-all ${
+                className={`flex-1 py-2 rounded-lg text-center transition-all cursor-pointer ${
                   authMode === "login" 
-                    ? "bg-stone-800 text-white shadow-xs" 
-                    : "hover:text-stone-200"
+                    ? "bg-[#155EEF] text-white shadow-xs" 
+                    : "hover:text-white"
                 }`}
               >
                 Sign In
@@ -2762,10 +2822,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => { setAuthMode("register"); setAuthError(""); }}
-                className={`flex-1 py-2 rounded-lg text-center transition-all ${
+                className={`flex-1 py-2 rounded-lg text-center transition-all cursor-pointer ${
                   authMode === "register" 
-                    ? "bg-stone-800 text-white shadow-xs" 
-                    : "hover:text-stone-200"
+                    ? "bg-[#155EEF] text-white shadow-xs" 
+                    : "hover:text-white"
                 }`}
               >
                 Register
@@ -2774,10 +2834,13 @@ export default function App() {
 
             {/* Quick Demo Pre-fill Action (Only for Login) */}
             {authMode === "login" && (
-              <div className="mb-5 bg-stone-950/40 border border-stone-800/80 p-4 rounded-2xl text-left relative z-10">
-                <span className="text-[9px] font-black text-amber-500 uppercase block tracking-wider font-mono">⚡ QUICK DEMO AUTO-FILL</span>
-                <p className="text-[10.5px] text-stone-400 mt-1 leading-relaxed">
-                  Click below to instantly populate secure credentials for testing purposes:
+              <div className="mb-5 bg-[#07142B]/80 border border-blue-900/70 p-4 rounded-2xl text-left relative z-10">
+                <span className="text-[9px] font-black text-[#F5B82E] uppercase flex items-center gap-1 tracking-wider font-mono">
+                  <Zap className="h-3 w-3" />
+                  QUICK DEMO AUTO-FILL
+                </span>
+                <p className="text-[10.5px] text-blue-100/80 mt-1 leading-relaxed">
+                  Click below to instantly populate demo member credentials:
                 </p>
                 <div className="flex gap-2 mt-2.5">
                   <button
@@ -2787,7 +2850,7 @@ export default function App() {
                       setAuthPassword("password");
                       setAuthError("");
                     }}
-                    className="bg-stone-800 hover:bg-stone-750 border border-stone-700 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg transition active:scale-95"
+                    className="bg-[#155EEF] hover:bg-[#0F49C7] text-white text-[10px] font-bold px-3 py-1.5 rounded-lg transition active:scale-95 cursor-pointer"
                   >
                     Load General Member Demo
                   </button>
@@ -2799,7 +2862,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleGoogleMockLogin}
-              className="w-full mb-5 py-2.5 px-4 border border-stone-700 rounded-xl text-xs font-bold text-stone-100 bg-stone-950/60 hover:bg-stone-950 transition flex items-center justify-center space-x-2.5 relative z-10 cursor-pointer active:scale-98"
+              className="w-full mb-5 py-2.5 px-4 border border-blue-800 rounded-xl text-xs font-bold text-white bg-[#07142B] hover:bg-blue-950 transition flex items-center justify-center space-x-2.5 relative z-10 cursor-pointer active:scale-95"
             >
               <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -2810,53 +2873,54 @@ export default function App() {
               <span>Continue with Google</span>
             </button>
 
-            <div className="relative flex items-center justify-center my-4 relative z-10">
-              <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-stone-800" /></div>
-              <span className="relative bg-stone-900 px-3 font-mono text-[8.5px] uppercase font-black text-stone-550 text-stone-500 tracking-wider">OR EMAIL ACCESS</span>
+            <div className="relative flex items-center justify-center my-4 z-10">
+              <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-blue-900" /></div>
+              <span className="relative bg-[#0B254D] px-3 font-mono text-[8.5px] uppercase font-black text-blue-300 tracking-wider">OR EMAIL ACCESS</span>
             </div>
 
             {/* Main Form */}
-            <form onSubmit={handleProcessSubmitAuth} className="space-y-4.5 text-xs text-left relative z-10">
+            <form onSubmit={handleProcessSubmitAuth} className="space-y-4 text-xs text-left relative z-10">
               {authError && (
-                <div className="bg-rose-950/20 border border-rose-900/50 text-rose-300 p-3 rounded-xl font-bold text-[11px] leading-relaxed">
-                  ⚠️ {authError}
+                <div className="bg-rose-950/30 border border-rose-800/70 text-rose-200 p-3 rounded-xl font-bold text-[11px] leading-relaxed flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+                  <span>{authError}</span>
                 </div>
               )}
 
               {authMode === "register" && (
                 <div className="space-y-1.5">
-                  <label className="block text-stone-400 font-bold uppercase tracking-wider text-[9px] font-mono">Full Name</label>
+                  <label className="block text-blue-200 font-bold uppercase tracking-wider text-[9px] font-mono">Full Name</label>
                   <input
                     type="text"
                     required
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     placeholder="e.g. Kelvin Wafula"
-                    className="w-full rounded-xl border border-stone-800 bg-stone-950/55 p-3 font-semibold text-white placeholder-stone-650 outline-none focus:border-blue-600 transition"
+                    className="w-full rounded-xl border border-blue-900 bg-[#07142B] p-3 font-semibold text-white placeholder-blue-300/50 outline-none focus:border-blue-400 transition"
                   />
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="block text-stone-400 font-bold uppercase tracking-wider text-[9px] font-mono">Email Reference</label>
+                <label className="block text-blue-200 font-bold uppercase tracking-wider text-[9px] font-mono">Email Reference</label>
                 <input
                   type="email"
                   required
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
                   placeholder="e.g. member@wafula.com"
-                  className="w-full rounded-xl border border-stone-800 bg-stone-950/55 p-3 font-semibold text-white placeholder-stone-650 outline-none focus:border-blue-600 transition"
+                  className="w-full rounded-xl border border-blue-900 bg-[#07142B] p-3 font-semibold text-white placeholder-blue-300/50 outline-none focus:border-blue-400 transition"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
-                  <label className="block text-stone-400 font-bold uppercase tracking-wider text-[9px] font-mono">Secure Passphrase</label>
+                  <label className="block text-blue-200 font-bold uppercase tracking-wider text-[9px] font-mono">Secure Passphrase</label>
                   {authMode === "login" && (
                     <button
                       type="button"
                       onClick={handlePasswordReset}
-                      className="text-[10px] font-bold text-blue-400 hover:text-blue-300 hover:underline transition cursor-pointer"
+                      className="text-[10px] font-bold text-blue-300 hover:text-white hover:underline transition cursor-pointer"
                     >
                       Forgot Password?
                     </button>
@@ -2868,15 +2932,15 @@ export default function App() {
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
                   placeholder="Minimum 4 characters"
-                  className="w-full rounded-xl border border-stone-800 bg-stone-950/55 p-3 font-semibold text-white placeholder-stone-650 outline-none focus:border-blue-600 transition"
+                  className="w-full rounded-xl border border-blue-900 bg-[#07142B] p-3 font-semibold text-white placeholder-blue-300/50 outline-none focus:border-blue-400 transition"
                 />
               </div>
 
               {authMode === "register" && (
                 <div className="space-y-1.5">
-                  <div className="flex justify-between items-center text-stone-400 font-bold">
+                  <div className="flex justify-between items-center text-blue-200 font-bold">
                     <label className="uppercase tracking-wider text-[9px] font-mono">Daily Reading Goal</label>
-                    <span className="text-blue-400 font-mono font-black">{regGoal} Minutes</span>
+                    <span className="text-[#F5B82E] font-mono font-black">{regGoal} Minutes</span>
                   </div>
                   <input
                     type="range"
@@ -2885,7 +2949,7 @@ export default function App() {
                     step="5"
                     value={regGoal}
                     onChange={(e) => setRegGoal(Number(e.target.value))}
-                    className="w-full h-1.5 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                    className="w-full h-1.5 bg-blue-950 rounded-lg appearance-none cursor-pointer accent-blue-500"
                   />
                 </div>
               )}
@@ -2894,13 +2958,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowAuthModal(false)}
-                  className="flex-1 rounded-xl border border-stone-800 font-bold py-3 hover:bg-stone-850 text-stone-300 transition-all text-center cursor-pointer"
+                  className="flex-1 rounded-xl border border-blue-800 font-bold py-3 hover:bg-white/10 text-blue-100 transition-all text-center cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3 tracking-wide shadow-lg shadow-blue-900/30 transition-all text-center cursor-pointer active:scale-95"
+                  className="flex-1 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white font-bold py-3 tracking-wide shadow-lg transition-all text-center cursor-pointer active:scale-95"
                 >
                   {authMode === "register" ? "Create Account" : "Access Hub"}
                 </button>

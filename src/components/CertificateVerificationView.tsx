@@ -203,7 +203,7 @@ export default function CertificateVerificationView({
             <div className="bg-stone-900/40 border border-stone-800/80 rounded-2xl p-5 space-y-4 text-xs">
               
               {/* Scholar Name */}
-              <div className="flex justify-between items-center pb-3 border-b border-stone-850">
+              <div className="flex justify-between items-center pb-3 border-b border-stone-800">
                 <div className="flex items-center space-x-2.5 text-stone-400">
                   <User className="h-4 w-4" />
                   <span>Graduate Scholar</span>
@@ -214,7 +214,7 @@ export default function CertificateVerificationView({
               </div>
 
               {/* School */}
-              <div className="flex justify-between items-start pb-3 border-b border-stone-850">
+              <div className="flex justify-between items-start pb-3 border-b border-stone-800">
                 <div className="flex items-center space-x-2.5 text-stone-400">
                   <Building className="h-4 w-4 shrink-0" />
                   <span>Academic Faculty</span>
@@ -225,7 +225,7 @@ export default function CertificateVerificationView({
               </div>
 
               {/* Syllabus Study */}
-              <div className="flex justify-between items-start pb-3 border-b border-stone-850">
+              <div className="flex justify-between items-start pb-3 border-b border-stone-800">
                 <div className="flex items-center space-x-2.5 text-stone-400">
                   <Landmark className="h-4 w-4 shrink-0" />
                   <span>Syllabus Program</span>
@@ -236,7 +236,7 @@ export default function CertificateVerificationView({
               </div>
 
               {/* Verified Grade Score */}
-              <div className="flex justify-between items-center pb-3 border-b border-stone-850">
+              <div className="flex justify-between items-center pb-3 border-b border-stone-800">
                 <div className="flex items-center space-x-2.5 text-stone-400">
                   <Award className="h-4 w-4" />
                   <span>Academic Standing</span>
@@ -282,7 +282,7 @@ export default function CertificateVerificationView({
           /* NOT FOUND / ERROR STATE */
           <div className="space-y-6">
             <div className="bg-red-950/30 border border-red-500/20 p-5 rounded-2xl flex flex-col items-center justify-center text-center space-y-3">
-              <AlertCircle className="h-9 w-9 text-red-500 animate-bounce" />
+              <AlertCircle className="h-9 w-9 text-red-500" />
               <div>
                 <span className="text-red-500 font-extrabold text-xs uppercase block tracking-wider mb-1">
                   Registration Hash Flagged
@@ -300,7 +300,7 @@ export default function CertificateVerificationView({
                 onClick={() => setCertQuerySample()}
                 className="text-xs text-amber-500 hover:text-amber-400 underline font-mono cursor-pointer"
               >
-                💡 Load Sample Chancellor Verification Entry to Preview Page Flow
+                Load Sample Chancellor Verification Entry to Preview Page Flow
               </button>
             </div>
           </div>
@@ -322,7 +322,7 @@ export default function CertificateVerificationView({
               window.history.replaceState({}, window.document.title, window.location.pathname);
               onClose();
             }}
-            className="flex items-center space-x-1.5 text-xs text-stone-400 hover:text-stone-200 transition bg-stone-900 border border-stone-850 px-4 py-2.5 rounded-xl cursor-pointer"
+            className="flex items-center space-x-1.5 text-xs text-stone-400 hover:text-stone-200 transition bg-stone-900 border border-stone-800 px-4 py-2.5 rounded-xl cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Return to School Dashboard</span>

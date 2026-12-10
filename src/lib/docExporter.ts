@@ -634,3 +634,231 @@ export function exportVaultSummariesPDF(
   return { success: true, exportedCount: documents.length, filename: finalFilename };
 }
 
+export interface ExportDraftSummaryOptions {
+  title: string;
+  content: string;
+  folder?: string;
+  authorName?: string;
+  typography?: "serif" | "sans" | "mono";
+  marginPreset?: "compact" | "normal" | "wide";
+  highlights?: { id: string; text: string; color: string }[];
+}
+
+/**
+ * Exports the active DocStudio editor draft or summary into a formatted,
+ * paginated A4 PDF file using jsPDF.
+ */
+export function exportDraftSummaryPDF(
+  options: ExportDraftSummaryOptions
+): { success: boolean; filename: string } {
+  const rawBody = String(options.content || "").trim();
+  if (!rawBody) {
+    return { success: false, filename: "" };
+  }
+
+  const cleanTitle = sanitizePdfText(options.title || "Untitled Document") || "Untitled Document";
+  const cleanFolder = sanitizePdfText(options.folder || "General");
+  const cleanAuthor = sanitizePdfText(options.authorName || "Zion Digital Studio Member");
+  const cleanBody = sanitizePdfText(rawBody);
+  const wordCount = cleanBody.split(/\s+/).filter(Boolean).length;
+  const exportDateStr = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+  const fontFamily =
+    options.typography === "serif"
+      ? "times"
+      : options.typography === "mono"
+      ? "courier"
+      : "helvetica";
+
+  const margin =
+    options.marginPreset === "compact" ? 14 : options.marginPreset === "wide" ? 26 : 19;
+
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const maxLineWidth = pageWidth - margin * 2;
+  const bottomLimit = pageHeight - 20;
+
+  doc.setProperties({
+    title: cleanTitle,
+    subject: "Zion Digital Document Studio Summary",
+    author: cleanAuthor,
+  });
+
+  const drawHeader = (isFirstPage: boolean) => {
+    if (isFirstPage) {
+      doc.setFillColor(11, 37, 77);
+      doc.rect(0, 0, pageWidth, 27, "F");
+
+      doc.setFillColor(245, 184, 46);
+      doc.rect(0, 27, pageWidth, 1.2, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12.5);
+      doc.text("ZION DIGITAL DOCUMENT STUDIO", margin, 12);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(226, 232, 240);
+      doc.text("FORMATTED DRAFT & SUMMARY EXPORT", margin, 19);
+      doc.text(exportDateStr, pageWidth - margin, 19, { align: "right" });
+    } else {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text("ZION DIGITAL DOCUMENT STUDIO", margin, 12);
+      doc.text(cleanTitle.slice(0, 50), pageWidth - margin, 12, { align: "right" });
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.3);
+      doc.line(margin, 14.5, pageWidth - margin, 14.5);
+    }
+  };
+
+  drawHeader(true);
+  let currentY = 38;
+
+  const ensureSpace = (neededMm: number) => {
+    if (currentY + neededMm > bottomLimit) {
+      doc.addPage();
+      drawHeader(false);
+      currentY = 22;
+    }
+  };
+
+  // Title block
+  doc.setFont(fontFamily, "bold");
+  doc.setFontSize(19);
+  doc.setTextColor(11, 37, 77);
+  const titleLines = doc.splitTextToSize(cleanTitle, maxLineWidth);
+  doc.text(titleLines, margin, currentY);
+  currentY += titleLines.length * 7.5 + 2;
+
+  // Metadata strip
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(margin, currentY, maxLineWidth, 10, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    `Author: ${cleanAuthor}  |  Folder: ${cleanFolder}  |  Words: ${wordCount}  |  Date: ${exportDateStr}`,
+    margin + 3,
+    currentY + 6.3
+  );
+  currentY += 16;
+
+  // Structured body content
+  const lines = cleanBody.split("\n");
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      currentY += 3.5;
+      continue;
+    }
+
+    const isH1 = /^#\s+/.test(trimmed);
+    const isH2 = /^##\s+/.test(trimmed);
+    const isH3 =
+      /^###\s+/.test(trimmed) ||
+      /^(CHAPTER|TOPIC|MODULE|SECTION|SUMMARY|CONCLUSION)\b/i.test(trimmed);
+    const isBullet = /^[-*]\s+/.test(trimmed);
+
+    if (isH1 || isH2 || isH3) {
+      const headingText = trimmed.replace(/^#{1,4}\s+/, "").replace(/\*\*/g, "");
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(isH1 ? 13 : isH2 ? 11.5 : 10.5);
+      doc.setTextColor(isH1 ? 153 : 11, isH1 ? 27 : 37, isH1 ? 27 : 77);
+      const wrapped = doc.splitTextToSize(headingText, maxLineWidth);
+      ensureSpace(wrapped.length * 5.5 + 4);
+      doc.text(wrapped, margin, currentY);
+      currentY += wrapped.length * 5.5 + 2.5;
+    } else if (isBullet) {
+      const bulletText = trimmed.replace(/^[-*]\s+/, "").replace(/\*\*(.*?)\*\*/g, "$1");
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(10.5);
+      doc.setTextColor(30, 41, 59);
+      const wrapped = doc.splitTextToSize(`- ${bulletText}`, maxLineWidth - 4);
+      ensureSpace(wrapped.length * 5 + 2);
+      doc.text(wrapped, margin + 3, currentY);
+      currentY += wrapped.length * 5 + 1.8;
+    } else {
+      const paragraphText = trimmed.replace(/\*\*(.*?)\*\*/g, "$1");
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(10.5);
+      doc.setTextColor(30, 41, 59);
+      const wrapped = doc.splitTextToSize(paragraphText, maxLineWidth);
+      ensureSpace(wrapped.length * 5 + 2.5);
+      doc.text(wrapped, margin, currentY);
+      currentY += wrapped.length * 5 + 2.5;
+    }
+  }
+
+  // Highlight tags section if present
+  if (Array.isArray(options.highlights) && options.highlights.length > 0) {
+    ensureSpace(16);
+    currentY += 4;
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(margin, currentY, pageWidth - margin, currentY);
+    currentY += 6;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(11, 37, 77);
+    doc.text("KEY HIGHLIGHTS", margin, currentY);
+    currentY += 5;
+
+    options.highlights.forEach((hl) => {
+      const hlText = sanitizePdfText(hl.text);
+      if (!hlText) return;
+      doc.setFont(fontFamily, "italic");
+      doc.setFontSize(9.5);
+      doc.setTextColor(71, 85, 105);
+      const wrapped = doc.splitTextToSize(`- "${hlText}"`, maxLineWidth - 4);
+      ensureSpace(wrapped.length * 4.8 + 1.5);
+      doc.text(wrapped, margin + 3, currentY);
+      currentY += wrapped.length * 4.8 + 1.5;
+    });
+  }
+
+  const totalPages = doc.internal.pages.length - 1;
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.25);
+    doc.line(margin, pageHeight - 14, pageWidth - margin, pageHeight - 14);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Zion Digital Publishers - Bungoma, Kenya", margin, pageHeight - 9);
+    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 9, {
+      align: "right",
+    });
+  }
+
+  const safeBase =
+    cleanTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "document_summary";
+  const finalFilename = `${safeBase}.pdf`;
+  doc.save(finalFilename);
+
+  return { success: true, filename: finalFilename };
+}
+
+

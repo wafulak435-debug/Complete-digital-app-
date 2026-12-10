@@ -3,12 +3,12 @@ import { Book, Badge, Devotional, CommunityMessage, MemberUploadRequest } from "
 export const INITIAL_BOOKS: Book[] = [];
 
 export const BADGES: Badge[] = [
-  { id: "badge_1", name: "Fiction Explorer", description: "Read at least 10 minutes of fictional African literature.", icon: "📚", category: "Fiction" },
-  { id: "badge_2", name: "Early Devoted", description: "Read the Devotional Bible before 8:00 AM dynamic time.", icon: "🌅", category: "Religion" },
-  { id: "badge_3", name: "Bungoma Scholar", description: "Completed lessons inside the custom Leadership School.", icon: "🎓", category: "Education" },
-  { id: "badge_4", name: "Streak Master", description: "Maintained a 5-day reading streak goal.", icon: "🔥", category: "General" },
-  { id: "badge_5", name: "STEM Genius", description: "Run complex math problem calculations on the AI engine.", icon: "🔬", category: "Science" },
-  { id: "badge_6", name: "Creator Companion", description: "Published a formatted book using the Wafula AI publishing machine.", icon: "✍️", category: "Self-Help" }
+  { id: "badge_1", name: "Fiction Explorer", description: "Read at least 10 minutes of fictional African literature.", icon: "book", category: "Fiction" },
+  { id: "badge_2", name: "Early Devoted", description: "Read the Devotional Bible before 8:00 AM dynamic time.", icon: "sun", category: "Religion" },
+  { id: "badge_3", name: "Bungoma Scholar", description: "Completed lessons inside the custom Leadership School.", icon: "graduation", category: "Education" },
+  { id: "badge_4", name: "Streak Master", description: "Maintained a 5-day reading streak goal.", icon: "flame", category: "General" },
+  { id: "badge_5", name: "STEM Genius", description: "Run complex math problem calculations on the AI engine.", icon: "flask", category: "Science" },
+  { id: "badge_6", name: "Creator Companion", description: "Published a formatted book using the Wafula AI publishing machine.", icon: "pen", category: "Self-Help" }
 ];
 
 export const DEVOTIONALS: Devotional[] = [

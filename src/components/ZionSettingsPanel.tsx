@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import {
-  User as UserIcon, Bell, Shield, CreditCard, Eye, Globe, Download, Trash2, CheckCircle2, Save, X
+  User as UserIcon, Bell, Shield, CreditCard, Eye, Download, CheckCircle2, Save, X
 } from "lucide-react";
 import { User } from "../types";
 
@@ -40,6 +40,27 @@ export default function ZionSettingsPanel({ currentUser, onClose, isDarkMode, on
 
   const handleSave = () => {
     setSavedNotice("Settings successfully updated and synchronized across all campus nodes.");
+    setTimeout(() => setSavedNotice(null), 3500);
+  };
+
+  const handleExportAccountData = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      account: { fullName, email, phone, timeZone, language, role: currentUser?.role || "student" },
+      notifications: { notifApp, notifDeadlines, notifClasses, notifEvents, notifBooks, notifOrders },
+      security: { twoFactor, offlineCache },
+      accessibility: { isDarkMode, highContrast, largerText },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `zion-digital-account-export-${Date.now()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setSavedNotice("Account settings and archive exported as JSON.");
     setTimeout(() => setSavedNotice(null), 3500);
   };
 
@@ -204,7 +225,7 @@ export default function ZionSettingsPanel({ currentUser, onClose, isDarkMode, on
                   <div className="p-4 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 space-y-3">
                     <h5 className="font-bold text-xs uppercase">Data Export &amp; Vault</h5>
                     <p className="text-[11px] text-stone-500">Download a complete copy of your academic records, certificates, and prayer logs in JSON or CSV format.</p>
-                    <button type="button" onClick={() => alert("Preparing secure academic data export archive...")} className="px-3 py-1.5 bg-stone-900 text-white rounded-lg text-xs font-bold hover:bg-stone-800 flex items-center gap-1.5 cursor-pointer">
+                    <button type="button" onClick={handleExportAccountData} className="px-3 py-1.5 bg-[#0B254D] text-white rounded-lg text-xs font-bold hover:bg-[#155EEF] flex items-center gap-1.5 cursor-pointer transition">
                       <Download className="h-3.5 w-3.5" />
                       <span>Export Account Data</span>
                     </button>

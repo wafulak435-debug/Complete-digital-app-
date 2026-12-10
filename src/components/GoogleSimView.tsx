@@ -109,11 +109,11 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
     setTimeout(() => {
       setLensAnalyzing(false);
       if (imgUrl.includes("maize") || imgUrl.includes("photo-1500937386664")) {
-        setLensResult("🔍 Visual Match: Kenyan Maize Crop & Agribusiness Farming Sector (Bungoma County). Found multiple research journals!");
+        setLensResult("Visual Match: Kenyan Maize Crop & Agribusiness Farming Sector (Bungoma County). Found multiple research journals.");
       } else if (imgUrl.includes("book") || imgUrl.includes("photo-1544716278")) {
-        setLensResult("🔍 Visual Match: Scholarly Leadership Literature. Related academic ebook: Vocational Leadership by Wafula.");
+        setLensResult("Visual Match: Scholarly Leadership Literature. Related academic ebook: Vocational Leadership by Wafula.");
       } else {
-        setLensResult("🔍 Visual Match: High-Speed Digital Knowledge Node & Advanced Learning Resources.");
+        setLensResult("Visual Match: High-Speed Digital Knowledge Node & Advanced Learning Resources.");
       }
     }, 2200);
   };
@@ -261,7 +261,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                   <button 
                     type="button" 
                     onClick={triggerVoiceSim} 
-                    className="p-1 hover:bg-stone-150 rounded-full transition" 
+                    className="p-1 hover:bg-stone-100 rounded-full transition" 
                     title="Search by Voice (Simulation)"
                   >
                     <Mic className="h-4.5 w-4.5 text-blue-500 hover:text-blue-700 hover:scale-110" />
@@ -269,7 +269,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                   <button 
                     type="button" 
                     onClick={() => setShowLensModal(true)} 
-                    className="p-1 hover:bg-stone-150 rounded-full transition" 
+                    className="p-1 hover:bg-stone-100 rounded-full transition" 
                     title="Search by Google Lens (Simulate AI Camera)"
                   >
                     <Camera className="h-4.5 w-4.5 text-red-500 hover:text-red-700 hover:scale-110" />
@@ -299,14 +299,14 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
               <button
                 type="button"
                 onClick={() => handleSearchSubmit(inputVal || "Bungoma County")}
-                className="px-4 py-2 bg-stone-100 hover:bg-stone-150 hover:shadow border border-stone-100 text-stone-700 rounded-lg transition"
+                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 hover:shadow border border-stone-100 text-stone-700 rounded-lg transition"
               >
                 Google Search
               </button>
               <button
                 type="button"
                 onClick={() => handleSearchSubmit("Agribusiness Wealth")}
-                className="px-4 py-2 bg-stone-100 hover:bg-stone-150 hover:shadow border border-stone-100 text-stone-700 rounded-lg transition"
+                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 hover:shadow border border-stone-100 text-stone-700 rounded-lg transition"
               >
                 I'm Feeling Lucky
               </button>
@@ -319,7 +319,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
 
             {/* Quick Home Shortcuts */}
             <div className="w-full max-w-lg mt-6 pt-6 border-t border-stone-100 text-left">
-              <span className="block text-[10px] font-black uppercase text-stone-400 tracking-wider font-mono mb-3">⚡ Quick Portal Shortcuts</span>
+              <span className="block text-[10px] font-black uppercase text-stone-400 tracking-wider font-mono mb-3">Quick Portal Shortcuts</span>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                 {shortcuts.map((sc, idx) => (
                   <button
@@ -331,7 +331,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                     <div className="h-9 w-9 rounded-full bg-stone-50 flex items-center justify-center shadow-xs">
                       {sc.icon}
                     </div>
-                    <span className="text-[10px] font-black text-stone-605 truncate w-full">{sc.title}</span>
+                    <span className="text-[10px] font-black text-stone-600 truncate w-full">{sc.title}</span>
                   </button>
                 ))}
               </div>
@@ -382,7 +382,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                     type="text"
                     value={inputVal}
                     onChange={(e) => setInputVal(e.target.value)}
-                    className="w-full pl-4 pr-12 py-1.5 border border-stone-200 shadow-sm focus:shadow-md outline-none rounded-full text-xs font-semibold text-stone-850"
+                    className="w-full pl-4 pr-12 py-1.5 border border-stone-200 shadow-sm focus:shadow-md outline-none rounded-full text-xs font-semibold text-stone-800"
                   />
                   <button type="submit" className="absolute right-3 top-2 text-blue-600 hover:text-blue-800">
                     <Search className="h-3.5 w-3.5" />
@@ -393,35 +393,34 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
 
             {/* Quick user avatar */}
             <div className="flex items-center space-x-3 text-xs select-none">
-              <div className="h-7 w-7 rounded-full bg-indigo-650 text-white font-extrabold flex items-center justify-center text-[11px] shadow">
+              <div className="h-7 w-7 rounded-full bg-indigo-600 text-white font-extrabold flex items-center justify-center text-[11px] shadow">
                 W
               </div>
             </div>
           </div>
 
           {/* Navigation Categories Tabs Bar */}
-          <div className="bg-white border-b border-stone-150 px-4 py-1.5 flex items-center space-x-4 text-[11px] font-black text-stone-500 select-none overflow-x-auto">
+          <div className="bg-white border-b border-stone-200 px-4 py-1.5 flex items-center space-x-4 text-[11px] font-black text-stone-500 select-none overflow-x-auto">
             <button 
               onClick={() => setActiveTab("all")} 
-              className={`pb-1 px-1 border-b-2 transition ${activeTab === "all" ? "border-blue-650 text-blue-650" : "border-transparent hover:text-stone-800"}`}
+              className={`pb-1 px-1 border-b-2 transition ${activeTab === "all" ? "border-blue-600 text-blue-600" : "border-transparent hover:text-stone-800"}`}
             >
               All Results
             </button>
             <button 
               onClick={() => setActiveTab("images")} 
-              className={`pb-1 px-1 border-b-2 transition ${activeTab === "images" ? "border-blue-650 text-blue-650" : "border-transparent hover:text-stone-800"}`}
+              className={`pb-1 px-1 border-b-2 transition ${activeTab === "images" ? "border-blue-600 text-blue-600" : "border-transparent hover:text-stone-800"}`}
             >
               Images
             </button>
             <button 
               onClick={() => setActiveTab("videos")} 
-              className={`pb-1 px-1 border-b-2 transition ${activeTab === "videos" ? "border-blue-650 text-blue-650" : "border-transparent hover:text-stone-800"}`}
+              className={`pb-1 px-1 border-b-2 transition ${activeTab === "videos" ? "border-blue-600 text-blue-600" : "border-transparent hover:text-stone-800"}`}
             >
               Videos
             </button>
             <button 
               onClick={() => {
-                const encoded = encodeURIComponent(queryParam);
                 onNavigate(`maps`);
               }} 
               className="pb-1 px-1 border-b-2 border-transparent hover:text-stone-800"
@@ -444,7 +443,10 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
               {/* IMAGE SEARCH MODE ONLY */}
               {activeTab === "images" ? (
                 <div className="bg-white rounded-2xl p-4.5 border border-stone-200 shadow-xs">
-                  <h3 className="text-xs font-black text-stone-400 uppercase tracking-widest font-mono mb-4">📷 Google Image Results</h3>
+                  <h3 className="text-xs font-black text-stone-400 uppercase tracking-widest font-mono mb-4 flex items-center gap-1.5">
+                    <Image className="h-3.5 w-3.5" />
+                    <span>Google Image Results</span>
+                  </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {[
                       leadershipImg,
@@ -455,7 +457,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                       creamSpineImg
                     ].map((imgSrc, idx) => (
                       <div key={idx} className="group aspect-video rounded-xl border border-stone-200 overflow-hidden relative cursor-zoom-in">
-                        <img src={imgSrc} className="w-full h-full object-cover group-hover:scale-[1.05] transition duration-305" alt="Visual" referrerPolicy="no-referrer" />
+                        <img src={imgSrc} className="w-full h-full object-cover group-hover:scale-[1.05] transition duration-300" alt="Visual" referrerPolicy="no-referrer" />
                         <div className="absolute inset-x-0 bottom-0 bg-black/60 text-white text-[9px] p-1 truncate font-mono text-center">Zion Campus Archive</div>
                       </div>
                     ))}
@@ -470,7 +472,10 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                   ].map((v, i) => (
                     <div key={i} className="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs space-y-3">
                       <div>
-                        <div className="text-[10px] text-red-650 font-bold uppercase tracking-wider font-mono">🎥 YouTube Direct Stream</div>
+                        <div className="text-[10px] text-red-600 font-bold uppercase tracking-wider font-mono flex items-center gap-1">
+                          <Play className="h-3 w-3" />
+                          <span>YouTube Direct Stream</span>
+                        </div>
                         <h4 className="text-xs font-black text-blue-800 hover:underline cursor-pointer">{v.title}</h4>
                       </div>
                       <div className="aspect-video max-w-md rounded-lg overflow-hidden border border-stone-200 bg-black">
@@ -490,21 +495,22 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                 /* CLASSIC ALL SEARCH LISTINGS */
                 <>
                   {/* Google Featured Snippet */}
-                  <div className="bg-white rounded-2xl p-4.5 border border-blue-150 shadow-sm relative overflow-hidden space-y-3">
+                  <div className="bg-white rounded-2xl p-4.5 border border-blue-100 shadow-sm relative overflow-hidden space-y-3">
                     <div className="absolute right-0 top-0 translate-x-3 -translate-y-3 w-16 h-16 rounded-full bg-blue-500/5" />
                     <div className="flex items-center space-x-1.5 text-[10px] font-black text-blue-600 uppercase tracking-widest font-mono">
-                      <Sparkles className="h-3 w-3 animate-pulse" />
+                      <Sparkles className="h-3 w-3" />
                       <span>Featured Snippet Result</span>
                     </div>
 
-                    <p className="text-[11.5px] font-sans font-medium text-stone-850 leading-relaxed">
+                    <p className="text-[11.5px] font-sans font-medium text-stone-800 leading-relaxed">
                       Based on global reference libraries, <strong className="font-extrabold text-[#111827]">"{queryParam}"</strong> is fully supported offline inside the specialized Wafula learning suite. System components provide quick links, theological scriptures database indexes, and cash balance calculators designed for East African development.
                     </p>
 
                     <div className="border-t border-stone-100 pt-2 flex items-center justify-between text-[11px]">
                       <span className="text-stone-400 font-medium">Was this automatic summary helpful?</span>
-                      <span className="text-blue-600 hover:underline font-bold cursor-pointer" onClick={() => onNavigate("store")}>
-                        Read More Books ➜
+                      <span className="text-blue-600 hover:underline font-bold cursor-pointer inline-flex items-center gap-1" onClick={() => onNavigate("store")}>
+                        <span>Read More Books</span>
+                        <ArrowRight className="h-3 w-3" />
                       </span>
                     </div>
                   </div>
@@ -526,28 +532,33 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                       
                       <div className="pt-1 select-none">
                         {res.isWiki && (
-                          <span className="inline-flex items-center space-x-1 bg-stone-105 border border-stone-200 text-stone-600 text-[9px] px-2 py-0.5 rounded-full font-bold">
-                            📖 Opens Wikipedia Reader
+                          <span className="inline-flex items-center space-x-1 bg-stone-100 border border-stone-200 text-stone-600 text-[9px] px-2 py-0.5 rounded-full font-bold">
+                            <BookOpen className="h-2.5 w-2.5" />
+                            <span>Opens Wikipedia Reader</span>
                           </span>
                         )}
                         {res.isBible && (
                           <span className="inline-flex items-center space-x-1 bg-amber-50 border border-amber-200 text-amber-700 text-[9px] px-2 py-0.5 rounded-full font-bold">
-                            🕊️ Opens Study Concordance
+                            <Compass className="h-2.5 w-2.5" />
+                            <span>Opens Study Concordance</span>
                           </span>
                         )}
                         {res.isSchool && (
                           <span className="inline-flex items-center space-x-1 bg-purple-50 border border-purple-200 text-purple-700 text-[9px] px-2 py-0.5 rounded-full font-bold">
-                            🎓 Opens Theological Classes
+                            <Grid className="h-2.5 w-2.5" />
+                            <span>Opens Theological Classes</span>
                           </span>
                         )}
                         {res.isStoreLink && (
                           <span className="inline-flex items-center space-x-1 bg-red-50 border border-red-200 text-red-700 text-[9px] px-2 py-0.5 rounded-full font-bold">
-                            📚 Reads eBook Inside Reader
+                            <BookOpen className="h-2.5 w-2.5" />
+                            <span>Reads eBook Inside Reader</span>
                           </span>
                         )}
                         {res.isTeacher && (
                           <span className="inline-flex items-center space-x-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] px-2 py-0.5 rounded-full font-bold">
-                            🗣️ Launches Vocabulary Tutor
+                            <Globe className="h-2.5 w-2.5" />
+                            <span>Launches Vocabulary Tutor</span>
                           </span>
                         )}
                       </div>
@@ -556,7 +567,10 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
 
                   {/* Google Related Search Links */}
                   <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs mt-4">
-                    <span className="block text-[10px] font-black uppercase text-stone-400 tracking-wider font-mono mb-2.5">🔍 Related Searches</span>
+                    <span className="flex items-center gap-1.5 text-[10px] font-black uppercase text-stone-400 tracking-wider font-mono mb-2.5">
+                      <Search className="h-3 w-3" />
+                      <span>Related Searches</span>
+                    </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-blue-700 font-bold font-sans">
                       {["Agribusiness in Kenya pdf", "Study notes hermeneutics free", "Swahili conjugations cheat sheet", "Bungoma County libraries maps"].map((rel, k) => (
                         <div 
@@ -600,14 +614,14 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                   </div>
                 </div>
 
-                <div className="p-4 space-y-3.5 text-xs text-stone-650 leading-relaxed font-sans">
+                <div className="p-4 space-y-3.5 text-xs text-stone-600 leading-relaxed font-sans">
                   <p className="text-[11px]">
                     {queryParam.toLowerCase().includes("bungoma") 
                       ? "Bungoma County is a regional powerhouse of agriculture, sugar milling, and maize supply situated in Western Kenya. It plays a significant academic and vocational training role."
                       : "A central focus in Wafula study guides, managing resources and high-fidelity local tracking coordinates safely."}
                   </p>
 
-                  <div className="border-t border-stone-150 pt-3 space-y-2 font-medium">
+                  <div className="border-t border-stone-200 pt-3 space-y-2 font-medium">
                     <div className="flex justify-between">
                       <span className="text-stone-400">Headquarters / Location:</span>
                       <strong className="text-stone-800 font-bold">Western Province, KE</strong>
@@ -625,9 +639,10 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                   <button
                     type="button"
                     onClick={() => onNavigate("store")}
-                    className="w-full py-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-xl text-[10.5px] font-black text-center text-stone-800 uppercase tracking-wider transition"
+                    className="w-full py-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 rounded-xl text-[10.5px] font-black text-center text-stone-800 uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5"
                   >
-                    📖 Read Reference eBooks
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>Read Reference eBooks</span>
                   </button>
                 </div>
               </div>
@@ -656,21 +671,28 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
             
             <div className="my-8 flex justify-center items-center">
               {voiceSiriStage === 0 ? (
-                <div className="flex space-x-1 items-center h-10 select-none">
-                  <div className="w-2.5 bg-blue-500 rounded-full animate-bounce h-8" />
-                  <div className="w-2.5 bg-red-500 rounded-full animate-bounce h-5 [animation-delay:0.15s]" />
-                  <div className="w-2.5 bg-yellow-500 rounded-full animate-bounce h-9 [animation-delay:0.3s]" />
-                  <div className="w-2.5 bg-green-500 rounded-full animate-bounce h-6 [animation-delay:0.45s]" />
+                <div className="flex space-x-1.5 items-center h-10 select-none">
+                  <div className="w-2.5 bg-blue-500 rounded-full animate-pulse h-8" />
+                  <div className="w-2.5 bg-red-500 rounded-full animate-pulse h-5" />
+                  <div className="w-2.5 bg-yellow-500 rounded-full animate-pulse h-9" />
+                  <div className="w-2.5 bg-green-500 rounded-full animate-pulse h-6" />
                 </div>
               ) : (
-                <div className="h-10 text-xs font-black text-blue-650 animate-pulse font-mono uppercase tracking-widest leading-none">
+                <div className="h-10 text-xs font-black text-blue-600 font-mono uppercase tracking-widest leading-none flex items-center">
                   Processing Command...
                 </div>
               )}
             </div>
 
-            <p className="text-xs font-bold text-stone-705 h-8">
-              {voiceSiriStage === 0 ? "🎤 Listening for query command..." : `🗣️ "${voiceSpokenText}"`}
+            <p className="text-xs font-bold text-stone-700 h-8 flex items-center justify-center gap-1.5">
+              {voiceSiriStage === 0 ? (
+                <>
+                  <Mic className="h-3.5 w-3.5 text-blue-600" />
+                  <span>Listening for query command...</span>
+                </>
+              ) : (
+                <span>&ldquo;{voiceSpokenText}&rdquo;</span>
+              )}
             </p>
 
             <button
@@ -692,7 +714,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                 <Camera className="h-4.5 w-4.5 text-blue-600" />
                 <h4 className="text-xs font-black uppercase text-stone-800 tracking-widest font-mono">Google Lens - Crop & Analyze</h4>
               </div>
-              <button onClick={() => { setShowLensModal(false); setLensImageUrl(null); }} className="text-stone-400 hover:text-stone-650 p-1">
+              <button onClick={() => { setShowLensModal(false); setLensImageUrl(null); }} className="text-stone-400 hover:text-stone-600 p-1">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -710,7 +732,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
                 <div 
                   key={idx} 
                   onClick={() => handleLensImageSelect(p.url)}
-                  className={`border p-1.5 rounded-xl text-center cursor-pointer hover:border-blue-500 transition-all ${lensImageUrl === p.url ? "border-blue-500 bg-blue-50/20" : "border-stone-150"}`}
+                  className={`border p-1.5 rounded-xl text-center cursor-pointer hover:border-blue-500 transition-all ${lensImageUrl === p.url ? "border-blue-500 bg-blue-50/20" : "border-stone-200"}`}
                 >
                   <img src={p.url} className="h-16 w-full object-cover rounded-lg mb-1" alt="" referrerPolicy="no-referrer" />
                   <span className="text-[9.5px] font-black text-stone-600 truncate block w-full">{p.label}</span>
@@ -720,9 +742,9 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
 
             {/* Analysis frame status */}
             {lensImageUrl && (
-              <div className="bg-stone-50 rounded-xl p-3 border border-stone-150 text-left">
+              <div className="bg-stone-50 rounded-xl p-3 border border-stone-200 text-left">
                 {lensAnalyzing ? (
-                  <div className="flex items-center space-x-2 text-xs font-bold text-blue-650 font-mono animate-pulse">
+                  <div className="flex items-center space-x-2 text-xs font-bold text-blue-600 font-mono">
                     <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-500" />
                     <span>Analyzing Image vectors...</span>
                   </div>
@@ -737,7 +759,7 @@ export default function GoogleSimView({ iframeUrl, onNavigate }: GoogleSimViewPr
             <div className="flex justify-end space-x-2 mt-4 select-none">
               <button
                 onClick={() => { setShowLensModal(false); setLensImageUrl(null); }}
-                className="px-3.5 py-1.5 bg-stone-105 hover:bg-stone-150 text-stone-500 rounded-lg text-[10px] font-bold uppercase transition"
+                className="px-3.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-500 rounded-lg text-[10px] font-bold uppercase transition"
               >
                 Close Lens
               </button>

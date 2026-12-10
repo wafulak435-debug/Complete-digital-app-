@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Music, Sparkles, Upload, Video, ArrowRight, Play, Pause, Download, Volume2, Mic, RefreshCw, Layers, ListMusic } from "lucide-react";
+import { Music, Sparkles, Upload, Video, ArrowRight, Play, Pause, Download, Volume2, Mic, RefreshCw } from "lucide-react";
 
 interface SongTemplate {
   title: string;
   genre: string;
-  emoji: string;
   bpm: number;
   lyrics: string[];
   notes: number[][]; // synthesized melody notes (frequencies & duration multipliers)
@@ -14,7 +13,6 @@ const SONG_PRESETS: SongTemplate[] = [
   {
     title: "Bungoma Highlands Symphony",
     genre: "Afro-Beats",
-    emoji: "🦁",
     bpm: 110,
     lyrics: [
       "Rising up with the morning golden dawn",
@@ -27,7 +25,6 @@ const SONG_PRESETS: SongTemplate[] = [
   {
     title: "Synthwaves of Wisdom",
     genre: "Retro-Cosmic",
-    emoji: "👾",
     bpm: 125,
     lyrics: [
       "Driving through the neon synthwave grid",
@@ -40,7 +37,6 @@ const SONG_PRESETS: SongTemplate[] = [
   {
     title: "Bungoma Praise Melody",
     genre: "Inspiring Gospel",
-    emoji: "🙏",
     bpm: 95,
     lyrics: [
       "Through valleys dry and mountains steep and grand",
@@ -76,11 +72,11 @@ export default function MusicSandbox() {
   const [videoBedProgress, setVideoBedProgress] = useState(0);
   const [videoStatus, setVideoStatus] = useState("");
   const [mergedVideoUrl, setMergedVideoUrl] = useState<string | null>(null);
+  const [studioNotice, setStudioNotice] = useState<string | null>(null);
 
   // Web Audio Context refs
   const audioCtxRef = useRef<AudioContext | null>(null);
   const activeNodesRef = useRef<AudioNode[]>([]);
-  const playlistIndexRef = useRef<number>(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animationFrameRef = useRef<number | null>(null);
 
@@ -119,7 +115,6 @@ export default function MusicSandbox() {
           const customSong: SongTemplate = {
             title: prompt.substring(0, 24) + " (Studio Track)",
             genre: selectedGenre,
-            emoji: "",
             bpm: bpm,
             lyrics: [
               `Singing clear for standard: ${prompt.toLowerCase()}`,
@@ -130,7 +125,7 @@ export default function MusicSandbox() {
             notes: [[261.63, 1], [329.63, 1], [392, 1.5], [440, 0.5], [523.25, 2]]
           };
           setCurrentSong(customSong);
-          alert("Prompt transformed into a synchronized Web Audio track.");
+          setStudioNotice("Prompt transformed into a synchronized Web Audio track.");
         }
       }, (idx + 1) * 800);
     });
@@ -328,14 +323,14 @@ export default function MusicSandbox() {
           setIsGeneratingVideoBed(false);
           // Set a stock high-fidelity background music combined video
           setMergedVideoUrl("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4");
-          alert("Custom background orchestration merged with your uploaded video clip.");
+          setStudioNotice("Custom background orchestration merged with your uploaded video clip.");
         }
       }, (idx + 1) * 1100);
     });
   };
 
   const handleExportVideo = (song: SongTemplate) => {
-    alert("📥 Exporting Video: Compiling high-fidelity mp4 video of '" + song.title + "' complete with rolling karaoke-sync text. Saved to system storage.");
+    setStudioNotice(`Exporting karaoke sync package for "${song.title}".`);
     
     // Procedural download of txt format mockup containing sync timestamps
     const textData = `[WAFULA MUSIC VIDEO EXPORT]
@@ -360,10 +355,18 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
 
   return (
     <div id="zion_music_hub" className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      {studioNotice && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{studioNotice}</span>
+          <button type="button" onClick={() => setStudioNotice(null)} className="text-[11px] font-bold underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-stone-200 pb-5 mb-6">
         <div>
           <h2 className="font-display text-2xl font-black text-stone-900 tracking-tight flex items-center gap-2">
-            <Music className="h-6 w-6 text-red-700 animate-pulse" />
+            <Music className="h-6 w-6 text-[#155EEF]" />
             <span>Zion Worship Music Studio</span>
           </h2>
           <p className="text-sm text-stone-500 mt-1">
@@ -408,7 +411,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                 placeholder="e.g. A fast pacing, emotional acoustic hymn about hiking up Mt. Elgon, with deep synths and inspirational drums..."
                 rows={3}
                 required
-                className="w-full text-xs font-medium bg-white rounded-xl border border-stone-250 p-2.5 outline-none focus:border-red-700 focus:ring-1 focus:ring-red-700"
+                className="w-full text-xs font-medium bg-white rounded-xl border border-stone-200 p-2.5 outline-none focus:border-red-700 focus:ring-1 focus:ring-red-700"
               />
             </div>
 
@@ -418,7 +421,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                 <select
                   value={selectedGenre}
                   onChange={(e) => setSelectedGenre(e.target.value)}
-                  className="w-full text-xs bg-white border border-stone-250 p-2 rounded-lg cursor-pointer outline-none focus:border-red-700"
+                  className="w-full text-xs bg-white border border-stone-200 p-2 rounded-lg cursor-pointer outline-none focus:border-red-700"
                 >
                   <option value="Afro-Beats">Afro-Beats Rythms</option>
                   <option value="Retro-Cosmic">Retro-Cosmic Synth</option>
@@ -432,7 +435,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                 <select
                   value={vibe}
                   onChange={(e) => setVibe(e.target.value)}
-                  className="w-full text-xs bg-white border border-stone-250 p-2 rounded-lg cursor-pointer outline-none focus:border-red-700"
+                  className="w-full text-xs bg-white border border-stone-200 p-2 rounded-lg cursor-pointer outline-none focus:border-red-700"
                 >
                   <option value="Inspirational">Inspirational Scholar</option>
                   <option value="Deep Theological">Spiritual Reflective</option>
@@ -488,11 +491,10 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                       setCurrentSong(p);
                     }}
                     className={`w-full p-2.5 rounded-lg border text-left flex items-center justify-between transition ${
-                      currentSong?.title === p.title ? "border-amber-500 bg-amber-500/5 shadow-2xs" : "border-stone-200 bg-white hover:border-stone-350"
+                      currentSong?.title === p.title ? "border-amber-500 bg-amber-500/5 shadow-2xs" : "border-stone-200 bg-white hover:border-stone-300"
                     }`}
                   >
                     <div className="truncate pr-2">
-                      <span className="text-sm mr-1.5">{p.emoji}</span>
                       <strong className="text-xs text-stone-800 font-bold block truncate">{p.title}</strong>
                       <span className="text-[9px] font-mono text-stone-400 font-medium">{p.genre} • {p.bpm} BPM</span>
                     </div>
@@ -504,7 +506,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
           </form>
 
           {/* Interactive Music rendering active stage */}
-          <div className="md:col-span-7 bg-stone-950 text-white p-6 rounded-2xl flex flex-col justify-between relative overflow-hidden border border-stone-850 h-[500px]">
+          <div className="md:col-span-7 bg-stone-950 text-white p-6 rounded-2xl flex flex-col justify-between relative overflow-hidden border border-stone-800 h-[500px]">
             {currentSong ? (
               <div className="space-y-4 flex flex-col justify-between h-full">
                 
@@ -524,9 +526,10 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                 </div>
 
                 {/* Highly Polished Interactive Karaoke Scroller */}
-                <div className="bg-stone-900/60 p-4 border border-stone-850 rounded-xl space-y-3 relative text-center">
-                  <span className="text-[9px] font-bold text-red-500 font-mono block uppercase tracking-wider">
-                    🎤 INTUITIVE KARAOKE LYRIC OUTPUTS
+                <div className="bg-stone-900/60 p-4 border border-stone-800 rounded-xl space-y-3 relative text-center">
+                  <span className="text-[9px] font-bold text-red-400 font-mono flex items-center justify-center gap-1.5 uppercase tracking-wider">
+                    <Mic className="h-3 w-3 shrink-0" />
+                    <span>INTUITIVE KARAOKE LYRIC OUTPUTS</span>
                   </span>
                   
                   <div className="h-[90px] overflow-hidden flex flex-col justify-center space-y-1 select-none">
@@ -550,8 +553,8 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
 
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-stone-900">
                   <div className="text-left w-full sm:w-auto">
-                    <h3 className="font-display font-bold text-sm text-stone-100 flex items-center gap-1">
-                      <span>{currentSong.emoji}</span>
+                    <h3 className="font-display font-bold text-sm text-stone-100 flex items-center gap-1.5">
+                      <Music className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                       <span>{currentSong.title}</span>
                     </h3>
                     <p className="text-[10px] text-stone-400 font-mono mt-0.5">Category vibe: {currentSong.genre} • {vibe} output</p>
@@ -581,7 +584,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                     
                     <button
                       onClick={() => handleExportVideo(currentSong)}
-                      className="px-3 py-2 text-xs font-bold rounded-lg border border-stone-750 bg-stone-900 hover:bg-stone-800 text-stone-200 transition flex items-center gap-1.5 active:scale-95"
+                      className="px-3 py-2 text-xs font-bold rounded-lg border border-stone-700 bg-stone-900 hover:bg-stone-800 text-stone-200 transition flex items-center gap-1.5 active:scale-95"
                       title="Export compiled Karaoke MP4 Video"
                     >
                       <Download className="h-4 w-4 text-emerald-500" />
@@ -594,7 +597,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
             ) : (
               <div className="flex flex-col items-center justify-center h-full text-center space-y-3">
                 <div className="h-14 w-14 bg-stone-900 rounded-full flex items-center justify-center border border-stone-800">
-                  <Music className="h-6 w-6 text-stone-500 animate-bounce" />
+                  <Music className="h-6 w-6 text-stone-500" />
                 </div>
                 <h4 className="font-display font-bold text-sm text-stone-300">Synthesizer Stage Inactive</h4>
                 <p className="text-xs text-stone-500 max-w-xs leading-relaxed">
@@ -622,7 +625,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
               
               <div className="space-y-1">
                 <label className="text-xs font-bold text-stone-700 block">Select Video File</label>
-                <div className="relative border-2 border-dashed border-stone-250 hover:border-emerald-500 rounded-xl p-6 bg-white text-center cursor-pointer transition">
+                <div className="relative border-2 border-dashed border-stone-200 hover:border-emerald-500 rounded-xl p-6 bg-white text-center cursor-pointer transition">
                   <input
                     type="file"
                     accept="video/*"
@@ -641,7 +644,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
 
               {uploadedVideo && (
                 <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl flex items-center justify-between text-xs font-medium text-emerald-950">
-                  <span>✓ Staged: {uploadedVideo.name} ({(uploadedVideo.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                  <span>Staged: {uploadedVideo.name} ({(uploadedVideo.size / (1024 * 1024)).toFixed(1)} MB)</span>
                   <button onClick={() => { setUploadedVideo(null); setUploadedVideoUrl(null); setMergedVideoUrl(null); }} className="text-xs font-bold text-red-700 hover:underline">Remove</button>
                 </div>
               )}
@@ -653,7 +656,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                   onChange={(e) => setVideoPrompt(e.target.value)}
                   placeholder="e.g. A peaceful nature hike trail through green valleys, steady camera pan. Slow acoustic guitar bed needed..."
                   rows={2}
-                  className="w-full text-xs font-medium bg-white rounded-xl border border-stone-250 p-2.5 outline-none focus:border-emerald-600 font-sans"
+                  className="w-full text-xs font-medium bg-white rounded-xl border border-stone-200 p-2.5 outline-none focus:border-emerald-600 font-sans"
                 />
               </div>
 
@@ -662,7 +665,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                 <select
                   value={lyriaVibe}
                   onChange={(e) => setLyriaVibe(e.target.value)}
-                  className="w-full text-xs bg-white border border-stone-250 p-2.5 rounded-lg cursor-pointer outline-none focus:border-emerald-600"
+                  className="w-full text-xs bg-white border border-stone-200 p-2.5 rounded-lg cursor-pointer outline-none focus:border-emerald-600"
                 >
                   <option value="Cinematic Orchestral">Cinematic Orchestral (Symphonic Strings)</option>
                   <option value="Soothing Ambient">Soothing Acoustic Ambient (Piano & Flutes)</option>
@@ -697,7 +700,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                 <div className="flex flex-col items-center justify-center h-full text-center space-y-3 px-4">
                   <div className="h-10 w-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
                   <h4 className="font-display font-medium text-sm text-emerald-400">{videoStatus}</h4>
-                  <div className="w-full bg-stone-850 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-stone-800 h-2 rounded-full overflow-hidden">
                     <div className="bg-emerald-500 h-full transition-all duration-300" style={{ width: `${videoBedProgress}%` }}></div>
                   </div>
                 </div>
@@ -720,7 +723,7 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                       download="zion_audio_master_compilation.mp4"
                       className="px-3 py-1.5 bg-white text-stone-950 hover:bg-neutral-100 rounded-lg text-xs font-bold flex items-center gap-1 shadow hover:scale-103 active:scale-97 transition"
                     >
-                      <Download className="h-3.5 w-3.5 text-stone-850" />
+                      <Download className="h-3.5 w-3.5 text-stone-800" />
                       <span>Download HD Clip</span>
                     </a>
                   </div>
@@ -739,8 +742,8 @@ ${song.lyrics.map((l, i) => `[00:0${i * 3}.00] ${l}`).join("\n")}
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center h-full text-center space-y-3 font-sans">
-                  <div className="h-12 w-12 bg-stone-850 rounded-full flex items-center justify-center border border-stone-800">
-                    <Video className="h-5 w-5 text-stone-600" />
+                  <div className="h-12 w-12 bg-stone-800 rounded-full flex items-center justify-center border border-stone-700">
+                    <Video className="h-5 w-5 text-stone-500" />
                   </div>
                   <h4 className="font-display font-medium text-xs text-stone-400">Media Preview Empty</h4>
                   <p className="text-[10px] text-stone-500 max-w-xs leading-relaxed">

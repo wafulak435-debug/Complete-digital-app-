@@ -1226,3 +1226,220 @@ export const BIBLE_LESSONS: Lesson[] = [
   }
 ];
 
+export const PROFESSIONAL_LESSONS: Lesson[] = [
+  {
+    id: "career_workplace_excellence",
+    topic: "Career Readiness, Business & Workplace Ethics",
+    slogan: "Professional Mastery Anchored in Christian Integrity",
+    courseCode: "PRO/CAR/101",
+    courseFee: 2500,
+    duration: "3 Months",
+    intro: "Zion Professional Academy equips graduates and working adults with marketplace competence, ethical decision-making, executive communication, and sustainable entrepreneurship.",
+    points: [
+      "Personal Brand, CV Architecture & Portfolio Design: Presenting verified achievements clearly for Kenyan, East African, and global employers.",
+      "Workplace Integrity & Servant Stewardship: Handling procurement, confidential records, and team conflict without compromise.",
+      "Executive Written & Spoken Communication: Structuring persuasive proposals, board memos, and client briefings.",
+      "Small Business Registration, Budgeting & Tax Compliance: Managing working capital, KRA compliance, and customer retention in growing enterprises.",
+      "Time Management, OKRs & Continuous Upskilling: Converting daily priorities into measurable quarterly career milestones."
+    ],
+    selfAssessment: [
+      {
+        question: "What most distinguishes a Christian professional in marketplace negotiations?",
+        options: [
+          "Transparent contracts, honest pricing, and fulfilling commitments even under pressure.",
+          "Avoiding written agreements so terms can change informally.",
+          "Delegating every difficult client interaction to junior interns.",
+          "Focusing purely on personal titles rather than service delivery."
+        ]
+      },
+      {
+        question: "Why should emerging enterprises separate personal funds from business working capital?",
+        options: [
+          "To eliminate the need for receipts or bookkeeping.",
+          "To measure true profitability, meet tax obligations accurately, and sustain operations.",
+          "To make it harder for auditors to read bank balances.",
+          "To spend operating revenue on personal luxuries immediately."
+        ]
+      },
+      {
+        question: "What makes a project proposal persuasive to institutional partners?",
+        options: [
+          "Vague aspirational slogans with no budget breakdown.",
+          "Clear problem definition, measurable deliverables, realistic timelines, and accountable costing.",
+          "Copying unrelated foreign brochures word-for-word.",
+          "Omitting risk mitigation steps."
+        ]
+      }
+    ]
+  },
+  {
+    id: "entrepreneurship_enterprise_growth",
+    topic: "Entrepreneurship & Marketplace Enterprise Growth",
+    slogan: "Building Resilient Ventures That Serve Communities",
+    courseCode: "PRO/ENT/204",
+    courseFee: 3000,
+    duration: "4 Months",
+    intro: "Learn how to validate customer needs, structure unit economics, price products sustainably, and scale mission-driven businesses across East Africa.",
+    points: [
+      "Opportunity Discovery & Customer Validation: Interviewing buyers before spending heavy startup capital.",
+      "Unit Economics & Cash Flow Forecasting: Calculating gross margins, break-even volume, and seasonal cash buffers.",
+      "Digital Sales Channels & Trust Signals: Using M-Pesa business tills, clear refund policies, and responsive follow-up.",
+      "Team Hiring, SOPs & Quality Assurance: Turning founder know-how into repeatable checklists.",
+      "Community Impact & Ethical Wealth Creation: Creating dignified employment while honoring community stakeholders."
+    ],
+    selfAssessment: [
+      {
+        question: "What should happen before investing major capital in a new product line?",
+        options: [
+          "Leasing a luxury flagship showroom immediately.",
+          "Validating real customer demand through low-cost interviews and pilot orders.",
+          "Ordering five years of printed packaging.",
+          "Ignoring competitor pricing completely."
+        ]
+      },
+      {
+        question: "Why do Standard Operating Procedures (SOPs) matter as an enterprise grows?",
+        options: [
+          "They ensure consistent quality even when work is delegated across staff.",
+          "They prevent staff from ever suggesting process improvements.",
+          "They replace customer service completely.",
+          "They eliminate the need for training."
+        ]
+      }
+    ]
+  }
+];
+
+export const INNOVATION_LESSONS: Lesson[] = [
+  {
+    id: "digital_innovation_prototyping",
+    topic: "Applied Digital Innovation & Rapid Prototyping",
+    slogan: "Research, Prototype, and Solve Real Community Challenges",
+    courseCode: "INN/RES/102",
+    courseFee: 3000,
+    duration: "3 Months",
+    intro: "Inside the Zion Innovation Centre, scholars apply design thinking, empirical research, and low-code or full-stack prototypes to build solutions for schools, churches, farms, and clinics.",
+    points: [
+      "Problem Framing & Field Ethnography: Observing real bottlenecks in Bungoma and regional communities before writing software.",
+      "Rapid Wireframing & Interactive Prototypes: Testing user flows in hours rather than months.",
+      "Data-Driven Experimentation & User Feedback: Running structured usability tests with 5–10 target community members.",
+      "Appropriate Technology Selection: Designing offline-capable, mobile-first web tools suited for low-bandwidth regions.",
+      "Demo Day Pitching & Competition Readiness: Presenting evidence-backed impact metrics and technical architecture clearly."
+    ],
+    selfAssessment: [
+      {
+        question: "What is the chief purpose of building a low-fidelity prototype early in a research project?",
+        options: [
+          "To bypass testing with real community users.",
+          "To uncover usability flaws quickly and validate assumptions before heavy engineering.",
+          "To lock final database schemas permanently on day one.",
+          "To make slides look complex for judges."
+        ]
+      },
+      {
+        question: "Why is offline-first engineering crucial for East African community innovation?",
+        options: [
+          "Users often experience intermittent connectivity and benefit from local caching.",
+          "Offline apps require zero user interface design.",
+          "Servers cannot store relational records.",
+          "Mobile screens cannot display forms."
+        ]
+      }
+    ]
+  },
+  {
+    id: "research_competitions_capstone",
+    topic: "Student Capstone Research & Innovation Competitions",
+    slogan: "From Classroom Hypothesis to Verified Community Deployment",
+    courseCode: "INN/CAP/205",
+    courseFee: 3500,
+    duration: "4 Months",
+    intro: "Master structured research methodology, ethical data governance, reproducible testing, and competition pitch delivery for Zion Innovation Centre showcases.",
+    points: [
+      "Formulating Testable Hypotheses & Success Metrics: Moving from broad ideas to quantifiable research questions.",
+      "Ethical Field Data Collection: Obtaining informed consent and protecting respondent privacy.",
+      "Iterative Sprint Reviews: Logging weekly test metrics and engineering pivots cleanly.",
+      "Cross-Disciplinary Collaboration: Pairing theology, agriculture, education, and software students on joint teams.",
+      "Post-Competition Incubation: Transitioning winning student projects into sustainable community services."
+    ],
+    selfAssessment: [
+      {
+        question: "What must always accompany primary field data collection with community participants?",
+        options: [
+          "Publishing participants' phone numbers publicly.",
+          "Clear informed consent and strict confidentiality safeguards.",
+          "Altering survey answers to fit expectations.",
+          "Collecting biometric records without explanation."
+        ]
+      }
+    ]
+  }
+];
+
+export const PUBLISHING_LESSONS: Lesson[] = [
+  {
+    id: "manuscript_craft_editorial",
+    topic: "Manuscript Craft, Editing & Theological Proofreading",
+    slogan: "Turning Living Messages into Enduring Books",
+    courseCode: "PUB/EDT/103",
+    courseFee: 2500,
+    duration: "3 Months",
+    intro: "Zion Digital Publishing House prepares authors, pastors, and educators to structure manuscripts cleanly, apply rigorous copyediting, and verify biblical and academic citations.",
+    points: [
+      "Book Architecture & Chapter Outlining: Structuring chapters with clear thesis statements, reflection questions, and narrative flow.",
+      "Developmental vs. Copy Editing: Separating big-picture structure checks from grammar, punctuation, and consistency.",
+      "Scriptural Accuracy & Citation Ethics: Verifying Scripture references, quotation attributions, and plagiarism-free originality.",
+      "Readable Formatting & Interior Typography: Designing margins, chapter openers, and tables that read well on phones and print.",
+      "Editorial Peer Review Workflow: Preparing response memos for publisher approval."
+    ],
+    selfAssessment: [
+      {
+        question: "What is the key difference between developmental editing and copyediting?",
+        options: [
+          "Developmental editing addresses structure, argument flow, and clarity; copyediting refines grammar, style, and mechanics.",
+          "Copyediting rewrites the book's entire topic from scratch.",
+          "Developmental editing only checks ISBN barcodes.",
+          "Both steps happen before writing any chapters."
+        ]
+      },
+      {
+        question: "Why must every scriptural quotation and scholarly reference be cross-checked before publication?",
+        options: [
+          "It preserves doctrinal integrity, author credibility, and intellectual honesty.",
+          "It automatically doubles the retail price.",
+          "It removes the need for a table of contents.",
+          "It prevents readers from highlighting passages."
+        ]
+      }
+    ]
+  },
+  {
+    id: "digital_book_production_distribution",
+    topic: "Digital Book Design, Protection & Publishing Distribution",
+    slogan: "Distribute Faithful Literature Securely Across Continents",
+    courseCode: "PUB/DIG/206",
+    courseFee: 3000,
+    duration: "4 Months",
+    intro: "Learn cover art direction, secure digital book packaging, pricing, royalty tracking, and launching books into the Zion Digital Bookstore.",
+    points: [
+      "Cover Hierarchy & Genre Visual Language: Designing clear titles, readable author typography, and disciplined color contrast.",
+      "Secure PDF & EPUB Packaging: Preparing watermarked online reading editions alongside authorized download licenses.",
+      "Metadata, Categorization & Discoverability: Writing accurate blurbs, category tags, and ISBN/catalog records.",
+      "Launch Campaigns & Church Study Adoption: Partnering with fellowships, bookstores, and academic reading lists.",
+      "Royalty Accounting & Reprint Planning: Tracking unit sales, net author royalties, and second-edition revisions."
+    ],
+    selfAssessment: [
+      {
+        question: "What makes a digital book cover effective on mobile bookstore shelves?",
+        options: [
+          "High-contrast title typography that stays legible even at small thumbnail sizes.",
+          "Six different script fonts crammed across the artwork.",
+          "Hiding the author's name completely.",
+          "Using low-contrast grey text on a busy background."
+        ]
+      }
+    ]
+  }
+];
+
+

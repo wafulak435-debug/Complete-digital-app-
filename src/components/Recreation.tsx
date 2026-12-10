@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Play, Sparkles, Compass, Youtube, Search, Check, FileText, BookOpen, Volume2, Film, RefreshCw, Layers } from "lucide-react";
+import { Play, Sparkles, Youtube, Search, Check, BookOpen, RefreshCw, Lightbulb, PenTool } from "lucide-react";
 import leadershipImg from "../assets/images/slide_leadership_seminar_1795421934895.jpg";
 import computerImg from "../assets/images/slide_computer_academy_1795421934691.jpg";
 import bookstoreImg from "../assets/images/slide_bookstore_volumes_1795421934714.jpg";
@@ -15,6 +15,8 @@ export default function Recreation({ currentUser, onUnlockBadge }: RecreationPro
   const [activeTab, setActiveTab] = useState<"videos" | "novel">("videos");
   const [videoSearch, setVideoSearch] = useState("");
   const [videoCategory, setVideoCategory] = useState("All");
+  const [activeVideoNotice, setActiveVideoNotice] = useState<string | null>(null);
+  const [storyNotice, setStoryNotice] = useState<string | null>(null);
 
   // Novel generator states
   const [suggestedTopic, setSuggestedTopic] = useState("");
@@ -29,26 +31,26 @@ export default function Recreation({ currentUser, onUnlockBadge }: RecreationPro
 
   // 20 pre-populated visual categories for story generation
   const topicPresets = [
-    { title: "Sailing Through Africa", category: "Adventure", icon: "⛵" },
-    { title: "The Future of Solar Energy", category: "Engineering", icon: "☀️" },
-    { title: "Bungoma Legacy of Faith", category: "Inspirational", icon: "⛪" },
-    { title: "Quantum Physics for Children", category: "Science", icon: "⚛️" },
-    { title: "The Swimming Champion of Lake Victoria", category: "Sports", icon: "🏊" },
-    { title: "How to Build a Football Stadium", category: "Engineering", icon: "⚽" },
-    { title: "Secret of the Forgotten Library", category: "Mystery", icon: "📚" },
-    { title: "Grace Under Fire: Leadership", category: "Inspirational", icon: "🔥" },
-    { title: "A Journey into Deep Robotics", category: "Science", icon: "🤖" },
-    { title: "The Great Savannah Bike Rally", category: "Sports", icon: "🚴" },
-    { title: "Under the African Sky: A novel", category: "Romance", icon: "🌌" },
-    { title: "Mastery of Civil Construction", category: "Engineering", icon: "🏗️" },
-    { title: "Echoes of Bungoma High School", category: "Drama", icon: "🏫" },
-    { title: "Mindfulness and Breathing Daily", category: "Health", icon: "🧘" },
-    { title: "The Digital Publishing Odyssey", category: "Technology", icon: "💻" },
-    { title: "Wisdom of our Forefathers", category: "History", icon: "👴" },
-    { title: "The Motorbike Mechanic's Dream", category: "Adventure", icon: "🏍️" },
-    { title: "Sermon on the Mountain Peaks", category: "Religion", icon: "🧗" },
-    { title: "Baking of Kenya Bread Crafts", category: "Artisan", icon: "🍞" },
-    { title: "The Girl Who Talked to Stars", category: "Fiction", icon: "✨" }
+    { title: "Sailing Through Africa", category: "Adventure" },
+    { title: "The Future of Solar Energy", category: "Engineering" },
+    { title: "Bungoma Legacy of Faith", category: "Inspirational" },
+    { title: "Quantum Physics for Children", category: "Science" },
+    { title: "The Swimming Champion of Lake Victoria", category: "Sports" },
+    { title: "How to Build a Football Stadium", category: "Engineering" },
+    { title: "Secret of the Forgotten Library", category: "Mystery" },
+    { title: "Grace Under Fire: Leadership", category: "Inspirational" },
+    { title: "A Journey into Deep Robotics", category: "Science" },
+    { title: "The Great Savannah Bike Rally", category: "Sports" },
+    { title: "Under the African Sky: A novel", category: "Romance" },
+    { title: "Mastery of Civil Construction", category: "Engineering" },
+    { title: "Echoes of Bungoma High School", category: "Drama" },
+    { title: "Mindfulness and Breathing Daily", category: "Health" },
+    { title: "The Digital Publishing Odyssey", category: "Technology" },
+    { title: "Wisdom of our Forefathers", category: "History" },
+    { title: "The Motorbike Mechanic's Dream", category: "Adventure" },
+    { title: "Sermon on the Mountain Peaks", category: "Religion" },
+    { title: "Baking of Kenya Bread Crafts", category: "Artisan" },
+    { title: "The Girl Who Talked to Stars", category: "Fiction" }
   ];
 
   // YouTube mock items
@@ -123,10 +125,11 @@ export default function Recreation({ currentUser, onUnlockBadge }: RecreationPro
   const handleGenerateStory = () => {
     const finalTopic = userCustomTopic.trim() || suggestedTopic;
     if (!finalTopic) {
-      alert("Please select one of the 20 pre-populated topics or type your own first.");
+      setStoryNotice("Please select one of the 20 pre-populated topics or type your own first.");
       return;
     }
 
+    setStoryNotice(null);
     setIsGeneratingStory(true);
     setGeneratedStory(null);
 
@@ -254,6 +257,15 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
             </div>
           </div>
 
+          {activeVideoNotice && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 text-blue-900 px-4 py-3 text-xs font-semibold flex items-center justify-between gap-2">
+              <span>{activeVideoNotice}</span>
+              <button type="button" onClick={() => setActiveVideoNotice(null)} className="text-[11px] font-bold underline cursor-pointer">
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {/* Videos Grid */}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 text-xs">
             {filteredVideos.map((video) => (
@@ -276,8 +288,9 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
                   {/* Visual trigger button overlay */}
                   <div className="absolute inset-0 bg-slate-950/25 flex items-center justify-center opacity-70 group-hover:opacity-100 transition duration-300">
                     <button
-                      onClick={() => alert(`Starting Video Streaming of "${video.title}" from authenticated educational servers.`)}
-                      className="bg-red-700 p-3 rounded-full text-white shadow-lg transform group-hover:scale-110 transition duration-300"
+                      type="button"
+                      onClick={() => setActiveVideoNotice(`Now streaming "${video.title}" from the Zion Study Media server.`)}
+                      className="bg-red-700 p-3 rounded-full text-white shadow-lg transform group-hover:scale-110 transition duration-300 cursor-pointer"
                     >
                       <Play className="h-6 w-6 ml-0.5 fill-current" />
                     </button>
@@ -306,7 +319,7 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
           <div className="lg:col-span-4 space-y-4">
             <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm text-left">
               <h3 className="font-display font-black text-slate-900 text-sm mb-1 flex items-center space-x-1.5">
-                <span>💡</span>
+                <Lightbulb className="h-4 w-4 text-amber-500 shrink-0" />
                 <span>AI Suggested Topics (20)</span>
               </h3>
               <p className="text-[10px] text-stone-400 font-medium font-mono border-b pb-3 mb-3">
@@ -322,11 +335,13 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
                       onClick={() => handleSelectTopic(preset.title)}
                       className={`w-full flex items-center space-x-2 p-2 rounded-xl border text-left font-medium transition duration-150 ${
                         isSelected
-                          ? "bg-amber-500/10 border-amber-505 text-amber-900 shadow-xs"
+                          ? "bg-amber-500/10 border-amber-500 text-amber-900 shadow-xs"
                           : "border-slate-100 bg-slate-50/50 text-slate-700 hover:bg-slate-50 hover:border-slate-200"
                       }`}
                     >
-                      <span className="text-base">{preset.icon}</span>
+                      <span className="h-6 w-6 rounded-lg bg-amber-100 text-amber-800 font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
                       <div className="truncate flex-grow">
                         <span className="font-bold block truncate text-[11px]">{preset.title}</span>
                         <span className="text-[9px] font-mono font-bold text-slate-400 uppercase leading-none">{preset.category}</span>
@@ -343,9 +358,14 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
           <div className="lg:col-span-8 space-y-6 text-left">
             <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-5">
               <h3 className="font-display font-black text-slate-900 text-sm flex items-center space-x-2">
-                <Sparkles className="h-4 w-4 text-amber-505 animate-pulse" />
+                <Sparkles className="h-4 w-4 text-amber-500" />
                 <span>Sweet Long or Short Story Engine</span>
               </h3>
+              {storyNotice && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 px-3 py-2 text-xs font-semibold">
+                  {storyNotice}
+                </div>
+              )}
 
               {/* Text custom suggestions input container */}
               <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
@@ -403,7 +423,7 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
                       setUserCustomTopic(e.target.value);
                       setSuggestedTopic("");
                     }}
-                    className="w-full bg-white border border-stone-205 text-slate-800 rounded-lg p-2.5 font-bold focus:border-amber-500 outline-none"
+                    className="w-full bg-white border border-stone-200 text-slate-800 rounded-lg p-2.5 font-bold focus:border-amber-500 outline-none"
                   />
                 </div>
 
@@ -433,8 +453,9 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
                   <span className="font-mono text-[9px] font-bold tracking-widest text-amber-700 bg-amber-100/60 px-2 py-0.5 rounded uppercase">
                     AI NOVEL GENERATOR RESULTS
                   </span>
-                  <h4 className="font-display font-black text-lg text-slate-900 tracking-tight leading-none pt-1">
-                    📖 {generatedStory.title}
+                  <h4 className="font-display font-black text-lg text-slate-900 tracking-tight leading-none pt-1 flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-amber-700 shrink-0" />
+                    <span>{generatedStory.title}</span>
                   </h4>
                   <p className="font-mono text-[10px] text-slate-400 leading-none">
                     Author: Wafula AI Co-Scribe • Category: Sweet Novel Outlines
@@ -446,8 +467,8 @@ The story of their victory was not written in boardrooms, but in the sweat of ac
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-stone-200 bg-stone-50/50 py-16 text-center text-slate-400 space-y-2">
-                  <span className="text-4xl text-stone-300">✍️</span>
-                  <p className="font-bold text-neutral-850 text-xs">Awaiting Story Theme Selection</p>
+                  <PenTool className="h-7 w-7 text-stone-400 mx-auto" />
+                  <p className="font-bold text-neutral-800 text-xs">Awaiting Story Theme Selection</p>
                   <p className="text-[11px] max-w-sm mx-auto p-1 leading-tight text-stone-400">
                     Pick any of the 20 pre-populated AI Suggested Topics on the left hand menu, or type a custom topic to spawn a fascinating story novel output.
                   </p>

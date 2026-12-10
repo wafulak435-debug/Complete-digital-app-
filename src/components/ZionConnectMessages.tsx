@@ -31,6 +31,15 @@ import {
   Eye,
   EyeOff,
   BadgeCheck,
+  Heart,
+  Flame,
+  HeartHandshake,
+  ThumbsUp,
+  Award,
+  BookOpen,
+  Lightbulb,
+  Star,
+  GraduationCap,
 } from "lucide-react";
 import { CommunityMessage, User } from "../types";
 import { secureApiFetch } from "../lib/aiClient";
@@ -133,20 +142,51 @@ interface ZionConnectMessagesProps {
   isWorker: boolean;
 }
 
-const QUICK_EMOJIS = ["😄", "🙏", "🔥", "🎉", "📚", "🎓", "🌟", "💡", "🌍", "🤝", "❤️", "🙌"];
-const DM_REACTIONS = ["🙏", "❤️", "👍", "🔥", "🎉"];
-const STUDY_STICKERS = [
-  { emoji: "🎓", label: "Super Grad!" },
-  { emoji: "📚", label: "Hard Study!" },
-  { emoji: "🦁", label: "Kenya Pride!" },
-  { emoji: "🔥", label: "Brilliant!" },
-  { emoji: "💡", label: "Aha! Idea" },
-  { emoji: "🏆", label: "Champion" },
-  { emoji: "🙌", label: "Respect!" },
-  { emoji: "🤝", label: "Solid Support" },
-  { emoji: "⭐", label: "Super Star" },
-  { emoji: "🌱", label: "Keep Growing" },
+const QUICK_BLESSINGS = [
+  "Amen!",
+  "Praise God!",
+  "God bless you",
+  "Praying for you",
+  "Stay encouraged",
+  "Grace and peace",
+  "Well said",
+  "Great insight",
 ];
+const DM_REACTIONS = [
+  { key: "amen", label: "Amen", legacyEmoji: "🙏", icon: HeartHandshake },
+  { key: "love", label: "Love", legacyEmoji: "❤️", icon: Heart },
+  { key: "like", label: "Like", legacyEmoji: "👍", icon: ThumbsUp },
+  { key: "encourage", label: "Encourage", legacyEmoji: "🔥", icon: Flame },
+  { key: "bless", label: "Bless", legacyEmoji: "🎉", icon: Award },
+];
+const STUDY_STICKERS = [
+  { key: "grad", label: "Super Grad", icon: GraduationCap },
+  { key: "study", label: "Deep Study", icon: BookOpen },
+  { key: "star", label: "Excellence", icon: Star },
+  { key: "flame", label: "Inspired", icon: Flame },
+  { key: "idea", label: "Aha Idea", icon: Lightbulb },
+  { key: "award", label: "Champion", icon: Award },
+  { key: "respect", label: "Respect", icon: HeartHandshake },
+  { key: "thumbs", label: "Solid Support", icon: ThumbsUp },
+];
+
+function renderStickerIcon(key: string) {
+  const found = STUDY_STICKERS.find((s) => s.key === key);
+  const Icon = found ? found.icon : Award;
+  return <Icon className="h-6 w-6 mx-auto" />;
+}
+
+function renderDmReactionBadge(key: string) {
+  const found = DM_REACTIONS.find((r) => r.key === key || r.legacyEmoji === key);
+  if (!found) return <span>{key}</span>;
+  const Icon = found.icon;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Icon className="h-3 w-3" />
+      <span>{found.label}</span>
+    </span>
+  );
+}
 
 export default function ZionConnectMessages({
   currentUser,
@@ -1343,10 +1383,10 @@ export default function ZionConnectMessages({
                       >
                         {parentMsg && (
                           <div
-                            className={`rounded-lg px-2 py-1 text-[10px] border-l-2 ${
+                            className={`rounded-lg px-2 py-1 text-[10px] border ${
                               isMe
-                                ? "bg-white/15 border-[#F5B82E] text-blue-50"
-                                : "bg-slate-100 dark:bg-slate-900 border-[#155EEF] text-slate-600 dark:text-slate-300"
+                                ? "bg-white/15 border-white/25 text-blue-50"
+                                : "bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
                             }`}
                           >
                             <span className="font-bold">{parentMsg.senderName}: </span>
@@ -1443,19 +1483,19 @@ export default function ZionConnectMessages({
                           )
                         )}
 
-                        {/* Emoji reactions strip */}
+                        {/* Reactions strip */}
                         {m.reactions && (Object.values(m.reactions) as string[][]).some((arr) => Array.isArray(arr) && arr.length > 0) && (
                           <div className="flex flex-wrap gap-1 pt-0.5">
                             {(Object.entries(m.reactions) as [string, string[]][])
                               .filter(([, users]) => Array.isArray(users) && users.length > 0)
-                              .map(([em, users]) => (
+                              .map(([rk, users]) => (
                                 <button
-                                  key={em}
+                                  key={rk}
                                   type="button"
-                                  onClick={() => handleReactDmMessage(m.id, em)}
-                                  className="rounded-full bg-black/15 px-1.5 py-0.5 text-[10px] cursor-pointer"
+                                  onClick={() => handleReactDmMessage(m.id, rk)}
+                                  className="inline-flex items-center gap-1 rounded-md bg-black/15 px-1.5 py-0.5 text-[10px] cursor-pointer tabular-nums"
                                 >
-                                  {em} {users.length}
+                                  {renderDmReactionBadge(rk)} {users.length}
                                 </button>
                               ))}
                           </div>
@@ -1472,17 +1512,20 @@ export default function ZionConnectMessages({
                           </span>
 
                           <div className="flex items-center gap-1.5">
-                            {DM_REACTIONS.slice(0, 3).map((em) => (
-                              <button
-                                key={em}
-                                type="button"
-                                onClick={() => handleReactDmMessage(m.id, em)}
-                                className="hover:scale-110 transition cursor-pointer"
-                                title={`React ${em}`}
-                              >
-                                {em}
-                              </button>
-                            ))}
+                            {DM_REACTIONS.slice(0, 3).map((rx) => {
+                              const RxIcon = rx.icon;
+                              return (
+                                <button
+                                  key={rx.key}
+                                  type="button"
+                                  onClick={() => handleReactDmMessage(m.id, rx.key)}
+                                  className="hover:scale-110 transition cursor-pointer p-0.5"
+                                  title={rx.label}
+                                >
+                                  <RxIcon className="h-3 w-3" />
+                                </button>
+                              );
+                            })}
                             <button type="button" onClick={() => setDmReplyTo(m)} className="hover:underline cursor-pointer">
                               Reply
                             </button>
@@ -1849,9 +1892,9 @@ export default function ZionConnectMessages({
                             </p>
                           )}
                           {m.stickerEmoji && (
-                            <div className="p-2 rounded-xl bg-white/15 text-center">
-                              <div className="text-3xl">{m.stickerEmoji}</div>
-                              <span className="text-[10px] font-semibold">{m.text}</span>
+                            <div className="p-2 rounded-xl bg-white/15 text-center space-y-1">
+                              <div>{renderStickerIcon(m.stickerEmoji)}</div>
+                              <span className="text-[10px] font-semibold block">{m.text}</span>
                             </div>
                           )}
                           {m.imageContent &&
@@ -1997,33 +2040,39 @@ export default function ZionConnectMessages({
             )}
 
             {showEmojiPicker && (
-              <div className="p-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-1">
-                {QUICK_EMOJIS.map((em) => (
+              <div className="p-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-1.5">
+                {QUICK_BLESSINGS.map((phrase) => (
                   <button
-                    key={em}
+                    key={phrase}
                     type="button"
-                    onClick={() => setChatInput((p) => p + em)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-base cursor-pointer"
+                    onClick={() => {
+                      setChatInput((p) => (p ? `${p} ${phrase}` : phrase));
+                      setShowEmojiPicker(false);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 text-xs font-medium text-[#0B254D] dark:text-slate-200 cursor-pointer"
                   >
-                    {em}
+                    {phrase}
                   </button>
                 ))}
               </div>
             )}
 
             {showStickerPicker && (
-              <div className="p-2 border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 gap-1.5">
-                {STUDY_STICKERS.map((st) => (
-                  <button
-                    key={st.emoji}
-                    type="button"
-                    onClick={() => handleSendStickerMsg(st.emoji, st.label)}
-                    className="p-1.5 rounded-lg border border-slate-200 text-center cursor-pointer"
-                  >
-                    <div className="text-xl">{st.emoji}</div>
-                    <span className="text-[9px] text-slate-500 block truncate">{st.label}</span>
-                  </button>
-                ))}
+              <div className="p-2 border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 gap-1.5">
+                {STUDY_STICKERS.map((st) => {
+                  const StIcon = st.icon;
+                  return (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => handleSendStickerMsg(st.key, st.label)}
+                      className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-center hover:border-[#155EEF] cursor-pointer space-y-1"
+                    >
+                      <StIcon className="h-5 w-5 mx-auto text-[#155EEF]" />
+                      <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 block truncate">{st.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 

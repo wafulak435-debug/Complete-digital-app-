@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { 
-  Compass, RotateCw, ZoomIn, ZoomOut, Maximize2, Minimize2, 
-  Layers, Sun, Sparkles, Moon, Award, Info, BookOpen, ChevronLeft, ChevronRight, Play, Pause, RefreshCcw, Eye, Contrast
+  Compass, Layers, Sun, Sparkles, Award, Info, BookOpen, Play, Pause, RefreshCcw, Eye, Contrast
 } from "lucide-react";
 import { Book } from "../types";
 import { INITIAL_BOOKS } from "../data";
@@ -60,6 +59,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
   const [aiStyle, setAiStyle] = useState<string>("photorealistic");
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [studioNotice, setStudioNotice] = useState<string | null>(null);
 
   // Mouse drag capture refs
   const isDragging = useRef<boolean>(false);
@@ -167,7 +167,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
           roomBg: "bg-gradient-to-tr from-[#0b0c1b] via-[#02020e] to-[#120e23]",
           cardFilter: "from-fuchsia-500/30 via-cyan-500/10 to-transparent",
           boxShadow: "rgba(240,46,170,0.3) 0px 15px 35px -5px, rgba(0,243,255,0.2) 0px 10px 20px -2px",
-          lightingGlow: "bg-purple-605/45 blur-3xl",
+          lightingGlow: "bg-purple-600/45 blur-3xl",
           ambientColor: "rgba(240, 46, 170, 0.15)",
           description: "Cyberpunk Matrix: Projects immersive fluorescent purple and neon cyan spotlights. Outstanding for sci-fi covers and glowing digital covers."
         };
@@ -175,7 +175,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
       case "candlelight":
         base = {
           roomBg: "bg-gradient-to-tr from-stone-900 via-stone-950 to-neutral-900",
-          cardFilter: "from-yellow-600/25 via-yellow-905/10 to-transparent",
+          cardFilter: "from-yellow-600/25 via-yellow-900/10 to-transparent",
           boxShadow: "0 25px 60px -15px rgba(217,119,6,0.15)",
           lightingGlow: "bg-yellow-600/10 blur-3xl",
           ambientColor: "rgba(245, 158, 11, 0.08)",
@@ -210,9 +210,11 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
     e.preventDefault();
     if (customAssetUrl.trim().startsWith("http") || customAssetUrl.trim().startsWith("data:")) {
       setUseCustomAsset(true);
-      alert("Successfully applied custom external visual asset texture!");
+      setGenerationError(null);
+      setStudioNotice("Applied custom external visual asset texture.");
+      setTimeout(() => setStudioNotice(null), 3500);
     } else {
-      alert("Must configure a valid URL (starting with http://, https://, or data: base64!)");
+      setGenerationError("Must configure a valid URL starting with http://, https://, or data: base64.");
     }
   };
 
@@ -220,32 +222,32 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
   const handleGenerateAICover = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!aiPrompt.trim()) {
-      alert("Please provide an AI prompt to generate a custom book cover.");
+      setGenerationError("Please provide an AI prompt to generate a custom book cover.");
       return;
     }
 
     setIsGenerating(true);
     setGenerationError(null);
+    setStudioNotice(null);
 
     try {
-      // Build high-end professional descriptive modifier to ensure quality photos/vectors and absolutely deny emojis
       const optimizedPrompt = `A premium, professional book cover, high resolution, dramatic lighting, award-winning illustration style, no cartoony look, no emojis: "${aiPrompt.trim()}"`;
 
       const data = await invokeGeminiAction("generate-image", "/api/ai/generate-image", {
         prompt: optimizedPrompt,
-        aspectRatio: "3:4" // portrait book format
+        aspectRatio: "3:4"
       });
       if (data.success && data.imageUrl) {
         setCustomAssetUrl(data.imageUrl);
         setUseCustomAsset(true);
-        alert("🎨 Successfully synthesized and wrapped custom cover with Advanced AI 3.5!");
+        setStudioNotice("Synthesized and wrapped custom cover with AI Cover Studio.");
+        setTimeout(() => setStudioNotice(null), 4000);
       } else {
         throw new Error(data.error || "No valid cover image visual returned from AI server.");
       }
     } catch (err: any) {
       console.error(err);
       setGenerationError(err.message || "Synthesizing failure.");
-      alert(`Advanced AI 3.5 Synthesis Failed: ${err.message || "Offline mood default."}`);
     } finally {
       setIsGenerating(false);
     }
@@ -275,10 +277,10 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
             </h2>
           </div>
         </div>
-        <div className="flex flex-col items-center justify-center p-12 text-center text-stone-500 font-mono space-y-3 py-24 bg-stone-55 rounded-2xl border border-dashed border-stone-200 shadow-xs">
-          <BookOpen className="h-10 w-10 text-stone-300 mx-auto animate-pulse" />
-          <h4 className="font-bold text-stone-800 text-xs uppercase text-slate-950">No catalog books available in store</h4>
-          <p className="text-[11px] max-w-sm mx-auto text-stone-450 leading-relaxed">
+        <div className="flex flex-col items-center justify-center p-12 text-center text-stone-500 font-mono space-y-3 py-24 bg-stone-50 rounded-2xl border border-dashed border-stone-200 shadow-xs">
+          <BookOpen className="h-10 w-10 text-stone-300 mx-auto" />
+          <h4 className="font-bold text-slate-950 text-xs uppercase">No catalog books available in store</h4>
+          <p className="text-[11px] max-w-sm mx-auto text-stone-500 leading-relaxed">
             Please navigate to the Admin Console to upload custom books onto the digital library.
           </p>
         </div>
@@ -330,7 +332,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                       setIsOpen(false);
                     }}
                     className={`aspect-[3/4] rounded-lg overflow-hidden border-2 transition-all relative group ${
-                      isCurrent ? "border-teal-505 border-teal-650 border-teal-650 scale-95 shadow-md ring-2 ring-teal-500/20" : "border-stone-150 hover:border-slate-400"
+                      isCurrent ? "border-teal-600 scale-95 shadow-md ring-2 ring-teal-500/20" : "border-stone-200 hover:border-slate-400"
                     }`}
                   >
                     <img 
@@ -370,7 +372,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                       value={customAssetUrl}
                       onChange={(e) => setCustomAssetUrl(e.target.value)}
                       placeholder="Paste Unsplash link or image link..."
-                      className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2 outline-none text-xs text-stone-850"
+                      className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2 outline-none text-xs text-stone-800"
                     />
                     <button
                       type="submit"
@@ -388,7 +390,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                       value={aiPrompt}
                       onChange={(e) => setAiPrompt(e.target.value)}
                       placeholder="Input cover concepts: 'An ancient golden bible on a dark rich background, hyperrealistic'"
-                      className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2 outline-none text-xs text-stone-850 placeholder:text-stone-400 leading-normal"
+                      className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2 outline-none text-xs text-stone-800 placeholder:text-stone-400 leading-normal"
                     />
                   </div>
                   
@@ -413,15 +415,19 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                       className="rounded-lg bg-purple-700 hover:bg-purple-800 disabled:bg-stone-300 text-white text-xs font-black px-4 py-2 mt-3.5 flex items-center gap-1 transition self-end h-[34px] shrink-0 font-mono"
                     >
                       {isGenerating ? (
-                        <span className="animate-pulse">Synthesizing...</span>
+                        <span>Synthesizing...</span>
                       ) : (
                         <>
-                          <Sparkles className="h-3 w-3 animate-pulse" />
+                          <Sparkles className="h-3 w-3" />
                           <span>Generate</span>
                         </>
                       )}
                     </button>
                   </div>
+
+                  {studioNotice && (
+                    <p className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 p-2 rounded">{studioNotice}</p>
+                  )}
 
                   {generationError && (
                     <p className="text-[10px] text-red-600 font-semibold bg-red-50 p-1.5 rounded">{generationError}</p>
@@ -463,7 +469,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
 
             {/* Shape Selectors */}
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-550">
+              <label className="block text-[10px] font-bold uppercase tracking-wide text-stone-500">
                 Active 3D Shape Primitive
               </label>
               <div className="grid grid-cols-4 gap-1.5">
@@ -477,7 +483,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                     className={`rounded-lg py-1.5 text-[10px] font-bold uppercase tracking-wide transition-all border ${
                       activeShape === shape
                         ? "bg-teal-600 border-teal-600 text-white font-black"
-                        : "bg-stone-50 border-stone-200 text-stone-550 hover:bg-stone-100 hover:text-stone-800"
+                        : "bg-stone-50 border-stone-200 text-stone-500 hover:bg-stone-100 hover:text-stone-800"
                     }`}
                   >
                     {shape}
@@ -542,7 +548,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                 onClick={() => setAutoRotate(!autoRotate)}
                 className={`flex items-center justify-center space-x-1.5 rounded-lg py-2.5 text-xs font-bold border transition ${
                   autoRotate
-                    ? "bg-indigo-50 border-indigo-200 text-indigo-705 text-indigo-700"
+                    ? "bg-indigo-50 border-indigo-200 text-indigo-700"
                     : "bg-white border-stone-200 text-stone-600 hover:bg-stone-50"
                 }`}
               >
@@ -568,7 +574,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                   }}
                   className={`flex items-center justify-center space-x-1.5 rounded-lg py-2.5 text-xs font-bold border transition ${
                     isOpen
-                      ? "bg-[#ecfdf5] border-emerald-200 text-emerald-805 text-emerald-700"
+                      ? "bg-[#ecfdf5] border-emerald-200 text-emerald-700"
                       : "bg-white border-stone-200 text-stone-600 hover:bg-stone-50"
                   }`}
                 >
@@ -580,7 +586,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
 
             {/* Auto orbit control slider */}
             {autoRotate && (
-              <div className="space-y-1 bg-stone-50/50 p-2 rounded border border-stone-150 text-left">
+              <div className="space-y-1 bg-stone-50/50 p-2 rounded border border-stone-200 text-left">
                 <div className="flex justify-between text-[9px] font-extrabold uppercase text-stone-400 font-mono">
                   <span>Orbit Speed Multiplier</span>
                   <span>{autoRotateSpeed}x</span>
@@ -618,7 +624,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                     className={`capitalize px-2.5 py-1.5 text-[11px] font-bold rounded-lg border transition ${
                       lightPreset === preset
                         ? "bg-slate-900 border-slate-900 text-white shadow-xs"
-                        : "bg-stone-50 border-stone-150 text-stone-500 hover:bg-stone-100 hover:text-slate-800"
+                        : "bg-stone-50 border-stone-200 text-stone-500 hover:bg-stone-100 hover:text-slate-800"
                     }`}
                   >
                     {preset}
@@ -649,7 +655,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                   className={`px-2.5 py-1 text-[10px] font-bold rounded-lg transition-all flex items-center space-x-1 ${
                     highContrastMode
                       ? "bg-indigo-600 text-white shadow-xs font-extrabold"
-                      : "text-stone-500 hover:text-stone-850"
+                      : "text-stone-500 hover:text-stone-800"
                   }`}
                   title="Intense highlights on spine & cover details"
                 >
@@ -663,7 +669,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
           {/* THE 3D INTERACTIVE ROOM VIEWPORT */}
           <div 
             id="the_3d_render_viewport"
-            className={`rounded-3xl border border-stone-250 h-[255px] sm:h-[320px] md:h-[400px] lg:h-[460px] relative overflow-hidden transition-all duration-700 flex flex-col justify-center items-center shadow-lg cursor-grab active:cursor-grabbing ${currentLighting.roomBg}`}
+            className={`rounded-3xl border border-stone-200 h-[255px] sm:h-[320px] md:h-[400px] lg:h-[460px] relative overflow-hidden transition-all duration-700 flex flex-col justify-center items-center shadow-lg cursor-grab active:cursor-grabbing ${currentLighting.roomBg}`}
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
             onMouseUp={onMouseUpOrLeave}
@@ -761,7 +767,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                         <h4 className="text-xs font-bold leading-tight font-display text-slate-900 border-b pb-1">
                           {selectedBook.title}
                         </h4>
-                        <p className="text-[9px] text-stone-605 leading-relaxed italic pr-4">
+                        <p className="text-[9px] text-stone-600 leading-relaxed italic pr-4">
                           "Inspiration fuels wisdom in modern scholarship. Let this serve as a foundational pillar for regional empowerment and digital literacy."
                         </p>
                         <div className="text-[8px] font-mono text-stone-400">
@@ -804,7 +810,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                     {/* Little Gold Medal Seal Badge for professional looks */}
                     {selectedBook.isFeatured && (
                       <div className="absolute top-3 right-3 bg-amber-500/90 text-amber-950 px-2 py-1 rounded border border-amber-300 shadow flex items-center space-x-0.5 select-none scale-85">
-                        <Award className="h-3 w-3 animate-pulse" />
+                        <Award className="h-3 w-3" />
                         <span className="font-mono text-[7px] font-extrabold">PREMIUM STOCK</span>
                       </div>
                     )}
@@ -819,7 +825,7 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
                     }}
                   >
                     <div className="space-y-3.5 text-left pt-2">
-                      <span className="bg-slate-800 text-slate-350 p-1 rounded font-mono text-[7px] font-extrabold uppercase tracking-widest">
+                      <span className="bg-slate-800 text-slate-300 p-1 rounded font-mono text-[7px] font-extrabold uppercase tracking-widest">
                         DIGITAL BACKSTAGE
                       </span>
                       <h4 className="text-[10px] font-bold tracking-tight text-white leading-tight">
@@ -1012,13 +1018,13 @@ export default function BookThreedViewer({ books = INITIAL_BOOKS }: BookThreedVi
 
             {/* Float helper status bar */}
             <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-10 bg-black/50 backdrop-blur-md text-white rounded-full px-4 py-1.5 select-none pointer-events-none text-[10px] font-bold tracking-wider font-mono uppercase flex items-center space-x-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>3D Vector Layer: {activeShape} Primitive Display</span>
             </div>
           </div>
 
           {/* Quick info notes */}
-          <div className="bg-stone-50 rounded-2xl p-4 border border-stone-200 text-xs text-stone-605 space-y-1 text-left">
+          <div className="bg-stone-50 rounded-2xl p-4 border border-stone-200 text-xs text-stone-600 space-y-1 text-left">
             <strong className="text-stone-900 block flex items-center space-x-1">
               <Info className="h-3.5 w-3.5 text-blue-600" />
               <span>How we render stunning 3D shapes client-side:</span>

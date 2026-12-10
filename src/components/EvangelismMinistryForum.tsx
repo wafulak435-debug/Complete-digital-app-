@@ -213,8 +213,9 @@ export default function EvangelismMinistryForum({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2 text-xs font-mono">
-              <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/15 text-[#F5B82E] font-bold">
-                🔥 {totalSoulsWon} Souls Recorded for Christ
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 border border-white/15 text-[#F5B82E] font-bold">
+                <Flame className="h-3.5 w-3.5 shrink-0" />
+                <span>{totalSoulsWon} Souls Recorded for Christ</span>
               </span>
               <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/15 text-white">
                 {reports.length} Active Field Reports

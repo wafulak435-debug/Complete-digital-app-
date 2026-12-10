@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { collection, onSnapshot, addDoc, deleteDoc, doc, query, orderBy, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
-import { Megaphone, Trash2, ShieldCheck, Send, Calendar, Clock, Pin, Sparkles, CheckCircle } from "lucide-react";
+import { Megaphone, Trash2, ShieldCheck, Send, Calendar, Clock, Pin, CheckCircle, AlertCircle, X } from "lucide-react";
 import { User } from "../types";
 
 interface AnnouncementsProps {
@@ -33,6 +33,8 @@ export default function Announcements({
   const [category, setCategory] = useState<"academic" | "financial" | "technical" | "general" | "important">("general");
   const [pinAsBanner, setPinAsBanner] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const isAdmin = !!(currentUser && ["main_admin", "admin", "sub_admin"].includes(currentUser.role));
 
@@ -76,7 +78,7 @@ export default function Announcements({
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) {
-      alert("Please provide the announcement message content!");
+      setNotice({ type: "error", text: "Please provide the announcement message content." });
       return;
     }
 
@@ -116,17 +118,15 @@ export default function Announcements({
       setTitle("");
       setText("");
       setCategory("general");
-      alert("✅ Announcement published successfully and synced to all active users!");
+      setNotice({ type: "success", text: "Announcement published and synced to all active users." });
     } catch (err: any) {
-      alert("Failed publishing announcement: " + err.message);
+      setNotice({ type: "error", text: "Failed publishing announcement: " + (err?.message || "Unknown error") });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this announcement?")) return;
-
     try {
       if (isOnline) {
         await deleteDoc(doc(db, "announcements", id));
@@ -135,9 +135,10 @@ export default function Announcements({
         setAnnouncements(updated);
         localStorage.setItem("WAFULA_ANNOUNCEMENTS_FEED", JSON.stringify(updated));
       }
-      alert("Announcement deleted successfully.");
+      setConfirmDeleteId(null);
+      setNotice({ type: "success", text: "Announcement removed from the bulletin." });
     } catch (err: any) {
-      alert("Could not remove document: " + err.message);
+      setNotice({ type: "error", text: "Could not remove document: " + (err?.message || "Unknown error") });
     }
   };
 
@@ -146,27 +147,42 @@ export default function Announcements({
       case "academic": return "bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-900";
       case "financial": return "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900";
       case "technical": return "bg-purple-50 dark:bg-purple-950/20 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-900";
-      case "important": return "bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900 animate-pulse";
+      case "important": return "bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900";
       default: return "bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900";
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 text-left selection:bg-rose-100">
-      
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 text-left selection:bg-blue-100">
+      {notice && (
+        <div className={`rounded-xl border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
+          notice.type === "success"
+            ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+            : "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
+        }`}>
+          <div className="flex items-center gap-2">
+            {notice.type === "success" ? <CheckCircle className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
+            <span>{notice.text}</span>
+          </div>
+          <button type="button" onClick={() => setNotice(null)} className="p-1 rounded hover:bg-black/5 cursor-pointer" aria-label="Dismiss notice">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* HEADER ACTION HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-stone-200 dark:border-stone-800 gap-4">
         <div className="space-y-1">
           <h2 className="text-xl md:text-2xl font-display font-black text-stone-900 dark:text-white flex items-center space-x-2.5">
-            <Megaphone className="h-6 w-6 text-rose-600 animate-pulse shrink-0" />
+            <Megaphone className="h-6 w-6 text-[#155EEF] shrink-0" />
             <span>Chancellery Announcements & Notices</span>
           </h2>
           <p className="text-xs text-stone-500 dark:text-stone-400 font-sans leading-relaxed">
             Stay aligned with campus programs, spiritual circulars, theological schedules, and bookstore advisories.
           </p>
         </div>
-        <div className="flex items-center space-x-2.5 text-xs font-semibold text-stone-505 shrink-0 select-none">
-          <span className={`inline-block w-2.5 h-2.5 rounded-full ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-amber-400"}`} />
+        <div className="flex items-center space-x-2.5 text-xs font-semibold text-stone-500 shrink-0 select-none">
+          <span className={`inline-block w-2.5 h-2.5 rounded-full ${isOnline ? "bg-emerald-500" : "bg-amber-400"}`} />
           <span className="text-stone-700 dark:text-stone-300">
             {isOnline ? "Broadcasting Real-time Sync" : "Cached Offline Mode"}
           </span>
@@ -176,8 +192,8 @@ export default function Announcements({
       {/* COMPOSER FORM FOR THE ADMINISTRATOR */}
       {isAdmin && (
         <div className="rounded-2xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/15 dark:bg-rose-950/5 p-5 md:p-6 shadow-sm space-y-4">
-          <div className="flex items-center space-x-2 border-b border-rose-150 dark:border-rose-900/20 pb-3">
-            <ShieldCheck className="h-5 w-5 text-rose-600 shrink-0" />
+          <div className="flex items-center space-x-2 border-b border-blue-100 dark:border-blue-900/20 pb-3">
+            <ShieldCheck className="h-5 w-5 text-[#155EEF] shrink-0" />
             <h3 className="font-display text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
               Publish Official Advisory (Admin Workspace)
             </h3>
@@ -191,7 +207,7 @@ export default function Announcements({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Cohort-V Theological Seminar Timetable"
-                className="w-full rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 px-3.5 py-2.5 font-bold outline-none text-stone-900 dark:text-white focus:border-rose-500 transition"
+                className="w-full rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 px-3.5 py-2.5 font-bold outline-none text-stone-900 dark:text-white focus:border-[#155EEF] transition"
               />
             </div>
 
@@ -200,13 +216,13 @@ export default function Announcements({
               <select
                 value={category}
                 onChange={(e: any) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 px-3 py-2.5 outline-none font-sans font-bold text-stone-800 dark:text-stone-200 cursor-pointer focus:border-rose-500"
+                className="w-full rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 px-3 py-2.5 outline-none font-sans font-bold text-stone-800 dark:text-stone-200 cursor-pointer focus:border-[#155EEF]"
               >
-                <option value="general">📢 General Bulletin</option>
-                <option value="important">🚨 Important Advisory</option>
-                <option value="academic">🎓 Academic Curriculum</option>
-                <option value="financial">💰 Financial & Book Store</option>
-                <option value="technical">💻 Server & System Core</option>
+                <option value="general">General Bulletin</option>
+                <option value="important">Important Advisory</option>
+                <option value="academic">Academic Curriculum</option>
+                <option value="financial">Financial & Book Store</option>
+                <option value="technical">Server & System Core</option>
               </select>
             </div>
 
@@ -257,9 +273,9 @@ export default function Announcements({
           </div>
         ) : announcements.length === 0 ? (
           <div className="text-center py-16 bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-900 rounded-2xl">
-            <span className="text-3xl">📭</span>
+            <Megaphone className="h-8 w-8 text-stone-400 mx-auto" />
             <h4 className="font-display font-black text-stone-800 dark:text-stone-200 mt-2 text-sm uppercase tracking-wide">No Announcements Active</h4>
-            <p className="text-xs text-stone-405 dark:text-stone-500 max-w-sm mx-auto leading-relaxed mt-1">
+            <p className="text-xs text-stone-500 dark:text-stone-400 max-w-sm mx-auto leading-relaxed mt-1">
               There are currently no circulars or notices released by Chancellor Kelvin Wafula on this bulletin at this moment. Let's check back soon!
             </p>
           </div>
@@ -268,7 +284,7 @@ export default function Announcements({
             {announcements.map((item) => (
               <article
                 key={item.id}
-                className="rounded-2xl border border-stone-200 dark:border-stone-850 bg-white dark:bg-stone-950 p-5 shadow-xs hover:shadow transition duration-200 flex flex-col justify-between"
+                className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 p-5 shadow-xs hover:shadow transition duration-200 flex flex-col justify-between"
               >
                 <div className="space-y-3">
                   {/* Category Badge header */}
@@ -290,7 +306,7 @@ export default function Announcements({
                       )}
                       <span>{item.title || "Campus Bulletin Notice"}</span>
                     </h4>
-                    <p className="text-xs text-stone-705 dark:text-stone-305 font-sans leading-relaxed whitespace-pre-wrap">
+                    <p className="text-xs text-stone-700 dark:text-stone-300 font-sans leading-relaxed whitespace-pre-wrap">
                       {item.text}
                     </p>
                   </div>
@@ -304,15 +320,34 @@ export default function Announcements({
                   </div>
 
                   {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item.id)}
-                      className="text-stone-450 hover:text-red-700 bg-stone-50 dark:bg-stone-900 hover:bg-rose-50 dark:hover:bg-rose-950/20 px-2 py-1 rounded-md text-[9px] font-bold border border-stone-200 dark:border-stone-800 hover:border-rose-200 dark:hover:border-rose-900 transition flex items-center space-x-1 cursor-pointer"
-                      title="Permanently remove notification"
-                    >
-                      <Trash2 className="h-3 w-3 text-red-500 shrink-0" />
-                      <span>Remove</span>
-                    </button>
+                    confirmDeleteId === item.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.id)}
+                          className="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded-md text-[9px] font-bold cursor-pointer"
+                        >
+                          Confirm Remove
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 px-2 py-1 rounded-md text-[9px] font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(item.id)}
+                        className="text-stone-500 hover:text-red-700 bg-stone-50 dark:bg-stone-900 hover:bg-rose-50 dark:hover:bg-rose-950/20 px-2 py-1 rounded-md text-[9px] font-bold border border-stone-200 dark:border-stone-800 hover:border-rose-200 dark:hover:border-rose-900 transition flex items-center space-x-1 cursor-pointer"
+                        title="Permanently remove notification"
+                      >
+                        <Trash2 className="h-3 w-3 text-red-500 shrink-0" />
+                        <span>Remove</span>
+                      </button>
+                    )
                   )}
                 </div>
               </article>

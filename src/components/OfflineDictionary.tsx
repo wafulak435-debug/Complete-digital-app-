@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Search, Volume2, Plus, Bookmark, Trash2, Shield, Sparkles, BookOpen, BrainCircuit } from "lucide-react";
+import { Search, Volume2, Plus, Bookmark, Trash2, Sparkles, BookOpen, BrainCircuit, Link2 } from "lucide-react";
 
 export interface DictionaryWord {
   word: string;
@@ -164,6 +164,7 @@ export default function OfflineDictionary() {
   const [advSelectedAnswer, setAdvSelectedAnswer] = useState<string | null>(null);
   const [advQuizSubmitted, setAdvQuizSubmitted] = useState(false);
   const [advQuizFeedback, setAdvQuizFeedback] = useState("");
+  const [dictNotice, setDictNotice] = useState<string | null>(null);
 
   useEffect(() => {
     // Sync words with LocalStorage to allow custom offline additions
@@ -297,7 +298,7 @@ export default function OfflineDictionary() {
   // Text to Speech voice implementation
   const handleSpeakWord = (wordItem: DictionaryWord) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      alert("Voice speech synthesis is not supported in this browser environment.");
+      setDictNotice("Voice speech synthesis is not supported in this browser environment.");
       return;
     }
     window.speechSynthesis.cancel();
@@ -311,7 +312,7 @@ export default function OfflineDictionary() {
   const handleAddCustomWord = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newWord.trim() || !newDef.trim()) {
-      alert("Word and Definition are mandatory parameters!");
+      setDictNotice("Word and Definition are required fields.");
       return;
     }
 
@@ -343,7 +344,8 @@ export default function OfflineDictionary() {
     setNewEx("");
     setNewCategory("User Custom");
 
-    alert(`Successfully registered custom vocabulary "${createdWord.word}" offline !`);
+    setDictNotice(`Registered custom vocabulary "${createdWord.word}" offline.`);
+    setTimeout(() => setDictNotice(null), 4000);
   };
 
   // Run quiz generation
@@ -468,9 +470,9 @@ export default function OfflineDictionary() {
 
     if (selectedQuizAnswer === currentQuizWord.definition) {
       setQuizScore((prev) => prev + 1);
-      setQuizFeedback("🎉 Correct! Excellent scholastic understanding of theological and executive vocabulary.");
+      setQuizFeedback("Correct! Excellent scholastic understanding of theological and executive vocabulary.");
     } else {
-      setQuizFeedback(`❌ Incorrect. The true definition of "${currentQuizWord.word}" is: ${currentQuizWord.definition}`);
+      setQuizFeedback(`Incorrect. The true definition of "${currentQuizWord.word}" is: ${currentQuizWord.definition}`);
     }
   };
 
@@ -481,9 +483,9 @@ export default function OfflineDictionary() {
     
     if (advSelectedAnswer === advCurrentQuestion.correctAnswer) {
       setAdvQuizScore((prev) => prev + 1);
-      setAdvQuizFeedback("🎉 Outstanding! Your scholarly trace of personal knowledge links is fully synchronized.");
+      setAdvQuizFeedback("Outstanding! Your scholarly trace of personal knowledge links is fully synchronized.");
     } else {
-      setAdvQuizFeedback(`❌ Incorrect. The precise detail matches: "${advCurrentQuestion.correctAnswer}"`);
+      setAdvQuizFeedback(`Incorrect. The precise detail matches: "${advCurrentQuestion.correctAnswer}"`);
     }
   };
 
@@ -557,6 +559,14 @@ export default function OfflineDictionary() {
 
   return (
     <div id="offline_dictionary_dashboard" className="ml-0 mr-auto max-w-5xl px-3 sm:px-5 lg:pl-6 py-6 md:py-8 space-y-5">
+      {dictNotice && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 text-blue-900 px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{dictNotice}</span>
+          <button type="button" onClick={() => setDictNotice(null)} className="text-[11px] font-bold underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Upper banner section */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-stone-200 pb-5">
         <div>
@@ -565,30 +575,33 @@ export default function OfflineDictionary() {
         </div>
 
         {/* Navigation tabs for dict */}
-        <div className="flex border border-stone-200 rounded-xl overflow-hidden mt-4 md:mt-0 max-w-xs self-start">
+        <div className="flex border border-stone-200 rounded-xl overflow-hidden mt-4 md:mt-0 self-start">
           <button
             onClick={() => setActiveTab("search")}
-            className={`flex-1 px-4 py-2.5 text-xs font-bold transition-all ${
+            className={`px-4 py-2.5 text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === "search" ? "bg-indigo-600 text-white" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
-            📚 Word Search
+            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+            <span>Word Search</span>
           </button>
           <button
             onClick={() => setActiveTab("saved")}
-            className={`flex-1 px-4 py-2.5 text-xs font-bold transition-all ${
+            className={`px-4 py-2.5 text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === "saved" ? "bg-indigo-600 text-white" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
-            🔖 Bookmarked ({bookmarks.length})
+            <Bookmark className="h-3.5 w-3.5 shrink-0" />
+            <span>Bookmarked ({bookmarks.length})</span>
           </button>
           <button
             onClick={() => setActiveTab("game")}
-            className={`flex-1 px-4 py-2.5 text-xs font-bold transition-all ${
+            className={`px-4 py-2.5 text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === "game" ? "bg-indigo-600 text-white" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
             }`}
           >
-            🧠 Vocab Quiz
+            <BrainCircuit className="h-3.5 w-3.5 shrink-0" />
+            <span>Vocab Quiz</span>
           </button>
         </div>
       </div>
@@ -608,8 +621,8 @@ export default function OfflineDictionary() {
                 className="w-full text-xs font-semibold pl-10 pr-24 py-3 rounded-xl border border-stone-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
               />
               {isSearchingApi && (
-                <div className="absolute right-3.5 top-3 flex items-center space-x-1.5 text-[10px] text-indigo-600 font-mono font-bold animate-pulse">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-ping" />
+                <div className="absolute right-3.5 top-3 flex items-center space-x-1.5 text-[10px] text-indigo-600 font-mono font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
                   <span>Oxford...</span>
                 </div>
               )}
@@ -666,7 +679,7 @@ export default function OfflineDictionary() {
                           className={`p-2 rounded-xl transition ${
                             bookmarks.includes(item.word) 
                               ? "bg-amber-100 text-amber-700 hover:bg-amber-100" 
-                              : "bg-stone-50 text-stone-500 hover:bg-stone-100 border border-stone-150"
+                              : "bg-stone-50 text-stone-500 hover:bg-stone-100 border border-stone-200"
                           }`}
                           title="Bookmark word"
                         >
@@ -694,10 +707,10 @@ export default function OfflineDictionary() {
           <div className="md:col-span-4 space-y-6 text-left">
             {/* Word of the Day widget */}
             {wordOfTheDay && (
-              <div className="bg-radial from-indigo-50/70 to-indigo-50 border border-indigo-150 p-5 rounded-2xl space-y-3.5">
+              <div className="bg-radial from-indigo-50/70 to-indigo-50 border border-indigo-200 p-5 rounded-2xl space-y-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] uppercase font-mono tracking-widest font-bold text-indigo-800 flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 animate-spin text-amber-600" />
+                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
                     <span>Word of the Day</span>
                   </span>
                   <button
@@ -710,7 +723,7 @@ export default function OfflineDictionary() {
                 </div>
 
                 <div>
-                  <h4 className="text-lg font-black text-indigo-955">{wordOfTheDay.word}</h4>
+                  <h4 className="text-lg font-black text-indigo-950">{wordOfTheDay.word}</h4>
                   <span className="text-xs font-mono italic text-indigo-600">{wordOfTheDay.pronunciation}</span>
                 </div>
 
@@ -882,13 +895,14 @@ export default function OfflineDictionary() {
             <button
               type="button"
               onClick={() => setUsePersonalLinksQuiz(false)}
-              className={`flex-1 text-center py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-black transition cursor-pointer ${
                 !usePersonalLinksQuiz 
                   ? "bg-indigo-600 text-white shadow-xs" 
-                  : "text-stone-605 hover:bg-stone-100"
+                  : "text-stone-600 hover:bg-stone-100"
               }`}
             >
-              🧠 Scholarly Word Match
+              <BrainCircuit className="h-3.5 w-3.5 shrink-0" />
+              <span>Scholarly Word Match</span>
             </button>
             <button
               type="button"
@@ -896,13 +910,14 @@ export default function OfflineDictionary() {
                 setUsePersonalLinksQuiz(true);
                 handleGenerateAdvQuiz();
               }}
-              className={`flex-1 text-center py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-black transition cursor-pointer ${
                 usePersonalLinksQuiz 
                   ? "bg-indigo-600 text-white shadow-xs" 
-                  : "text-stone-605 hover:bg-stone-100"
+                  : "text-stone-600 hover:bg-stone-100"
               }`}
             >
-              🔗 References Challenge (Advanced)
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              <span>References Challenge (Advanced)</span>
             </button>
           </div>
 
@@ -911,7 +926,7 @@ export default function OfflineDictionary() {
             <div className="space-y-4">
               <div className="flex justify-between items-center border-b pb-4">
                 <div className="flex items-center space-x-2">
-                  <BrainCircuit className="h-5 w-5 text-indigo-600 animate-pulse" />
+                  <BrainCircuit className="h-5 w-5 text-indigo-600" />
                   <div>
                     <h3 className="font-extrabold text-sm text-stone-800">Advanced Vocabulary & Trace Challenge</h3>
                     <p className="text-[10px] text-stone-400">Recall categories, URL anchors or structural resources from your saved references.</p>
@@ -948,7 +963,7 @@ export default function OfflineDictionary() {
                         } else if (isSelected) {
                           optionClass = "bg-rose-50 border-rose-300 text-rose-900";
                         } else {
-                          optionClass = "opacity-50 border-stone-150 bg-stone-50 text-stone-400";
+                          optionClass = "opacity-50 border-stone-200 bg-stone-50 text-stone-400";
                         }
                       } else if (isSelected) {
                         optionClass = "border-indigo-600 ring-1 ring-indigo-500 text-indigo-950 bg-indigo-50/30 font-semibold";
@@ -998,7 +1013,7 @@ export default function OfflineDictionary() {
                         className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2 rounded-xl text-xs transition uppercase shadow-xs cursor-pointer flex items-center gap-1.5"
                       >
                         <span>Next Target</span>
-                        <span className="text-[10px]">✨</span>
+                        <Sparkles className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>
@@ -1012,7 +1027,7 @@ export default function OfflineDictionary() {
             <div className="space-y-4">
               <div className="flex justify-between items-center border-b pb-4">
                 <div className="flex items-center space-x-2">
-                  <BrainCircuit className="h-5 w-5 text-indigo-600 animate-pulse" />
+                  <BrainCircuit className="h-5 w-5 text-indigo-600" />
                   <div>
                     <h3 className="font-extrabold text-sm text-stone-800">Vocabulary Definition Scholar Test</h3>
                     <p className="text-[10px] text-stone-400">Match the correct scholarly words to their accurate operational definitions.</p>
@@ -1045,7 +1060,7 @@ export default function OfflineDictionary() {
                         } else if (isSelected) {
                           optionClass = "bg-rose-50 border-rose-300 text-rose-900";
                         } else {
-                          optionClass = "opacity-50 border-stone-150 bg-stone-50 text-stone-400";
+                          optionClass = "opacity-50 border-stone-200 bg-stone-50 text-stone-400";
                         }
                       } else if (isSelected) {
                         optionClass = "border-indigo-600 ring-1 ring-indigo-500 text-indigo-950 bg-indigo-50/30 font-semibold";
@@ -1095,7 +1110,7 @@ export default function OfflineDictionary() {
                         className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2 rounded-xl text-xs transition uppercase shadow-xs cursor-pointer flex items-center gap-1.5"
                       >
                         <span>Next Word</span>
-                        <span className="text-[10px]">✨</span>
+                        <Sparkles className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>

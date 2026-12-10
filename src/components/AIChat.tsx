@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "motion/react";
-import { Sparkles, Trash2, Link2, Plus, ArrowUp, Send, Play, Pause, Square, Music, Youtube, HelpCircle, History, RefreshCw, Layers, Mic, MicOff, BookOpen, Image as ImageIcon, Video, Sliders, Download, CheckCircle, FileText, Printer, Copy, Check, Radio, Volume2 } from "lucide-react";
+import { Sparkles, Trash2, Link2, Plus, ArrowUp, Send, Play, Pause, Square, Music, Youtube, HelpCircle, History, RefreshCw, Mic, BookOpen, Image as ImageIcon, Video, Sliders, Download, FileText, Printer, Copy, Check } from "lucide-react";
 import { SearchHistoryItem, PersonalLink } from "../types";
 import { compileAcademicDocumentPdf } from "../utils/academicDocumentPdfCompiler";
 import { exportPDF, exportWordDoc } from "../lib/docExporter";
@@ -39,7 +39,7 @@ function FormattedChatText({ text }: { text: string }) {
           const depth = headerMatch[1].length;
           const content = headerMatch[2];
           return (
-            <div key={idx} className={`font-bold text-stone-900 dark:text-white mt-4 mb-2 uppercase tracking-wide border-b border-stone-100 dark:border-stone-850 pb-1 ${
+            <div key={idx} className={`font-bold text-stone-900 dark:text-white mt-4 mb-2 uppercase tracking-wide border-b border-stone-100 dark:border-stone-800 pb-1 ${
               depth === 1 ? 'text-sm font-black' : depth === 2 ? 'text-[12.5px] font-extrabold' : 'text-xs'
             }`}>
               {content.replace(/\*\*/g, "")}
@@ -239,9 +239,17 @@ export default function AIChat({
     return localStorage.getItem("WAFULA_FORCE_OFFLINE_AI") === "true";
   });
 
+  const [chatNotice, setChatNotice] = useState<string | null>(null);
+
   useEffect(() => {
     localStorage.setItem("WAFULA_FORCE_OFFLINE_AI", forceOfflineAI ? "true" : "false");
   }, [forceOfflineAI]);
+
+  useEffect(() => {
+    if (!chatNotice) return;
+    const t = window.setTimeout(() => setChatNotice(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [chatNotice]);
 
   const [activeCategory, setActiveCategory] = useState<string>("Assistant"); // Assistant, Problem Solver, Project Plan, Document Publisher, Creative Studio
   const [prompt, setPrompt] = useState("");
@@ -838,7 +846,7 @@ export default function AIChat({
         .join("\n\n----------------------------------------\n\n");
       exportPDF(`Zion AI Chat Session (${activeCategory})`, fullSessionText);
     } else {
-      alert("No active chat messages to download yet.");
+      setChatNotice("No active chat messages to download yet.");
     }
   };
 
@@ -851,7 +859,7 @@ export default function AIChat({
         .join("\n\n----------------------------------------\n\n");
       exportWordDoc(`Zion AI Chat Session (${activeCategory})`, fullSessionText);
     } else {
-      alert("No active chat messages to download yet.");
+      setChatNotice("No active chat messages to download yet.");
     }
   };
 
@@ -1176,13 +1184,13 @@ export default function AIChat({
                     onClick={() => setForceOfflineAI(!forceOfflineAI)}
                     className={`px-3 py-1.5 rounded-xl border font-sans text-[9.5px] font-bold uppercase transition flex items-center gap-1.5 cursor-pointer ${
                       forceOfflineAI 
-                        ? "bg-amber-100 text-amber-850 border-amber-300 hover:bg-amber-150" 
+                        ? "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200" 
                         : "bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200"
                     }`}
                     title="Toggle local offline AI processing to save cellular data bundles"
                   >
                     <span>Offline AI:</span>
-                    <strong className={forceOfflineAI ? "text-amber-950 font-extrabold" : "text-stone-850 font-bold"}>
+                    <strong className={forceOfflineAI ? "text-amber-950 font-extrabold" : "text-stone-800 font-bold"}>
                       {forceOfflineAI ? "ON" : "OFF"}
                     </strong>
                   </button>
@@ -1219,10 +1227,23 @@ export default function AIChat({
               </div>
             </div>
 
+            {chatNotice && (
+              <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 flex items-center justify-between gap-2">
+                <span>{chatNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setChatNotice(null)}
+                  className="text-amber-700 hover:text-amber-950 font-bold cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {/* Chat Messages flow viewer */}
             {activeCategory === "Document Publisher" ? (
               <div className="space-y-5 py-2">
-                <div className="bg-red-50/70 border border-red-150 p-4 rounded-xl text-xs space-y-1 text-left">
+                <div className="bg-red-50/70 border border-red-200 p-4 rounded-xl text-xs space-y-1 text-left">
                   <h4 className="font-bold text-red-900 flex items-center gap-1.5 font-display text-sm">
                     <BookOpen className="h-4 w-4" />
                     <span>Zion Multi-Page PDF Document Designer & Publisher</span>
@@ -1342,12 +1363,12 @@ export default function AIChat({
                           if (lastModelMsg) {
                             setDocContentSeed(lastModelMsg.text);
                           } else {
-                            alert("No AI response chats found yet. Write in standard chat first and click 'Send to Publisher'!");
+                            setChatNotice("No AI response chats found yet. Write in standard chat first and click Send to Publisher.");
                           }
                         }}
-                        className="text-[10px] text-red-750 font-mono font-black uppercase hover:underline cursor-pointer border-0 bg-transparent"
+                        className="text-[10px] text-red-700 font-mono font-black uppercase hover:underline cursor-pointer border-0 bg-transparent"
                       >
-                        ⚡ Pull from last AI Response
+                        Pull from last AI Response
                       </button>
                     </div>
                     <textarea
@@ -1384,7 +1405,7 @@ export default function AIChat({
                       <button
                         type="button"
                         onClick={() => window.print()}
-                        className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 border border-stone-250 text-stone-750 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition select-none"
+                        className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition select-none"
                       >
                         <Printer className="h-3 w-3" />
                         <span>Print Layout</span>
@@ -1455,7 +1476,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                           </div>
 
                           <div className="my-6 space-y-2">
-                            <h2 className="font-serif font-black text-xl text-neutral-850 dark:text-white leading-tight tracking-tight uppercase px-3">{docTitle}</h2>
+                            <h2 className="font-serif font-black text-xl text-neutral-900 dark:text-white leading-tight tracking-tight uppercase px-3">{docTitle}</h2>
                             <p className="font-serif italic text-xs text-stone-600 dark:text-stone-400 px-4 leading-relaxed">{docSubtitle}</p>
                           </div>
 
@@ -1468,7 +1489,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
 
                             <div className="space-y-0.5">
                               <span className="font-mono text-[8.5px] uppercase font-bold text-neutral-500 dark:text-stone-400">AUTHOR Signature</span>
-                              <p className="font-serif font-bold text-stone-850 dark:text-stone-200 text-xs uppercase">{docAuthor}</p>
+                              <p className="font-serif font-bold text-stone-800 dark:text-stone-200 text-xs uppercase">{docAuthor}</p>
                             </div>
                           </div>
                         </div>
@@ -1479,7 +1500,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                           
                           <div className="space-y-3 pt-2">
                             <span className="font-mono font-bold text-[8.5px] text-[#781414] dark:text-red-400 block tracking-wider">BOOK SYNOPSIS & COVERS REVIEW</span>
-                            <div className="h-0.5 bg-amber-305 w-12" />
+                            <div className="h-0.5 bg-amber-300 w-12" />
                             
                             <div className="text-[10.5px] italic text-stone-700 dark:text-stone-300 leading-relaxed font-serif space-y-2">
                               {/* Bold headings in layout summary */}
@@ -1496,7 +1517,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                               {[...Array(24)].map((_, i) => (
                                 <div 
                                   key={i} 
-                                  className={`bg-stone-850 dark:bg-stone-200 h-full ${
+                                  className={`bg-stone-800 dark:bg-stone-200 h-full ${
                                     i % 4 === 0 ? "w-1" : i % 3 === 0 ? "w-[1.5px]" : "w-[0.5px]"
                                   }`} 
                                 />
@@ -1509,18 +1530,18 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                     ) : docLayoutType === "Professional Magazine (Multi-Column Layout)" ? (
                       <div className="space-y-4">
                         {/* Magazine Header Banner */}
-                        <div className="text-center space-y-1 border-b border-stone-200 dark:border-stone-850 pb-3">
+                        <div className="text-center space-y-1 border-b border-stone-200 dark:border-stone-800 pb-3">
                           <h1 className="font-sans font-black text-2xl tracking-tighter text-slate-900 dark:text-white uppercase">ZION EXECUTIVE DISPATCHER</h1>
                           <p className="font-mono text-[8.5px] text-stone-500 font-bold uppercase tracking-widest">
-                            VOL. IX ISSUE IV • EAST AFRICA LEADERSHIP CHRONICLE • BUNGOMA, KENYA
+                            VOL. IX ISSUE IV · EAST AFRICA LEADERSHIP CHRONICLE · BUNGOMA, KENYA
                           </p>
                         </div>
 
                         {/* Article Lead Column */}
                         <div className="space-y-1 py-1">
-                          <h2 className="font-serif font-extrabold text-lg text-slate-850 dark:text-slate-100">{docTitle}</h2>
+                          <h2 className="font-serif font-extrabold text-lg text-slate-800 dark:text-slate-100">{docTitle}</h2>
                           <p className="text-xs text-red-800 dark:text-red-400 font-serif italic">{docSubtitle}</p>
-                          <p className="text-[9.5px] font-mono text-stone-450 uppercase font-black">Reported by: {docAuthor} | Special Dispatch</p>
+                          <p className="text-[9.5px] font-mono text-stone-500 uppercase font-black">Reported by: {docAuthor} | Special Dispatch</p>
                         </div>
 
                         {/* Multi Column Container */}
@@ -1545,7 +1566,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                         </div>
 
                         {/* Quote Box Accent */}
-                        <div className="bg-slate-100 dark:bg-slate-850 p-4 border-l-4 border-slate-700 dark:border-slate-500 rounded-r-xl space-y-1">
+                        <div className="bg-slate-100 dark:bg-slate-800 p-4 border border-slate-300 dark:border-slate-700 rounded-xl space-y-1">
                           <span className="block font-sans font-black text-[9px] uppercase tracking-wider text-slate-800 dark:text-slate-300 font-mono">EDITORIAL SUMMARY CERTIFICATE</span>
                           <p className="text-[10px] italic text-stone-600 dark:text-stone-400 font-serif">
                             "This dispatcher review is certified as a print-ready executive magazine layout. All fonts, schemas, headings (strongly bolded), and text columns are preserved exactly without distortion and structured with full typographic fidelity."
@@ -1558,11 +1579,11 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                         <div className="text-center space-y-1">
                           <span className="font-mono text-[9px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest">{docLayoutType} PREVIEW</span>
                           <h2 className="font-serif font-bold text-lg text-stone-900 dark:text-stone-100 uppercase">{docTitle}</h2>
-                          <p className="text-xs text-stone-500 dark:text-stone-450 font-serif italic">{docSubtitle}</p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400 font-serif italic">{docSubtitle}</p>
                           <p className="text-[9.5px] font-mono text-stone-500 dark:text-stone-400">Author: {docAuthor}</p>
                         </div>
 
-                        <div className="border border-stone-200/50 dark:border-stone-800 p-4 rounded-xl bg-white dark:bg-stone-850 space-y-3 shadow-xs">
+                        <div className="border border-stone-200/50 dark:border-stone-800 p-4 rounded-xl bg-white dark:bg-stone-800 space-y-3 shadow-xs">
                           {/* Heading in bold */}
                           <span className="block font-mono font-bold text-[9px] text-red-700 dark:text-red-400 uppercase">CHAPTER INDEX EXAMPLE PROTOTYPE</span>
                           <div className="space-y-1.5 font-sans divide-y divide-stone-100 dark:divide-stone-800">
@@ -1575,7 +1596,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                         <div className="space-y-2 text-[11px] leading-relaxed text-stone-600 dark:text-stone-400">
                           {/* Heading in bold */}
                           <p className="font-bold text-[#781414] dark:text-red-400 uppercase text-[9.5px] tracking-wide font-mono">CONTENT SUMMARY ARCHIVE SEED:</p>
-                          <div className="whitespace-pre-line bg-white dark:bg-stone-850 p-3.5 rounded-xl border border-stone-150 dark:border-stone-800 text-left">
+                          <div className="whitespace-pre-line bg-white dark:bg-stone-800 p-3.5 rounded-xl border border-stone-200 dark:border-stone-800 text-left">
                             <FormattedChatText text={docContentSeed || "No active seed loaded yet. The compiler core will generate standard certified modules in the selected layout style."} />
                           </div>
                         </div>
@@ -1798,7 +1819,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
             ) : (
             <div className="space-y-3">
               {messages.length > 0 && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-stone-50 dark:bg-stone-850 p-2.5 px-3 rounded-xl border border-stone-200 dark:border-stone-800 text-xs gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-stone-50 dark:bg-stone-800 p-2.5 px-3 rounded-xl border border-stone-200 dark:border-stone-800 text-xs gap-2">
                   <div className="flex items-center gap-2">
                     <Download className="h-4 w-4 text-red-700 dark:text-red-400" />
                     <span className="font-extrabold text-stone-800 dark:text-stone-200">Download Chat Session / Summary:</span>
@@ -1828,7 +1849,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
               {messages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center text-center h-full text-stone-400 dark:text-stone-500 space-y-2 px-3">
                   <Sparkles className="h-6 w-6 text-red-700" />
-                  <h4 className="text-xs font-bold text-neutral-805 dark:text-stone-300">
+                  <h4 className="text-xs font-bold text-neutral-800 dark:text-stone-300">
                     {schoolTutorMode ? "Draft Course Notes & Lesson Guides" : "Ask Me Anything"}
                   </h4>
                   <p className="text-[11px] max-w-xs leading-relaxed">
@@ -1849,7 +1870,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                     <div className={`max-w-[85%] rounded-2xl p-4 text-xs leading-relaxed shadow-xs ${
                       m.role === "user" 
                         ? "bg-red-700 text-white rounded-br-none" 
-                        : "bg-white dark:bg-stone-900 text-stone-850 dark:text-stone-200 rounded-bl-none border border-stone-150 dark:border-stone-800"
+                        : "bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-200 rounded-bl-none border border-stone-200 dark:border-stone-800"
                     }`}>
                       {m.role === "user" ? (
                         <p className="whitespace-pre-wrap font-medium">{m.text}</p>
@@ -1882,10 +1903,10 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
 
                       {/* Integrated Audio Read Aloud controls for AI Responses */}
                       {m.role === "model" && (
-                        <div className="mt-3 pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-stone-550 text-[10.5px]">
+                        <div className="mt-3 pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-stone-500 text-[10.5px]">
                           <div className="flex items-center gap-1.5">
                             <span className={`inline-flex rounded-full h-2 w-2 ${readingIndex === mIdx ? "bg-red-600" : "bg-stone-300"}`}></span>
-                            <span className="font-mono text-[9px] font-bold text-stone-405 uppercase">NEURAL VOICE NARRATOR</span>
+                            <span className="font-mono text-[9px] font-bold text-stone-500 uppercase">NEURAL VOICE NARRATOR</span>
                           </div>
                           
                           <div className="flex items-center gap-1 bg-stone-100 rounded-lg p-0.5">
@@ -1930,7 +1951,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                               <button
                                 type="button"
                                 onClick={() => handleStartTTS(m.text, mIdx)}
-                                className="px-2.5 py-0.5 rounded text-[9px] bg-stone-900 text-white font-bold hover:bg-red-750 flex items-center gap-1 text-center cursor-pointer border-0"
+                                className="px-2.5 py-0.5 rounded text-[9px] bg-stone-900 text-white font-bold hover:bg-red-700 flex items-center gap-1 text-center cursor-pointer border-0"
                                 title="Synthesize response audio out loud"
                               >
                                 <Play className="h-2 w-2 fill-current" />
@@ -1989,7 +2010,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                             <button
                               type="button"
                               onClick={() => handleCopyChatResponse(m.text, mIdx)}
-                              className="px-2 py-0.5 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700 rounded text-[9px] font-bold hover:bg-stone-150 dark:hover:bg-stone-700 flex items-center gap-1 cursor-pointer transition ml-1"
+                              className="px-2 py-0.5 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700 rounded text-[9px] font-bold hover:bg-stone-100 dark:hover:bg-stone-700 flex items-center gap-1 cursor-pointer transition ml-1"
                               title="Copy this response in original form without distortion"
                             >
                               {copiedIndex === mIdx ? (
@@ -1999,7 +2020,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="h-2.5 w-2.5 text-stone-550" />
+                                  <Copy className="h-2.5 w-2.5 text-stone-500" />
                                   <span>Copy Content</span>
                                 </>
                               )}
@@ -2032,14 +2053,14 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
              {/* Direct Input prompt footer and top-shortcut */}
              <div className="space-y-2">
                {isListening && (
-                 <div className="text-[11px] text-stone-800 bg-amber-50/90 border border-amber-200 p-3 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shadow-sm animate-pulse">
+                 <div className="text-[11px] text-stone-800 bg-amber-50/90 border border-amber-200 p-3 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shadow-sm">
                    <div className="flex items-center gap-2">
                      <span className="relative flex h-2 w-2">
                        <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${isMicPaused ? "bg-amber-400" : "bg-red-500"}`}></span>
-                       <span className={`relative inline-flex rounded-full h-2 w-2 ${isMicPaused ? "bg-amber-500" : "bg-red-650"}`}></span>
+                       <span className={`relative inline-flex rounded-full h-2 w-2 ${isMicPaused ? "bg-amber-500" : "bg-red-600"}`}></span>
                      </span>
-                     <span className="font-semibold text-stone-705">
-                       {isMicPaused ? "🎤 Microphone Transcription Paused" : "🎤 Speaking Now... Dictating text into prompt field"}
+                     <span className="font-semibold text-stone-700">
+                       {isMicPaused ? "Microphone Transcription Paused" : "Speaking Now... Dictating text into prompt field"}
                      </span>
                    </div>
                    <div className="flex items-center gap-1.5 self-end sm:self-auto text-[10px] uppercase font-bold">
@@ -2047,7 +2068,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                        <button
                          type="button"
                          onClick={() => setIsMicPaused(false)}
-                         className="px-2 py-0.5 rounded bg-stone-900 text-white hover:bg-stone-850 flex items-center gap-1 cursor-pointer transition active:scale-95"
+                         className="px-2 py-0.5 rounded bg-stone-900 text-white hover:bg-stone-800 flex items-center gap-1 cursor-pointer transition active:scale-95"
                          title="Resume microphone listener"
                        >
                          <Play className="h-2 w-2 fill-current" />
@@ -2060,9 +2081,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                          className="px-2 py-0.5 rounded bg-amber-500 text-white hover:bg-amber-600 flex items-center gap-1 cursor-pointer transition active:scale-95"
                          title="Pause microphone listener temporarily"
                        >
-                         <svg className="h-2.5 w-2.5 fill-current" viewBox="0 0 24 24">
-                           <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
-                         </svg>
+                         <Pause className="h-2.5 w-2.5 fill-current" />
                          <span>Pause Voice</span>
                        </button>
                      )}
@@ -2075,31 +2094,29 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                          setIsListening(false);
                          setIsMicPaused(false);
                        }}
-                       className="px-2 py-0.5 rounded bg-red-650 text-white hover:bg-red-750 flex items-center gap-1 cursor-pointer transition active:scale-95"
+                       className="px-2 py-0.5 rounded bg-red-600 text-white hover:bg-red-700 flex items-center gap-1 cursor-pointer transition active:scale-95"
                        title="Stop speech recognition dictation"
                      >
-                       <svg className="h-2 w-2 fill-current bg-white rounded-xs" viewBox="0 0 24 24">
-                         <rect width="24" height="24"/>
-                       </svg>
+                       <Square className="h-2 w-2 fill-current" />
                        <span>Stop Mic</span>
                      </button>
                    </div>
                  </div>
                )}
                {micStateError && (
-                 <div className="text-[10px] text-amber-700 bg-amber-50 p-2 rounded-xl border border-amber-150 leading-tight">
-                   ⚠️ <strong>Local sandboxes / iFrame structures can block real Microphone access.</strong> Open in a new tab for native Web Audio, or toggle the microphone to experience our automatic verbal question simulation typing!
+                 <div className="text-[10px] text-amber-700 bg-amber-50 p-2 rounded-xl border border-amber-200 leading-tight">
+                   <strong>Local sandboxes / iFrame structures can block real Microphone access.</strong> Open in a new tab for native Web Audio, or toggle the microphone to experience our automatic verbal question simulation typing.
                  </div>
                )}
                {/* Attached Images Indicator Panel with No Limits */}
                {attachedImages.length > 0 && (
                  <div className="flex flex-wrap gap-2 p-2.5 bg-stone-100 rounded-xl border border-stone-200 w-full mb-2">
                    <div className="w-full text-[9px] font-mono text-stone-500 font-bold uppercase tracking-wider mb-1 flex justify-between items-center">
-                     <span>📄 ATTACHED SCHOLASTIC DOCUMENTS & PROOFS ({attachedFiles.length})</span>
+                     <span>ATTACHED SCHOLASTIC DOCUMENTS &amp; PROOFS ({attachedFiles.length})</span>
                      <button
                        type="button"
                        onClick={() => { setAttachedFiles([]); setAttachedImages([]); }}
-                       className="text-red-650 hover:underline text-[9px] font-extrabold uppercase font-mono bg-transparent border-0 cursor-pointer"
+                       className="text-red-600 hover:underline text-[9px] font-extrabold uppercase font-mono bg-transparent border-0 cursor-pointer"
                      >
                        Wipe attachments
                      </button>
@@ -2147,12 +2164,12 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                  <button
                    type="button"
                    onClick={() => document.getElementById("ai_multi_file_input")?.click()}
-                   className="rounded-xl px-2.5 sm:px-4 py-2.5 sm:py-3 bg-slate-100 text-slate-600 hover:bg-slate-200 transition active:scale-95 flex items-center justify-center relative border border-stone-150 cursor-pointer shrink-0"
+                   className="rounded-xl px-2.5 sm:px-4 py-2.5 sm:py-3 bg-slate-100 text-slate-600 hover:bg-slate-200 transition active:scale-95 flex items-center justify-center relative border border-stone-200 cursor-pointer shrink-0"
                    title="Attach documents, images, text files, word/pdf"
                  >
                    <Plus className="h-4 w-4 text-red-700 font-bold" />
                    {attachedFiles.length > 0 && (
-                     <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-650 text-[8px] font-mono font-black text-white px-1 shadow">
+                     <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[8px] font-mono font-black text-white px-1 shadow">
                        {attachedFiles.length}
                      </span>
                    )}
@@ -2192,7 +2209,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                      }
                    }}
                    placeholder={isListening ? "Listening verbal questions..." : `Type query for ${activeCategory}...`}
-                   className="flex-1 min-w-0 rounded-xl border border-stone-250 bg-neutral-50 px-3 py-2 text-xs outline-none focus:bg-white focus:border-red-700 font-sans font-bold text-stone-900 resize-none min-h-[54px] sm:min-h-[100px]"
+                   className="flex-1 min-w-0 rounded-xl border border-stone-300 bg-neutral-50 px-3 py-2 text-xs outline-none focus:bg-white focus:border-red-700 font-sans font-bold text-stone-900 resize-none min-h-[54px] sm:min-h-[100px]"
                  />
                  <button
                    type="submit"
@@ -2218,7 +2235,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
 
                {/* Compact clickable pills for quick workflow restoration (Displays last 5 searches) */}
                {myHistory.length > 0 && (
-                 <div className="pt-1.5 flex flex-wrap gap-1.5 items-center justify-start text-[10px] text-stone-505 bg-[#fbfcfa] border border-stone-150 rounded-xl p-2 mt-2 w-full">
+                 <div className="pt-1.5 flex flex-wrap gap-1.5 items-center justify-start text-[10px] text-stone-500 bg-[#fbfcfa] border border-stone-200 rounded-xl p-2 mt-2 w-full">
                    <span className="font-bold flex items-center space-x-1 shrink-0 text-stone-600 font-mono">
                      <History className="h-3.5 w-3.5 text-red-700 font-bold" />
                      <span>LAST 5:</span>
@@ -2229,7 +2246,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                          key={item.id}
                          type="button"
                          onClick={() => setPrompt(item.query)}
-                         className="inline-flex items-center space-x-1 bg-white hover:bg-red-50 border border-stone-200 hover:border-red-400 text-stone-755 hover:text-red-955 px-2 py-0.5 rounded-md transition text-[10px] cursor-pointer"
+                         className="inline-flex items-center space-x-1 bg-white hover:bg-red-50 border border-stone-200 hover:border-red-400 text-stone-700 hover:text-red-900 px-2 py-0.5 rounded-md transition text-[10px] cursor-pointer"
                          title={`Restore prompt: "${item.query}"`}
                        >
                          <span className="truncate max-w-[90px] font-medium">{item.query}</span>
@@ -2300,7 +2317,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
 
           {/* Dedicated Recent Search History (Last 5 Queries with Timestamps) Component */}
           <div className="rounded-2xl border border-stone-200 bg-[#fcfbf9] p-5 shadow-xs space-y-3.5">
-            <div className="flex items-center justify-between border-b border-stone-150 pb-2">
+            <div className="flex items-center justify-between border-b border-stone-200 pb-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center space-x-1.5 font-mono">
                 <History className="h-4 w-4 text-red-700" />
                 <span>Recent Search History</span>
@@ -2311,7 +2328,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
             </div>
 
             {myHistory.length === 0 ? (
-              <p className="text-xs text-stone-400 py-6 text-center leading-normal italic bg-white rounded-xl border border-stone-150">
+              <p className="text-xs text-stone-400 py-6 text-center leading-normal italic bg-white rounded-xl border border-stone-200">
                 No search history recorded yet. Let's ask some questions!
               </p>
             ) : (
@@ -2331,7 +2348,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
                         {item.category}
                       </span>
                       <span className="text-stone-400 font-mono font-semibold">
-                        ⏱️ {item.date}
+                        {item.date}
                       </span>
                     </div>
 
@@ -2424,7 +2441,7 @@ ISBN 978-9966-224-051-2 (BUNGOMA REGIONAL PRESS)
               />
               <button
                 type="submit"
-                className="w-full flex items-center justify-center space-x-1 rounded bg-stone-900 text-white font-bold py-2 hover:bg-stone-955"
+                className="w-full flex items-center justify-center space-x-1 rounded bg-stone-900 text-white font-bold py-2 hover:bg-stone-950"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Save Personal Link</span>

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Sparkles, Send, Volume2, Mic, Play, Plus, BookOpen, Clock, RefreshCw, Layers, CheckCircle2, AlertCircle, FileText, Music, Video, Award, BookMarked } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Sparkles, Send, Volume2, Plus, BookOpen, RefreshCw, CheckCircle2, Video, Award } from "lucide-react";
 import { invokeGeminiAction } from "../lib/aiClient";
 
 interface FileAttachment {
@@ -49,6 +49,13 @@ export default function LanguageTeacher() {
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
   const [pronunciationScore, setPronunciationScore] = useState<string | null>(null);
   const [isPracticingOral, setIsPracticingOral] = useState<boolean>(false);
+  const [teacherNotice, setTeacherNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!teacherNotice) return;
+    const t = window.setTimeout(() => setTeacherNotice(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [teacherNotice]);
 
   const loadToLearnDeck = () => {
     const saved = localStorage.getItem("WAFULA_TO_LEARN_DECK");
@@ -87,7 +94,7 @@ export default function LanguageTeacher() {
     const updated = toLearnDeck.filter((item) => item.word.toLowerCase() !== word.toLowerCase());
     setToLearnDeck(updated);
     localStorage.setItem("WAFULA_TO_LEARN_DECK", JSON.stringify(updated));
-    alert(`🗑️ Word "${word}" removed from vocabulary study deck.`);
+    setTeacherNotice(`Word "${word}" removed from vocabulary study deck.`);
     if (activeCardIndex >= updated.length) {
       setActiveCardIndex(Math.max(0, updated.length - 1));
     }
@@ -124,7 +131,7 @@ export default function LanguageTeacher() {
       setIsPracticingOral(false);
       const scores = ["Fluent: 98%", "Excellent Accent: 95%", "Good Clarity: 91%", "Authentic Rhythm: 94%"];
       const randomScore = scores[Math.floor(Math.random() * scores.length)];
-      setPronunciationScore(`🎙️ Oral grade for "${word}": ${randomScore}. Accent alignment and linguistic pauses analyzed as exceptional!`);
+      setPronunciationScore(`Oral grade for "${word}": ${randomScore}. Accent alignment and linguistic pauses analyzed as exceptional.`);
     }, 2000);
   };
 
@@ -328,9 +335,9 @@ Every language contains a highly customized vocabulary used by statesmen, execut
       );
       if (result.success && result.text) {
         setDetailedNotes(result.text);
-        alert(`🔔 Mwalimu AI has successfully compiled highly detailed and comprehensive academic notes for ${selectedLanguage}!`);
+        setTeacherNotice(`Mwalimu AI compiled detailed academic notes for ${selectedLanguage}.`);
       } else {
-        alert("Failed to render AI Notes. Using comprehensive local database fallback.");
+        setTeacherNotice("Could not generate online AI notes. Using local syllabus database.");
       }
     } catch (e) {
       console.warn("AI generation failed or offline. Using local database:", e);
@@ -431,17 +438,17 @@ Every language contains a highly customized vocabulary used by statesmen, execut
   // Text-to-Speech playback of lesson notes (Audio lesson generation)
   const handlePlayAudioLesson = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      alert("Text-to-Speech synthesized audio is not supported in this browser version or current container permissions.");
+      setTeacherNotice("Text-to-Speech audio is not supported in this browser.");
       return;
     }
     window.speechSynthesis.cancel();
     
-    // Grab first 300 words to read beautifully
+    // Grab first 300 words to read cleanly
     const trimmedNotes = detailedNotes.substring(0, 1200);
     const utterance = new SpeechSynthesisUtterance(trimmedNotes);
     utterance.rate = 0.90;
     
-    alert("🎙️ Synthesizing Language Audio Lesson. Press OK to listen.");
+    setTeacherNotice("Playing synthesized audio lesson.");
     window.speechSynthesis.speak(utterance);
   };
 
@@ -573,6 +580,19 @@ Every language contains a highly customized vocabulary used by statesmen, execut
         </div>
       </div>
 
+      {teacherNotice && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-semibold text-teal-900 flex items-center justify-between gap-2">
+          <span>{teacherNotice}</span>
+          <button
+            type="button"
+            onClick={() => setTeacherNotice(null)}
+            className="text-teal-700 hover:text-teal-950 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left Column: Extensive Detailed Notes (Scholar notes) with Audio & Video lesson generation */}
         <div className="lg:col-span-7 space-y-5 text-left">
@@ -602,7 +622,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                   type="button"
                   onClick={handleQueryAINotes}
                   disabled={isGeneratingNotes}
-                  className="px-2.5 py-1.5 rounded-lg bg-teal-550 hover:bg-teal-600 text-white font-mono text-[10.5px] items-center gap-1 flex transition font-bold cursor-pointer disabled:opacity-40"
+                  className="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-mono text-[10.5px] items-center gap-1 flex transition font-bold cursor-pointer disabled:opacity-40"
                   title="Prompt AI to compose exhaustive multipage scholastic study sheets"
                 >
                   {isGeneratingNotes ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -612,12 +632,12 @@ Every language contains a highly customized vocabulary used by statesmen, execut
             </div>
 
             {/* Note text container - large, detailed notes format */}
-            <div className="max-h-[380px] overflow-y-auto bg-stone-50 p-4.5 rounded-xl border border-stone-150 leading-relaxed text-xs text-stone-700 font-mono whitespace-pre-wrap select-text">
+            <div className="max-h-[380px] overflow-y-auto bg-stone-50 p-4.5 rounded-xl border border-stone-200 leading-relaxed text-xs text-stone-700 font-mono whitespace-pre-wrap select-text">
               {detailedNotes}
             </div>
 
             <div className="text-[10px] font-semibold font-mono text-stone-400 bg-[#fbfbfa] p-2.5 rounded-xl border flex items-center justify-between">
-              <span>📖 Curricular Length: {detailedNotes.split(" ").length} scholarly words</span>
+              <span>Curricular Length: {detailedNotes.split(" ").length} scholarly words</span>
               <span className="text-teal-600 uppercase font-black">Status: offline certified</span>
             </div>
           </div>
@@ -626,14 +646,14 @@ Every language contains a highly customized vocabulary used by statesmen, execut
           <div className="bg-stone-950 text-white rounded-2xl border border-stone-900 p-5 shadow-lg space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Video className="h-4 w-4 text-purple-400 animate-pulse" />
+                <Video className="h-4 w-4 text-purple-400" />
                 <span className="text-xs font-mono font-bold uppercase text-stone-300 tracking-wider">Multimedia Visual Slide Player</span>
               </div>
               <button
                 type="button"
                 onClick={handleToggleVideoLesson}
                 className={`text-[10px] font-bold uppercase font-mono px-3 py-1.5 transition rounded-xl ${
-                  isVideoPlaying ? "bg-red-650 text-white animate-pulse" : "bg-purple-650 hover:bg-purple-700 text-white"
+                  isVideoPlaying ? "bg-red-600 text-white" : "bg-purple-600 hover:bg-purple-700 text-white"
                 }`}
               >
                 {isVideoPlaying ? "Stop Movie" : "Generate Video Lesson"}
@@ -642,19 +662,11 @@ Every language contains a highly customized vocabulary used by statesmen, execut
 
             {isVideoPlaying ? (
               <div className="aspect-video w-full bg-stone-900 border border-stone-800 rounded-xl p-6 flex flex-col justify-between relative overflow-hidden animate-in fade-in">
-                {/* Visualizer audio wave animation bars */}
-                <div className="absolute right-4 top-4 flex gap-1 items-end h-8">
-                  <div className="w-1 bg-teal-400 h-4 animate-bounce" />
-                  <div className="w-1 bg-purple-400 h-7 animate-bounce [animation-delay:0.2s]" />
-                  <div className="w-1 bg-red-400 h-3 animate-bounce [animation-delay:0.4s]" />
-                  <div className="w-1 bg-indigo-400 h-6 animate-bounce [animation-delay:0.1s]" />
-                </div>
-
                 <div>
                   <span className="text-[10px] font-mono uppercase tracking-widest text-teal-400 font-black">
-                    SLIDE {activeVideoSlide + 1} OF 4 • ACTIVE CINEMATIC LESSON
+                    SLIDE {activeVideoSlide + 1} OF 4 · ACTIVE CINEMATIC LESSON
                   </span>
-                  <h4 className="text-xl font-extrabold font-display text-white mt-1.5 animate-pulse">
+                  <h4 className="text-xl font-extrabold font-display text-white mt-1.5">
                     {videoSlides[activeVideoSlide].title}
                   </h4>
                 </div>
@@ -664,12 +676,12 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                 </p>
 
                 <div className="bg-white/5 p-3 rounded-lg border border-white/10 text-[10.5px] text-purple-200 font-mono">
-                  💡 {videoSlides[activeVideoSlide].highlight}
+                  Key Note: {videoSlides[activeVideoSlide].highlight}
                 </div>
 
                 {/* Simulated play controls */}
                 <div className="flex items-center justify-between text-[10px] text-stone-500 font-mono pt-2 border-t border-white/5">
-                  <span>🔊 Streaming Synthetic Narration (TTS Sync)</span>
+                  <span>Streaming Synthetic Narration (TTS Sync)</span>
                   <div className="flex gap-1.5">
                     {[0, 1, 2, 3].map((s) => (
                       <div
@@ -683,8 +695,8 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                 </div>
               </div>
             ) : (
-              <div className="aspect-video w-full bg-[#121110] rounded-xl border border-stone-850 flex flex-col justify-center items-center text-center p-6 space-y-3">
-                <Video className="h-10 w-10 text-stone-605" />
+              <div className="aspect-video w-full bg-[#121110] rounded-xl border border-stone-800 flex flex-col justify-center items-center text-center p-6 space-y-3">
+                <Video className="h-10 w-10 text-stone-500" />
                 <p className="text-xs text-stone-400 max-w-sm font-mono">
                   Click &ldquo;Generate Video Lesson&rdquo; to compile visual slides, keyframe captions, highlights, and synced audio narration explaining the active language and grammar offline.
                 </p>
@@ -699,7 +711,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
           <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs space-y-4">
             <div className="flex justify-between items-center border-b pb-3.5">
               <div className="flex items-center space-x-2">
-                <Award className="h-5 w-5 text-amber-500 animate-bounce" />
+                <Award className="h-5 w-5 text-amber-500" />
                 <div>
                   <h3 className="font-extrabold text-sm text-stone-900">Vocabulary & Grammar Quiz</h3>
                   <p className="text-[10px] text-stone-400">Test translation skills and receive instant grades.</p>
@@ -708,7 +720,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
               <button
                 type="button"
                 onClick={loadQuiz}
-                className="text-[9.5px] font-mono tracking-wider text-teal-600 bg-teal-50 border border-teal-150 rounded px-1.5 py-0.5 uppercase font-bold"
+                className="text-[9.5px] font-mono tracking-wider text-teal-600 bg-teal-50 border border-teal-200 rounded px-1.5 py-0.5 uppercase font-bold"
               >
                 Reset
               </button>
@@ -717,7 +729,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
             {!quizCompleted ? (
               quizSet[currentQuizIndex] ? (
                 <div className="space-y-4">
-                  <div className="p-3 bg-stone-50 rounded-xl border border-stone-150">
+                  <div className="p-3 bg-stone-50 rounded-xl border border-stone-200">
                     <span className="text-[9.5px] uppercase font-mono font-bold text-stone-400">
                       QUESTION {currentQuizIndex + 1} OF {quizSet.length}:
                     </span>
@@ -730,7 +742,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                     {quizSet[currentQuizIndex].options.map((opt, idx) => {
                       const isSelected = selectedOption === idx;
                       const isCorrect = idx === quizSet[currentQuizIndex].correctIndex;
-                      let btnStyle = "border-stone-250 hover:bg-stone-50 text-stone-700 bg-white";
+                      let btnStyle = "border-stone-300 hover:bg-stone-50 text-stone-700 bg-white";
 
                       if (quizSubmitted) {
                         if (isCorrect) {
@@ -752,7 +764,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                           onClick={() => setSelectedOption(idx)}
                           className={`w-full text-left p-3.5 rounded-xl border hover:border-stone-400 font-semibold transition text-xs flex items-start space-x-2.5 cursor-pointer ${btnStyle}`}
                         >
-                          <span className="w-4.5 h-4.5 rounded-full border bg-stone-150 flex items-center justify-center font-mono text-[9px] font-black uppercase shrink-0 text-stone-600">
+                          <span className="w-4.5 h-4.5 rounded-full border bg-stone-200 flex items-center justify-center font-mono text-[9px] font-black uppercase shrink-0 text-stone-600">
                             {idx + 1}
                           </span>
                           <span className="leading-tight">{opt}</span>
@@ -762,8 +774,8 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                   </div>
 
                   {quizSubmitted && (
-                    <div className="bg-stone-50 p-3 rounded-xl border border-stone-150 text-[10.5px] leading-relaxed text-stone-605">
-                      <strong>👨‍🏫 Teacher Explanation:</strong> {quizSet[currentQuizIndex].explanation}
+                    <div className="bg-stone-50 p-3 rounded-xl border border-stone-200 text-[10.5px] leading-relaxed text-stone-600">
+                      <strong>Teacher Explanation:</strong> {quizSet[currentQuizIndex].explanation}
                     </div>
                   )}
 
@@ -773,7 +785,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                         type="button"
                         onClick={handleQuizAnswerSubmit}
                         disabled={selectedOption === null}
-                        className="bg-teal-650 hover:bg-teal-700 text-white px-4 py-2 font-bold font-mono text-[10.5px] rounded-xl uppercase disabled:opacity-45 cursor-pointer"
+                        className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 font-bold font-mono text-[10.5px] rounded-xl uppercase disabled:opacity-45 cursor-pointer"
                       >
                         Submit Answer
                       </button>
@@ -781,7 +793,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                       <button
                         type="button"
                         onClick={handleNextQuizQuestion}
-                        className="bg-teal-650 hover:bg-teal-700 text-white px-4 py-2 font-bold font-mono text-[10.5px] rounded-xl uppercase cursor-pointer"
+                        className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 font-bold font-mono text-[10.5px] rounded-xl uppercase cursor-pointer"
                       >
                         {currentQuizIndex + 1 < quizSet.length ? "Next question" : "Yield Score Card"}
                       </button>
@@ -793,7 +805,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
               )
             ) : (
               <div className="text-center space-y-4 py-4 animate-in fade-in">
-                <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto animate-bounce" />
+                <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
                 <div>
                   <h4 className="font-extrabold text-stone-800 text-sm">Course Assessment Completed!</h4>
                   <p className="text-stone-400 text-[11px] mt-0.5">Your final grade card is listed below based on administrative evaluation.</p>
@@ -808,7 +820,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                 <button
                   type="button"
                   onClick={loadQuiz}
-                  className="bg-stone-900 text-white text-xs px-4 py-2 rounded-xl hover:bg-stone-955 font-bold uppercase transition"
+                  className="bg-stone-900 text-white text-xs px-4 py-2 rounded-xl hover:bg-stone-950 font-bold uppercase transition"
                 >
                   Rerun examination
                 </button>
@@ -827,7 +839,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                   rightActiveSubTab === "chat" ? "bg-teal-600 text-white" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
                 }`}
               >
-                <span>💬 Academic HW</span>
+                <span>Academic HW</span>
               </button>
               <button
                 type="button"
@@ -839,7 +851,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                   rightActiveSubTab === "deck" ? "bg-teal-600 text-white" : "bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
                 }`}
               >
-                <span>📥 Study Deck ({toLearnDeck.length})</span>
+                <span>Study Deck ({toLearnDeck.length})</span>
               </button>
             </div>
 
@@ -854,7 +866,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                 {/* Chat list */}
                 <div className="max-h-[220px] min-h-[140px] overflow-y-auto space-y-3.5 pr-1 flex-1 text-xs">
                   {chatLog.length === 0 ? (
-                    <div className="text-center text-stone-405 leading-relaxed py-8">
+                    <div className="text-center text-stone-400 leading-relaxed py-8">
                       <p className="font-bold">Chat Log is Blank</p>
                       <p className="text-[10px]">Type your target query or attach photos, videos, or audio guides below to begin analysis.</p>
                     </div>
@@ -872,7 +884,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                           <div className="flex flex-wrap gap-1 items-center pt-1">
                             {c.files.map((file, fIdx) => (
                               <span key={fIdx} className="bg-white/80 border text-[8px] font-mono font-bold px-1.5 py-0.5 rounded text-stone-500">
-                                📎 {file.name} ({file.type.split("/")[0]})
+                                {file.name} ({file.type.split("/")[0]})
                               </span>
                             ))}
                           </div>
@@ -881,7 +893,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                     ))
                   )}
                   {isTeacherTyping && (
-                    <p className="text-[10px] text-teal-600 italic font-mono animate-pulse">✍️ Mwalimu AI is compiling comprehensive academic notes...</p>
+                    <p className="text-[10px] text-teal-600 italic font-mono">Mwalimu AI is compiling comprehensive academic notes...</p>
                   )}
                 </div>
 
@@ -895,7 +907,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                           <button
                             type="button"
                             onClick={() => setAttachedFiles(attachedFiles.filter((_, idx) => idx !== i))}
-                            className="text-red-650 hover:text-red-850 font-bold ml-1"
+                            className="text-red-600 hover:text-red-800 font-bold ml-1"
                           >
                             ×
                           </button>
@@ -909,7 +921,7 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                     <button
                       type="button"
                       onClick={() => document.getElementById("homework_multi_upload_teacher")?.click()}
-                      className="rounded-xl p-2.5 bg-stone-100 hover:bg-stone-200 border border-stone-150 transition relative cursor-pointer flex items-center justify-center shrink-0"
+                      className="rounded-xl p-2.5 bg-stone-100 hover:bg-stone-200 border border-stone-200 transition relative cursor-pointer flex items-center justify-center shrink-0"
                       title="Upload Photos, Videos or Song files simultaneously"
                     >
                       <Plus className="h-4 w-4 text-stone-600 font-bold" />
@@ -933,13 +945,13 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                       value={promptInput}
                       onChange={(e) => setPromptInput(e.target.value)}
                       placeholder="Ask a language or translation question..."
-                      className="flex-1 text-xs font-semibold rounded-xl border border-stone-250 bg-white px-3 py-2 outline-none focus:border-teal-600"
+                      className="flex-1 text-xs font-semibold rounded-xl border border-stone-300 bg-white px-3 py-2 outline-none focus:border-teal-600"
                     />
 
                     <button
                       type="submit"
                       disabled={isTeacherTyping || (!promptInput.trim() && attachedFiles.length === 0)}
-                      className="bg-stone-900 hover:bg-stone-955 text-white p-2.5 rounded-xl transition cursor-pointer disabled:opacity-40"
+                      className="bg-stone-900 hover:bg-stone-950 text-white p-2.5 rounded-xl transition cursor-pointer disabled:opacity-40"
                     >
                       <Send className="h-3.5 w-3.5" />
                     </button>
@@ -957,11 +969,11 @@ Every language contains a highly customized vocabulary used by statesmen, execut
 
                 {toLearnDeck.length === 0 ? (
                   <div className="text-center py-10 bg-stone-50 border border-dashed rounded-2xl p-4 flex flex-col items-center justify-center space-y-3">
-                    <span className="text-3xl animate-bounce">📚</span>
+                    <BookOpen className="h-8 w-8 text-teal-600" />
                     <div className="space-y-1">
-                      <p className="text-xs font-black text-stone-850">Study deck is currently empty</p>
+                      <p className="text-xs font-black text-stone-800">Study deck is currently empty</p>
                       <p className="text-[10px] text-stone-500 max-w-xs leading-relaxed mx-auto">
-                        Go to the **Bible Study** screen. Select a chapter, and simply **tap any word inside a verse**! You can translate it, listen to pronunciation, and save it here.
+                        Go to the Bible Study screen, select a chapter, and tap any word inside a verse to translate, hear pronunciation, and save it here.
                       </p>
                     </div>
                   </div>
@@ -1005,41 +1017,39 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                               </div>
                               <div className="border-t pt-1.5 mt-1.5">
                                 <span className="text-[9px] uppercase font-mono text-stone-400 font-black block">Study definition:</span>
-                                <p className="text-[10.5px] font-semibold text-stone-650 leading-relaxed font-sans">{toLearnDeck[activeCardIndex].definition}</p>
+                                <p className="text-[10.5px] font-semibold text-stone-600 leading-relaxed font-sans">{toLearnDeck[activeCardIndex].definition}</p>
                               </div>
                             </div>
                           )}
                         </div>
 
                         {/* Interactive Oral speaking pronunciation test bar */}
-                        <div className="bg-[#fcfbf8] border border-stone-150 p-2.5 rounded-xl space-y-2">
+                        <div className="bg-[#fcfbf8] border border-stone-200 p-2.5 rounded-xl space-y-2">
                           <div className="flex justify-between items-center">
                             <span className="text-[9.5px] font-mono font-bold text-stone-400 uppercase tracking-widest flex items-center gap-1">
-                              🎙️ SPEECH & ORAL TUTOR
+                              SPEECH & ORAL TUTOR
                             </span>
                             <button
                               type="button"
                               onClick={() => executePronunciationDrill(toLearnDeck[activeCardIndex].word)}
                               disabled={isPracticingOral}
                               className={`px-2.5 py-1 text-[9.5px] rounded border font-mono font-bold uppercase transition flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
-                                isPracticingOral ? "bg-red-50 text-red-650 border-red-200 animate-pulse animate-bounce" : "bg-teal-550 text-white hover:bg-teal-600 border-transparent"
+                                isPracticingOral ? "bg-red-50 text-red-600 border-red-200" : "bg-teal-600 text-white hover:bg-teal-700 border-transparent"
                               }`}
                             >
-                              {isPracticingOral ? "Recording..." : "🎙️ Speak Aloud"}
+                              {isPracticingOral ? "Recording..." : "Speak Aloud"}
                             </button>
                           </div>
 
                           {isPracticingOral && (
                             <div className="flex items-center gap-1.5 justify-center py-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-ping" />
-                              <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-bounce delay-100" />
-                              <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-bounce delay-200" />
-                              <span className="text-[9.5px] text-teal-600 font-mono font-semibold animate-pulse">Awaiting audio voice input... Peak level matched.</span>
+                              <span className="text-[9.5px] text-teal-600 font-mono font-semibold">Listening to audio voice input...</span>
                             </div>
                           )}
 
                           {pronunciationScore && (
-                            <p className="text-[10px] font-mono leading-relaxed bg-white border p-2 rounded text-teal-900 border-teal-150 select-text">
+                            <p className="text-[10px] font-mono leading-relaxed bg-white border p-2 rounded text-teal-900 border-teal-200 select-text">
                               {pronunciationScore}
                             </p>
                           )}
@@ -1052,30 +1062,30 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                             <button
                               type="button"
                               onClick={() => updateStruggleLevel(toLearnDeck[activeCardIndex].word, "Hard")}
-                              className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-750 border border-red-150 text-[10px] font-bold font-mono uppercase rounded-lg transition text-center cursor-pointer"
+                              className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10px] font-bold font-mono uppercase rounded-lg transition text-center cursor-pointer"
                             >
-                              🔴 Hard
+                              Hard
                             </button>
                             <button
                               type="button"
                               onClick={() => updateStruggleLevel(toLearnDeck[activeCardIndex].word, "Medium")}
-                              className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-750 border border-amber-150 text-[10px] font-bold font-mono uppercase rounded-lg transition text-center cursor-pointer"
+                              className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold font-mono uppercase rounded-lg transition text-center cursor-pointer"
                             >
-                              🟡 Medium
+                              Medium
                             </button>
                             <button
                               type="button"
                               onClick={() => updateStruggleLevel(toLearnDeck[activeCardIndex].word, "Easy")}
-                              className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-750 border border-emerald-150 text-[10px] font-bold font-mono uppercase rounded-lg transition text-center cursor-pointer"
+                              className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold font-mono uppercase rounded-lg transition text-center cursor-pointer"
                             >
-                              🟢 Easy
+                              Easy
                             </button>
                           </div>
                         </div>
 
                         {/* List and Actions Deck Scroll list */}
                         <div className="border-t pt-3 space-y-2">
-                          <span className="text-[9px] uppercase font-mono tracking-wider font-extrabold text-stone-450 block">SAVED WORD INDEX ({toLearnDeck.length})</span>
+                          <span className="text-[9px] uppercase font-mono tracking-wider font-extrabold text-stone-500 block">SAVED WORD INDEX ({toLearnDeck.length})</span>
                           <div className="max-h-[140px] overflow-y-auto space-y-1 text-[11px] pr-1">
                             {toLearnDeck.map((itm, idx) => (
                               <div 
@@ -1094,9 +1104,9 @@ Every language contains a highly customized vocabulary used by statesmen, execut
                                 <div className="flex items-center gap-1.5 font-mono capitalize">
                                   <span>{itm.word}</span>
                                   <span className={`text-[8.5px] px-1 rounded ${
-                                    itm.struggleLevel === "Hard" ? "bg-red-50 text-red-650" :
-                                    itm.struggleLevel === "Easy" ? "bg-emerald-55 text-emerald-700" :
-                                    "bg-amber-50 text-amber-650"
+                                    itm.struggleLevel === "Hard" ? "bg-red-50 text-red-600" :
+                                    itm.struggleLevel === "Easy" ? "bg-emerald-50 text-emerald-700" :
+                                    "bg-amber-50 text-amber-600"
                                   }`}>
                                     {itm.struggleLevel}
                                   </span>

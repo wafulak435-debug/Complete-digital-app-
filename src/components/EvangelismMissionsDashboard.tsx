@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from "react";
 import {
-  Flame, Cross, Heart, MessageSquare, Share2, Plus, MapPin,
-  Users, CheckCircle2, Calendar, Sparkles, Send, UploadCloud,
-  X, Filter, ThumbsUp, HelpCircle, Video, Radio, Phone,
-  CreditCard, ShieldCheck, ArrowRight, Clock, Award, FileText,
-  Check, ExternalLink, ChevronRight, BookOpen, Search, Bookmark, BookmarkCheck, Volume2, Play, Pause, Download
+  Flame, Heart, MessageSquare, Share2, Plus, MapPin,
+  Users, CheckCircle2, Calendar, UploadCloud,
+  X, Video, Radio, ArrowRight, FileText,
+  ExternalLink, BookOpen, Bookmark, Download,
+  HandHeart, Receipt, Compass, ClipboardList, CheckSquare, ShieldAlert
 } from "lucide-react";
-import { User, Book } from "../types";
+import { User } from "../types";
 import { secureApiFetch } from "../lib/aiClient";
 import { isManagerForSection } from "../lib/zionRbac";
 import sermonMediaImg from "../assets/images/slide_sermon_media_1795421934360.jpg";
@@ -60,6 +60,69 @@ export interface SharedConnectionLink {
   url: string;
   category: "WhatsApp Group" | "WhatsApp Page" | "Facebook Page" | "Ministry Website" | "Google Meet Room";
   date: string;
+}
+
+export interface MissionCampaign {
+  id: string;
+  title: string;
+  region: string;
+  goalKes: number;
+  raisedKes: number;
+  summary: string;
+  status: "Active" | "Completed";
+}
+
+export interface MissionPledge {
+  id: string;
+  receiptNo: string;
+  campaignId: string;
+  campaignTitle: string;
+  donorName: string;
+  donorContact: string;
+  amountKes: number;
+  method: "M-Pesa" | "Card / Bank" | "Pledge";
+  date: string;
+}
+
+export interface MissionExpense {
+  id: string;
+  campaignTitle: string;
+  item: string;
+  amountKes: number;
+  date: string;
+  verifiedBy: string;
+}
+
+export interface EvangelismTeam {
+  id: string;
+  name: string;
+  focus: "Campus Evangelism" | "Rural Crusade" | "Hospital & Prison" | "Digital Missions";
+  leader: string;
+  region: string;
+  members: string[];
+  meetingDay: string;
+}
+
+export interface FieldReport {
+  id: string;
+  teamName: string;
+  location: string;
+  date: string;
+  soulsReached: number;
+  decisionsForChrist: number;
+  followUpsScheduled: number;
+  notes: string;
+  reporter: string;
+}
+
+export interface PrayerRequestItem {
+  id: string;
+  requester: string;
+  category: "Healing" | "Salvation" | "Family" | "Ministry" | "Guidance";
+  request: string;
+  date: string;
+  prayedCount: number;
+  status: "approved" | "pending" | "archived";
 }
 
 const ALL_66_BIBLES = [
@@ -226,11 +289,123 @@ const DEFAULT_LINKS: SharedConnectionLink[] = [
   }
 ];
 
+const DEFAULT_CAMPAIGNS: MissionCampaign[] = [
+  {
+    id: "camp_1",
+    title: "Bungoma & Western Kenya Open-Air Gospel Crusade",
+    region: "Bungoma & Kakamega",
+    goalKes: 450000,
+    raisedKes: 312500,
+    summary: "Sound logistics, printed Swahili & English study Bibles, and follow-up counseling tents for 3,500+ attendees.",
+    status: "Active",
+  },
+  {
+    id: "camp_2",
+    title: "Campus & Rural Scripture Distribution Fund",
+    region: "Kenya Regional Campuses",
+    goalKes: 200000,
+    raisedKes: 148000,
+    summary: "Equipping university fellowship cells and rural outreach teams with printed Gospels and study guides.",
+    status: "Active",
+  },
+];
+
+const DEFAULT_PLEDGES: MissionPledge[] = [
+  {
+    id: "plg_1",
+    receiptNo: "ZN-MIS-2026-104",
+    campaignId: "camp_1",
+    campaignTitle: "Bungoma & Western Kenya Open-Air Gospel Crusade",
+    donorName: "Grace Achieng",
+    donorContact: "grace.achieng@ziondigital.co.ke",
+    amountKes: 15000,
+    method: "M-Pesa",
+    date: "2026-05-19",
+  },
+];
+
+const DEFAULT_EXPENSES: MissionExpense[] = [
+  {
+    id: "exp_1",
+    campaignTitle: "Bungoma & Western Kenya Open-Air Gospel Crusade",
+    item: "400 Printed Study Bibles (Swahili & NIV)",
+    amountKes: 120000,
+    date: "2026-05-15",
+    verifiedBy: "Zion Mission Treasury",
+  },
+  {
+    id: "exp_2",
+    campaignTitle: "Campus & Rural Scripture Distribution Fund",
+    item: "Crusade Public Address & Stage Generator Fuel",
+    amountKes: 45000,
+    date: "2026-05-17",
+    verifiedBy: "Zion Mission Treasury",
+  },
+];
+
+const DEFAULT_TEAMS: EvangelismTeam[] = [
+  {
+    id: "team_1",
+    name: "Kanduyi & Campus Witness Team",
+    focus: "Campus Evangelism",
+    leader: "Kelvin Opara Wafula",
+    region: "Bungoma County",
+    members: ["Kelvin Opara Wafula", "Grace Achieng", "David Ochieng"],
+    meetingDay: "Wednesdays · 5:30 PM EAT",
+  },
+  {
+    id: "team_2",
+    name: "Mercy & Hospital Visitation Squad",
+    focus: "Hospital & Prison",
+    leader: "Mary Wanjiku",
+    region: "Nairobi & Bungoma",
+    members: ["Mary Wanjiku", "Samuel Barasa"],
+    meetingDay: "Saturdays · 9:00 AM EAT",
+  },
+];
+
+const DEFAULT_FIELD_REPORTS: FieldReport[] = [
+  {
+    id: "fr_1",
+    teamName: "Kanduyi & Campus Witness Team",
+    location: "Kanduyi Market & College Gate",
+    date: "2026-05-18",
+    soulsReached: 240,
+    decisionsForChrist: 34,
+    followUpsScheduled: 29,
+    notes: "Distributed 65 Gospel tracts and invited 29 new believers to Wednesday discipleship cell.",
+    reporter: "Kelvin Opara Wafula",
+  },
+];
+
+const DEFAULT_PRAYERS: PrayerRequestItem[] = [
+  {
+    id: "pr_1",
+    requester: "Samuel Barasa",
+    category: "Family",
+    request: "Praying for spiritual unity and peace across my extended household in Kanduyi.",
+    date: "2026-05-19",
+    prayedCount: 19,
+    status: "approved",
+  },
+  {
+    id: "pr_2",
+    requester: "Grace Achieng",
+    category: "Ministry",
+    request: "Asking the church to intercede for open doors and protection during our June regional outreach.",
+    date: "2026-05-20",
+    prayedCount: 27,
+    status: "approved",
+  },
+];
+
+type MissionTab = "overview" | "missions" | "teams" | "prayer" | "bible" | "meetings" | "media" | "testimonies" | "links";
+
 interface EvangelismMissionsDashboardProps {
   currentUser: User | null;
   onLogIn?: () => void;
   onNavigate?: (view: string) => void;
-  initialTab?: "overview" | "bible" | "meetings" | "media" | "testimonies" | "links";
+  initialTab?: MissionTab;
 }
 
 export default function EvangelismMissionsDashboard({
@@ -239,7 +414,7 @@ export default function EvangelismMissionsDashboard({
   onNavigate,
   initialTab = "overview"
 }: EvangelismMissionsDashboardProps) {
-  const [activeTab, setActiveTab] = useState<"overview" | "bible" | "meetings" | "media" | "testimonies" | "links">(initialTab);
+  const [activeTab, setActiveTab] = useState<MissionTab>(initialTab);
 
   // Bible State
   const [bibleBook, setBibleBook] = useState("John");
@@ -320,6 +495,87 @@ export default function EvangelismMissionsDashboard({
   const [notice, setNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const canManageMission = isManagerForSection(currentUser, "mission");
+
+  // Mission Campaigns, Pledges & Expense Ledger
+  const [campaigns, setCampaigns] = useState<MissionCampaign[]>(() => {
+    try {
+      const s = localStorage.getItem("ZION_MISSION_CAMPAIGNS");
+      return s ? JSON.parse(s) : DEFAULT_CAMPAIGNS;
+    } catch {
+      return DEFAULT_CAMPAIGNS;
+    }
+  });
+  const [pledges, setPledges] = useState<MissionPledge[]>(() => {
+    try {
+      const s = localStorage.getItem("ZION_MISSION_PLEDGES");
+      return s ? JSON.parse(s) : DEFAULT_PLEDGES;
+    } catch {
+      return DEFAULT_PLEDGES;
+    }
+  });
+  const [expenses, setExpenses] = useState<MissionExpense[]>(() => {
+    try {
+      const s = localStorage.getItem("ZION_MISSION_EXPENSES");
+      return s ? JSON.parse(s) : DEFAULT_EXPENSES;
+    } catch {
+      return DEFAULT_EXPENSES;
+    }
+  });
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>(DEFAULT_CAMPAIGNS[0].id);
+  const [pledgeAmount, setPledgeAmount] = useState("1500");
+  const [pledgeDonorName, setPledgeDonorName] = useState(currentUser?.name || "");
+  const [pledgeMethod, setPledgeMethod] = useState<MissionPledge["method"]>("M-Pesa");
+  const [activeReceipt, setActiveReceipt] = useState<MissionPledge | null>(null);
+  const [newCampTitle, setNewCampTitle] = useState("");
+  const [newCampRegion, setNewCampRegion] = useState("");
+  const [newCampGoal, setNewCampGoal] = useState("150000");
+  const [newCampSummary, setNewCampSummary] = useState("");
+  const [showNewCampaignForm, setShowNewCampaignForm] = useState(false);
+  const [expItem, setExpItem] = useState("");
+  const [expAmount, setExpAmount] = useState("");
+  const [expCampTitle, setExpCampTitle] = useState(DEFAULT_CAMPAIGNS[0].title);
+
+  // Evangelism Teams & Field Reports
+  const [teams, setTeams] = useState<EvangelismTeam[]>(() => {
+    try {
+      const s = localStorage.getItem("ZION_EVANGELISM_TEAMS");
+      return s ? JSON.parse(s) : DEFAULT_TEAMS;
+    } catch {
+      return DEFAULT_TEAMS;
+    }
+  });
+  const [fieldReports, setFieldReports] = useState<FieldReport[]>(() => {
+    try {
+      const s = localStorage.getItem("ZION_FIELD_REPORTS");
+      return s ? JSON.parse(s) : DEFAULT_FIELD_REPORTS;
+    } catch {
+      return DEFAULT_FIELD_REPORTS;
+    }
+  });
+  const [showNewTeamForm, setShowNewTeamForm] = useState(false);
+  const [teamName, setTeamName] = useState("");
+  const [teamFocus, setTeamFocus] = useState<EvangelismTeam["focus"]>("Campus Evangelism");
+  const [teamRegion, setTeamRegion] = useState("Bungoma County");
+  const [teamMeetingDay, setTeamMeetingDay] = useState("Saturdays · 3:00 PM EAT");
+  const [reportTeamName, setReportTeamName] = useState(DEFAULT_TEAMS[0].name);
+  const [reportLocation, setReportLocation] = useState("");
+  const [reportSouls, setReportSouls] = useState("25");
+  const [reportDecisions, setReportDecisions] = useState("5");
+  const [reportFollowUps, setReportFollowUps] = useState("5");
+  const [reportNotes, setReportNotes] = useState("");
+
+  // Moderated Prayer Requests
+  const [prayerRequests, setPrayerRequests] = useState<PrayerRequestItem[]>(() => {
+    try {
+      const s = localStorage.getItem("ZION_PRAYER_REQUESTS");
+      return s ? JSON.parse(s) : DEFAULT_PRAYERS;
+    } catch {
+      return DEFAULT_PRAYERS;
+    }
+  });
+  const [prayerCategory, setPrayerCategory] = useState<PrayerRequestItem["category"]>("Guidance");
+  const [prayerText, setPrayerText] = useState("");
+  const [prayedIds, setPrayedIds] = useState<string[]>([]);
 
   // Live synced Gospel Broadcasts (from /api/evangelism/posts)
   const [gospelBroadcasts, setGospelBroadcasts] = useState<any[]>([]);
@@ -554,19 +810,220 @@ export default function EvangelismMissionsDashboard({
     setTimeout(() => setNotice(null), 3000);
   };
 
+  const handleSubmitPledge = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = Number(pledgeAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setErrorNotice("Enter a valid mission gift amount in KES.");
+      return;
+    }
+    const camp = campaigns.find((c) => c.id === selectedCampaignId) || campaigns[0];
+    if (!camp) return;
+    const receipt: MissionPledge = {
+      id: `plg_${Date.now()}`,
+      receiptNo: `ZN-MIS-${new Date().getFullYear()}-${String(pledges.length + 105)}`,
+      campaignId: camp.id,
+      campaignTitle: camp.title,
+      donorName: (pledgeDonorName || currentUser?.name || "Mission Partner").trim(),
+      donorContact: currentUser?.email || "Partner Receipt",
+      amountKes: Math.round(amount),
+      method: pledgeMethod,
+      date: new Date().toISOString().split("T")[0],
+    };
+    const nextPledges = [receipt, ...pledges];
+    const nextCampaigns = campaigns.map((c) =>
+      c.id === camp.id ? { ...c, raisedKes: c.raisedKes + receipt.amountKes } : c
+    );
+    setPledges(nextPledges);
+    setCampaigns(nextCampaigns);
+    localStorage.setItem("ZION_MISSION_PLEDGES", JSON.stringify(nextPledges));
+    localStorage.setItem("ZION_MISSION_CAMPAIGNS", JSON.stringify(nextCampaigns));
+    setActiveReceipt(receipt);
+    setNotice(`Gift recorded for ${camp.title}. Official receipt ${receipt.receiptNo} issued.`);
+    setTimeout(() => setNotice(null), 3500);
+  };
+
+  const handleDownloadReceipt = (receipt: MissionPledge) => {
+    const content = [
+      "ZION DIGITAL - EVANGELISM & MISSIONS TREASURY",
+      "OFFICIAL MISSION CONTRIBUTION RECEIPT",
+      "----------------------------------------------",
+      `Receipt Number: ${receipt.receiptNo}`,
+      `Date:           ${receipt.date}`,
+      `Donor Name:     ${receipt.donorName}`,
+      `Campaign:       ${receipt.campaignTitle}`,
+      `Payment Mode:   ${receipt.method}`,
+      `Amount (KES):   KES ${receipt.amountKes.toLocaleString()}`,
+      "----------------------------------------------",
+      "Thank you for advancing the Gospel of Christ.",
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${receipt.receiptNo}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCreateCampaign = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageMission || !newCampTitle.trim()) return;
+    const created: MissionCampaign = {
+      id: `camp_${Date.now()}`,
+      title: newCampTitle.trim(),
+      region: newCampRegion.trim() || "Kenya & Global",
+      goalKes: Math.max(1000, Number(newCampGoal) || 100000),
+      raisedKes: 0,
+      summary: newCampSummary.trim() || "Mission mobilization and Gospel outreach fund.",
+      status: "Active",
+    };
+    const next = [created, ...campaigns];
+    setCampaigns(next);
+    setSelectedCampaignId(created.id);
+    localStorage.setItem("ZION_MISSION_CAMPAIGNS", JSON.stringify(next));
+    setNewCampTitle("");
+    setNewCampRegion("");
+    setNewCampSummary("");
+    setShowNewCampaignForm(false);
+    setNotice("New mission fundraising campaign published.");
+    setTimeout(() => setNotice(null), 3000);
+  };
+
+  const handleAddExpense = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = Number(expAmount);
+    if (!canManageMission || !expItem.trim() || !Number.isFinite(amt) || amt <= 0) return;
+    const entry: MissionExpense = {
+      id: `exp_${Date.now()}`,
+      campaignTitle: expCampTitle,
+      item: expItem.trim(),
+      amountKes: Math.round(amt),
+      date: new Date().toISOString().split("T")[0],
+      verifiedBy: currentUser?.name || "Mission Finance Officer",
+    };
+    const next = [entry, ...expenses];
+    setExpenses(next);
+    localStorage.setItem("ZION_MISSION_EXPENSES", JSON.stringify(next));
+    setExpItem("");
+    setExpAmount("");
+    setNotice("Utilization entry recorded on transparent mission ledger.");
+    setTimeout(() => setNotice(null), 3000);
+  };
+
+  const handleCreateTeam = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!teamName.trim()) return;
+    const leaderName = currentUser?.name || "Outreach Coordinator";
+    const created: EvangelismTeam = {
+      id: `team_${Date.now()}`,
+      name: teamName.trim(),
+      focus: teamFocus,
+      leader: leaderName,
+      region: teamRegion.trim() || "Kenya",
+      members: [leaderName],
+      meetingDay: teamMeetingDay.trim() || "Saturdays",
+    };
+    const next = [created, ...teams];
+    setTeams(next);
+    localStorage.setItem("ZION_EVANGELISM_TEAMS", JSON.stringify(next));
+    setTeamName("");
+    setShowNewTeamForm(false);
+    setNotice(`Outreach team "${created.name}" created.`);
+    setTimeout(() => setNotice(null), 3000);
+  };
+
+  const handleToggleJoinTeam = (teamId: string) => {
+    if (!currentUser) {
+      onLogIn?.();
+      return;
+    }
+    const memberName = currentUser.name;
+    const next = teams.map((t) => {
+      if (t.id !== teamId) return t;
+      const joined = t.members.includes(memberName);
+      return {
+        ...t,
+        members: joined ? t.members.filter((m) => m !== memberName) : [...t.members, memberName],
+      };
+    });
+    setTeams(next);
+    localStorage.setItem("ZION_EVANGELISM_TEAMS", JSON.stringify(next));
+  };
+
+  const handleLogFieldReport = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportLocation.trim() || !reportNotes.trim()) return;
+    const report: FieldReport = {
+      id: `fr_${Date.now()}`,
+      teamName: reportTeamName,
+      location: reportLocation.trim(),
+      date: new Date().toISOString().split("T")[0],
+      soulsReached: Math.max(0, Number(reportSouls) || 0),
+      decisionsForChrist: Math.max(0, Number(reportDecisions) || 0),
+      followUpsScheduled: Math.max(0, Number(reportFollowUps) || 0),
+      notes: reportNotes.trim(),
+      reporter: currentUser?.name || "Field Evangelist",
+    };
+    const next = [report, ...fieldReports];
+    setFieldReports(next);
+    localStorage.setItem("ZION_FIELD_REPORTS", JSON.stringify(next));
+    setReportLocation("");
+    setReportNotes("");
+    setNotice("Field evangelism report logged.");
+    setTimeout(() => setNotice(null), 3000);
+  };
+
+  const handleSubmitPrayer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prayerText.trim()) return;
+    const item: PrayerRequestItem = {
+      id: `pr_${Date.now()}`,
+      requester: currentUser?.name || "Fellowship Member",
+      category: prayerCategory,
+      request: prayerText.trim(),
+      date: new Date().toISOString().split("T")[0],
+      prayedCount: 1,
+      status: canManageMission ? "approved" : "pending",
+    };
+    const next = [item, ...prayerRequests];
+    setPrayerRequests(next);
+    localStorage.setItem("ZION_PRAYER_REQUESTS", JSON.stringify(next));
+    setPrayerText("");
+    setNotice(
+      canManageMission
+        ? "Prayer request posted to the intercession wall."
+        : "Prayer request submitted for pastoral moderation review."
+    );
+    setTimeout(() => setNotice(null), 3500);
+  };
+
+  const handlePrayForRequest = (id: string) => {
+    if (prayedIds.includes(id)) return;
+    setPrayedIds((prev) => [...prev, id]);
+    const next = prayerRequests.map((p) => (p.id === id ? { ...p, prayedCount: p.prayedCount + 1 } : p));
+    setPrayerRequests(next);
+    localStorage.setItem("ZION_PRAYER_REQUESTS", JSON.stringify(next));
+  };
+
+  const handleModeratePrayer = (id: string, status: PrayerRequestItem["status"]) => {
+    if (!canManageMission) return;
+    const next = prayerRequests.map((p) => (p.id === id ? { ...p, status } : p));
+    setPrayerRequests(next);
+    localStorage.setItem("ZION_PRAYER_REQUESTS", JSON.stringify(next));
+  };
+
   const currentBookObj = ALL_66_BIBLES.find((b) => b.name === bibleBook) || ALL_66_BIBLES[3]; // John
 
   return (
     <div className="space-y-6 text-left max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6">
-      {/* 1. HERO BANNER WITH REQUIRED TAGLINE */}
-      <section className="rounded-3xl border border-stone-200 dark:border-slate-800 bg-gradient-to-r from-[#0B254D] via-[#153e75] to-[#1E3A8A] text-white p-6 sm:p-10 shadow-lg relative overflow-hidden">
-        <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none">
-          <Flame className="h-96 w-96 -mr-16 -mb-16 text-[#F5B82E]" />
-        </div>
-
+      {/* 1. HERO BANNER */}
+      <section className="rounded-3xl border border-blue-200 dark:border-slate-800 bg-gradient-to-r from-[#0B254D] via-[#123A78] to-[#155EEF] text-white p-6 sm:p-10 shadow-lg relative overflow-hidden">
         <div className="max-w-4xl space-y-4 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5B82E] text-[#0B254D] text-xs font-mono font-black uppercase tracking-wider shadow-sm">
-            <Flame className="h-4 w-4" />
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-blue-100">
+            <Flame className="h-4 w-4 text-white" />
             <span>Evangelism &amp; Missions Centre</span>
           </div>
 
@@ -574,31 +1031,38 @@ export default function EvangelismMissionsDashboard({
             All souls to Christ
           </h1>
 
-          <p className="text-xs sm:text-sm font-serif italic text-blue-100/95 leading-relaxed border-l-4 border-[#F5B82E] pl-4 py-1">
-            &ldquo;I am not ashamed of the gospel of Christ. It is the power of God unto salvation to everyone that believeth.&rdquo; (Romans 1:16) &bull; We will not rest until all are saved.
+          <p className="text-xs sm:text-sm font-serif italic text-blue-100 leading-relaxed rounded-xl border border-white/15 bg-white/5 px-4 py-2.5">
+            &ldquo;I am not ashamed of the gospel of Christ. It is the power of God unto salvation to everyone that believeth.&rdquo; (Romans 1:16) &middot; We will not rest until all are saved.
           </p>
 
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <button
               type="button"
-              onClick={() => setActiveTab("meetings")}
-              className="rounded-xl bg-[#F5B82E] hover:bg-[#E5A91E] text-[#0B254D] font-black text-xs px-5 py-2.5 transition cursor-pointer shadow-sm"
+              onClick={() => setActiveTab("missions")}
+              className="rounded-xl bg-white hover:bg-blue-50 text-[#0B254D] font-bold text-xs px-5 py-2.5 transition cursor-pointer shadow-sm"
             >
-              Organize Online Meeting &amp; Training
+              Support Mission Campaigns
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("bible")}
-              className="rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-4.5 py-2.5 transition cursor-pointer"
+              onClick={() => setActiveTab("meetings")}
+              className="rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-4 py-2.5 transition cursor-pointer"
             >
-              Open Holy Bible (66 Books)
+              Online Meeting &amp; Training
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("prayer")}
+              className="rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-4 py-2.5 transition cursor-pointer"
+            >
+              Prayer Requests
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("testimonies")}
-              className="rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-4.5 py-2.5 transition cursor-pointer"
+              className="rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-4 py-2.5 transition cursor-pointer"
             >
-              Share Real Testimony
+              Share Testimony
             </button>
           </div>
         </div>
@@ -616,9 +1080,12 @@ export default function EvangelismMissionsDashboard({
       )}
 
       {/* 2. TAB NAVIGATION BAR */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-stone-200 dark:border-stone-800">
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-slate-200 dark:border-slate-800">
         {[
-          { id: "overview", label: "Overview & Connect", icon: Heart },
+          { id: "overview", label: "Overview & Gospel", icon: Heart },
+          { id: "missions", label: "Campaigns & Donations", icon: HandHeart },
+          { id: "teams", label: "Teams & Field Reports", icon: Compass },
+          { id: "prayer", label: "Prayer Wall", icon: ClipboardList },
           { id: "bible", label: "Holy Bible (66 Books)", icon: BookOpen },
           { id: "meetings", label: "Google Meetings & Training", icon: Video },
           { id: "media", label: "Sermons, Songs & Photos", icon: Radio },
@@ -631,11 +1098,11 @@ export default function EvangelismMissionsDashboard({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              onClick={() => setActiveTab(tab.id as MissionTab)}
+              className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 active
-                  ? "bg-[#0B254D] text-white shadow-xs"
-                  : "bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-800 hover:border-[#155EEF]"
+                  ? "bg-[#155EEF] text-white shadow-xs"
+                  : "bg-white dark:bg-slate-900 text-[#0B254D] dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#155EEF]"
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -645,18 +1112,548 @@ export default function EvangelismMissionsDashboard({
         })}
       </div>
 
+      {/* TAB 1B: MISSION CAMPAIGNS, FUNDRAISING, RECEIPTS & UTILIZATION LEDGER */}
+      {activeTab === "missions" && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#155EEF] font-bold block">
+                  Mission Fundraising &amp; Stewardship
+                </span>
+                <h3 className="font-display text-lg font-bold text-[#0B254D] dark:text-white">
+                  Active Mission Appeals, Donor Receipts &amp; Utilization Ledger
+                </h3>
+              </div>
+              {canManageMission && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewCampaignForm((p) => !p)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white font-bold text-xs px-4 py-2.5 cursor-pointer shrink-0"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{showNewCampaignForm ? "Close Appeal Form" : "Launch Mission Appeal"}</span>
+                </button>
+              )}
+            </div>
+
+            {showNewCampaignForm && canManageMission && (
+              <form onSubmit={handleCreateCampaign} className="rounded-xl border border-blue-200 bg-[#F4F8FF] dark:bg-slate-950 p-4 space-y-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={newCampTitle}
+                    onChange={(e) => setNewCampTitle(e.target.value)}
+                    placeholder="Campaign Title"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                  <input
+                    type="text"
+                    value={newCampRegion}
+                    onChange={(e) => setNewCampRegion(e.target.value)}
+                    placeholder="Target Region"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                  <input
+                    type="number"
+                    min="1000"
+                    value={newCampGoal}
+                    onChange={(e) => setNewCampGoal(e.target.value)}
+                    placeholder="Goal (KES)"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 tabular-nums"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={newCampSummary}
+                  onChange={(e) => setNewCampSummary(e.target.value)}
+                  placeholder="Purpose and field allocation plan..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                />
+                <button type="submit" className="rounded-xl bg-[#0B254D] text-white font-bold px-4 py-2 cursor-pointer">
+                  Publish Mission Appeal
+                </button>
+              </form>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {campaigns.map((camp) => {
+                const pct = Math.min(100, Math.round((camp.raisedKes / Math.max(1, camp.goalKes)) * 100));
+                const isSelected = selectedCampaignId === camp.id;
+                return (
+                  <div
+                    key={camp.id}
+                    className={`rounded-2xl border p-5 space-y-3 transition ${
+                      isSelected
+                        ? "border-[#155EEF] bg-[#F4F8FF] dark:bg-blue-950/20"
+                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span>{camp.region}</span>
+                      <span className="font-semibold text-[#155EEF]">{camp.status}</span>
+                    </div>
+                    <h4 className="font-display font-bold text-base text-[#0B254D] dark:text-white">{camp.title}</h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{camp.summary}</p>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-xs font-mono tabular-nums">
+                        <span className="font-bold text-[#0B254D] dark:text-white">KES {camp.raisedKes.toLocaleString()}</span>
+                        <span className="text-slate-500">Goal: KES {camp.goalKes.toLocaleString()} ({pct}%)</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div className="h-full bg-[#155EEF]" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCampaignId(camp.id)}
+                      className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white font-bold text-xs px-4 py-2 cursor-pointer"
+                    >
+                      Select to Support
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
+              <form onSubmit={handleSubmitPledge} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#F4F8FF] dark:bg-slate-950 p-5 space-y-3 text-xs">
+                <h4 className="font-display font-bold text-sm text-[#0B254D] dark:text-white">
+                  Make a Mission Contribution or Pledge
+                </h4>
+                <div>
+                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Target Campaign</label>
+                  <select
+                    value={selectedCampaignId}
+                    onChange={(e) => setSelectedCampaignId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 font-semibold"
+                  >
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>{c.title}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Donor Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={pledgeDonorName}
+                      onChange={(e) => setPledgeDonorName(e.target.value)}
+                      placeholder="Your Name"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Amount (KES)</label>
+                    <input
+                      type="number"
+                      min="50"
+                      required
+                      value={pledgeAmount}
+                      onChange={(e) => setPledgeAmount(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 tabular-nums font-semibold"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Contribution Mode</label>
+                  <select
+                    value={pledgeMethod}
+                    onChange={(e) => setPledgeMethod(e.target.value as MissionPledge["method"])}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 font-semibold"
+                  >
+                    <option value="M-Pesa">M-Pesa</option>
+                    <option value="Card / Bank">Card / Bank</option>
+                    <option value="Pledge">Monthly Mission Pledge</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white font-bold px-5 py-2.5 cursor-pointer"
+                >
+                  <Receipt className="h-4 w-4" />
+                  <span>Give &amp; Issue Receipt</span>
+                </button>
+              </form>
+
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-5 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-display font-bold text-sm text-[#0B254D] dark:text-white">
+                    Recent Donor Receipts ({pledges.length})
+                  </h4>
+                  {activeReceipt && (
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadReceipt(activeReceipt)}
+                      className="inline-flex items-center gap-1 text-[#155EEF] font-bold hover:underline cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download Latest</span>
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-2 max-h-56 overflow-y-auto">
+                  {pledges.map((plg) => (
+                    <div key={plg.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#0B254D] dark:text-white truncate">{plg.donorName} &middot; {plg.receiptNo}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{plg.campaignTitle} &middot; {plg.date}</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono font-bold text-[#155EEF] tabular-nums">KES {plg.amountKes.toLocaleString()}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadReceipt(plg)}
+                          className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 font-semibold hover:bg-blue-50 cursor-pointer"
+                        >
+                          Receipt
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-5 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-display font-bold text-sm text-[#0B254D] dark:text-white">
+                  Transparent Fund Utilization Ledger
+                </h4>
+                <span className="text-slate-500 font-mono tabular-nums">
+                  Total Disbursed: KES {expenses.reduce((s, e) => s + e.amountKes, 0).toLocaleString()}
+                </span>
+              </div>
+              {canManageMission && (
+                <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
+                  <select
+                    value={expCampTitle}
+                    onChange={(e) => setExpCampTitle(e.target.value)}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-2"
+                  >
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.title}>{c.title}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={expItem}
+                    onChange={(e) => setExpItem(e.target.value)}
+                    placeholder="Disbursement description"
+                    className="sm:col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-2"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={expAmount}
+                      onChange={(e) => setExpAmount(e.target.value)}
+                      placeholder="KES"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-2 tabular-nums"
+                    />
+                    <button type="submit" className="rounded-lg bg-[#0B254D] text-white px-3 py-2 font-bold cursor-pointer shrink-0">
+                      Log
+                    </button>
+                  </div>
+                </form>
+              )}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {expenses.map((ex) => (
+                  <div key={ex.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-[#0B254D] dark:text-white">{ex.item}</p>
+                      <p className="text-[11px] text-slate-500">{ex.campaignTitle} &middot; Verified by {ex.verifiedBy} &middot; {ex.date}</p>
+                    </div>
+                    <span className="font-mono font-bold text-[#0B254D] dark:text-blue-300 tabular-nums">
+                      KES {ex.amountKes.toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1C: EVANGELISM TEAMS & FIELD REPORTS */}
+      {activeTab === "teams" && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#155EEF] font-bold block">
+                  Outreach Mobilization
+                </span>
+                <h3 className="font-display text-lg font-bold text-[#0B254D] dark:text-white">
+                  Evangelism Teams &amp; Soul-Winning Field Reports
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewTeamForm((p) => !p)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white font-bold text-xs px-4 py-2.5 cursor-pointer shrink-0"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{showNewTeamForm ? "Close Team Form" : "Form Evangelism Team"}</span>
+              </button>
+            </div>
+
+            {showNewTeamForm && (
+              <form onSubmit={handleCreateTeam} className="rounded-xl border border-blue-200 bg-[#F4F8FF] dark:bg-slate-950 p-4 space-y-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={teamName}
+                    onChange={(e) => setTeamName(e.target.value)}
+                    placeholder="Team Name"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                  <select
+                    value={teamFocus}
+                    onChange={(e) => setTeamFocus(e.target.value as EvangelismTeam["focus"])}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  >
+                    <option value="Campus Evangelism">Campus Evangelism</option>
+                    <option value="Rural Crusade">Rural Crusade</option>
+                    <option value="Hospital & Prison">Hospital &amp; Prison</option>
+                    <option value="Digital Missions">Digital Missions</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={teamRegion}
+                    onChange={(e) => setTeamRegion(e.target.value)}
+                    placeholder="Region"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                  <input
+                    type="text"
+                    value={teamMeetingDay}
+                    onChange={(e) => setTeamMeetingDay(e.target.value)}
+                    placeholder="Weekly Schedule"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                </div>
+                <button type="submit" className="rounded-xl bg-[#0B254D] text-white font-bold px-4 py-2 cursor-pointer">
+                  Register Outreach Team
+                </button>
+              </form>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {teams.map((t) => {
+                const isMember = Boolean(currentUser && t.members.includes(currentUser.name));
+                return (
+                  <div key={t.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#F4F8FF]/50 dark:bg-slate-950 p-5 space-y-3 text-xs">
+                    <div className="flex items-center justify-between text-slate-500">
+                      <span className="font-semibold text-[#155EEF]">{t.focus}</span>
+                      <span>{t.region}</span>
+                    </div>
+                    <h4 className="font-display font-bold text-base text-[#0B254D] dark:text-white">{t.name}</h4>
+                    <p className="text-slate-600 dark:text-slate-300">
+                      Leader: <strong>{t.leader}</strong> &middot; {t.meetingDay} &middot; <span className="tabular-nums">{t.members.length} members</span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleJoinTeam(t.id)}
+                      className={`rounded-xl px-4 py-2 font-bold cursor-pointer ${
+                        isMember ? "bg-emerald-100 text-emerald-800" : "bg-[#155EEF] text-white"
+                      }`}
+                    >
+                      {isMember ? "Joined Team" : "Join Team"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
+              <form onSubmit={handleLogFieldReport} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#F4F8FF] dark:bg-slate-950 p-5 space-y-3 text-xs">
+                <h4 className="font-display font-bold text-sm text-[#0B254D] dark:text-white">
+                  Submit Field Evangelism Report
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <select
+                    value={reportTeamName}
+                    onChange={(e) => setReportTeamName(e.target.value)}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  >
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.name}>{t.name}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={reportLocation}
+                    onChange={(e) => setReportLocation(e.target.value)}
+                    placeholder="Outreach Location *"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1">Souls Reached</label>
+                    <input type="number" min="0" value={reportSouls} onChange={(e) => setReportSouls(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white dark:bg-slate-900 px-2.5 py-2 tabular-nums" />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Decisions</label>
+                    <input type="number" min="0" value={reportDecisions} onChange={(e) => setReportDecisions(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white dark:bg-slate-900 px-2.5 py-2 tabular-nums" />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Follow-Ups</label>
+                    <input type="number" min="0" value={reportFollowUps} onChange={(e) => setReportFollowUps(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white dark:bg-slate-900 px-2.5 py-2 tabular-nums" />
+                  </div>
+                </div>
+                <textarea
+                  rows={3}
+                  required
+                  value={reportNotes}
+                  onChange={(e) => setReportNotes(e.target.value)}
+                  placeholder="Summary of field harvest, scriptures distributed, and follow-up contacts..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                />
+                <button type="submit" className="rounded-xl bg-[#0B254D] text-white font-bold px-5 py-2.5 cursor-pointer">
+                  Record Field Report
+                </button>
+              </form>
+
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-5 space-y-3 text-xs">
+                <h4 className="font-display font-bold text-sm text-[#0B254D] dark:text-white">
+                  Logged Outreach Field Reports ({fieldReports.length})
+                </h4>
+                <div className="space-y-3 max-h-72 overflow-y-auto">
+                  {fieldReports.map((fr) => (
+                    <div key={fr.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-1.5">
+                      <div className="flex justify-between text-[11px] text-slate-500">
+                        <span className="font-semibold text-[#155EEF]">{fr.teamName}</span>
+                        <span className="tabular-nums">{fr.date}</span>
+                      </div>
+                      <p className="font-bold text-[#0B254D] dark:text-white">{fr.location}</p>
+                      <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{fr.notes}</p>
+                      <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                        Reached: {fr.soulsReached} &middot; Decisions: {fr.decisionsForChrist} &middot; Follow-ups: {fr.followUpsScheduled} &middot; By {fr.reporter}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1D: MODERATED PRAYER REQUESTS WALL */}
+      {activeTab === "prayer" && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
+            <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#155EEF] font-bold block">
+                Global Intercession &amp; Pastoral Care
+              </span>
+              <h3 className="font-display text-lg font-bold text-[#0B254D] dark:text-white">
+                Prayer Requests &amp; Moderation Wall
+              </h3>
+            </div>
+
+            <form onSubmit={handleSubmitPrayer} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#F4F8FF] dark:bg-slate-950 p-4 space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select
+                  value={prayerCategory}
+                  onChange={(e) => setPrayerCategory(e.target.value as PrayerRequestItem["category"])}
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-semibold"
+                >
+                  <option value="Guidance">Guidance &amp; Wisdom</option>
+                  <option value="Healing">Healing &amp; Restoration</option>
+                  <option value="Salvation">Salvation of Loved Ones</option>
+                  <option value="Family">Family &amp; Peace</option>
+                  <option value="Ministry">Ministry &amp; Missions</option>
+                </select>
+                <input
+                  type="text"
+                  required
+                  value={prayerText}
+                  onChange={(e) => setPrayerText(e.target.value)}
+                  placeholder="Share your prayer request for the Zion fellowship to lift up..."
+                  className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"
+                />
+              </div>
+              <button type="submit" className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white font-bold px-5 py-2 cursor-pointer">
+                Submit Prayer Request
+              </button>
+            </form>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {prayerRequests
+                .filter((pr) => canManageMission ? pr.status !== "archived" : pr.status === "approved")
+                .map((pr) => {
+                  const hasPrayed = prayedIds.includes(pr.id);
+                  return (
+                    <div key={pr.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-3 text-xs">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span className="font-semibold text-[#155EEF]">{pr.category} &middot; {pr.status === "pending" ? "Pending Moderation" : "Active Prayer"}</span>
+                        <span className="tabular-nums">{pr.date}</span>
+                      </div>
+                      <p className="text-sm text-[#0B254D] dark:text-slate-100 leading-relaxed">{pr.request}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <span className="text-slate-500">Requested by <strong>{pr.requester}</strong></span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handlePrayForRequest(pr.id)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-bold cursor-pointer tabular-nums ${
+                              hasPrayed ? "bg-emerald-100 text-emerald-800" : "bg-[#EFF6FF] text-[#155EEF]"
+                            }`}
+                          >
+                            <HandHeart className="h-3.5 w-3.5" />
+                            <span>{hasPrayed ? "Prayed" : "Stand in Prayer"} ({pr.prayedCount})</span>
+                          </button>
+                          {canManageMission && pr.status === "pending" && (
+                            <button
+                              type="button"
+                              onClick={() => handleModeratePrayer(pr.id, "approved")}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#0B254D] text-white px-2.5 py-1.5 font-bold cursor-pointer"
+                            >
+                              <CheckSquare className="h-3.5 w-3.5" />
+                              <span>Approve</span>
+                            </button>
+                          )}
+                          {canManageMission && (
+                            <button
+                              type="button"
+                              onClick={() => handleModeratePrayer(pr.id, "archived")}
+                              className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-slate-500 hover:text-rose-600 cursor-pointer"
+                            >
+                              Archive
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TAB 1: OVERVIEW & CONNECT */}
       {activeTab === "overview" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-5 space-y-3">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
               <div className="h-10 w-10 rounded-xl bg-blue-50 text-[#155EEF] flex items-center justify-center font-bold">
                 <Video className="h-5 w-5" />
               </div>
               <h3 className="font-display text-base font-bold text-[#0B254D] dark:text-white">
                 Online Meetings &amp; Training
               </h3>
-              <p className="text-xs text-stone-600 dark:text-stone-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Create reusable Google Meet links for online sermons, intercession, and evangelism training.
               </p>
               <button
@@ -668,33 +1665,33 @@ export default function EvangelismMissionsDashboard({
               </button>
             </div>
 
-            <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-5 space-y-3">
-              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-                <BookOpen className="h-5 w-5" />
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <div className="h-10 w-10 rounded-xl bg-blue-50 text-[#155EEF] flex items-center justify-center font-bold">
+                <HandHeart className="h-5 w-5" />
               </div>
               <h3 className="font-display text-base font-bold text-[#0B254D] dark:text-white">
-                Full 66-Book Holy Bible
+                Mission Campaigns &amp; Giving
               </h3>
-              <p className="text-xs text-stone-600 dark:text-stone-400">
-                Study KJV, NIV, ESV, and Swahili Union versions with search and bookmarking.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Support Gospel crusades and Bible distribution with instant donor receipts and transparent ledgers.
               </p>
               <button
                 type="button"
-                onClick={() => setActiveTab("bible")}
+                onClick={() => setActiveTab("missions")}
                 className="text-xs font-bold text-[#155EEF] hover:underline cursor-pointer block pt-2"
               >
-                Open Bible Reader &rarr;
+                Explore Campaigns &rarr;
               </button>
             </div>
 
-            <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-5 space-y-3">
-              <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <div className="h-10 w-10 rounded-xl bg-blue-50 text-[#155EEF] flex items-center justify-center font-bold">
                 <Share2 className="h-5 w-5" />
               </div>
               <h3 className="font-display text-base font-bold text-[#0B254D] dark:text-white">
                 WhatsApp &amp; Facebook Pages
               </h3>
-              <p className="text-xs text-stone-600 dark:text-stone-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Connect with our official WhatsApp group, Facebook page, and share ministry connection links.
               </p>
               <button
@@ -708,8 +1705,8 @@ export default function EvangelismMissionsDashboard({
           </div>
 
           {/* Live Gospel Messages, Sermons, Photos & Downloadable Videos (Synced to Zion Connect) */}
-          <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 dark:border-stone-800 pb-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#155EEF] font-bold block">
                   Gospel Proclamation &amp; Zion Connect Feed
@@ -717,7 +1714,7 @@ export default function EvangelismMissionsDashboard({
                 <h3 className="font-display text-lg font-bold text-[#0B254D] dark:text-white">
                   Gospel Messages, Sermons, Photos &amp; Downloadable Videos
                 </h3>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-slate-500">
                   Every message, sermon, photo, or video shared here is published to Evangelism and Zion Connect for all people.
                 </p>
               </div>
@@ -745,7 +1742,7 @@ export default function EvangelismMissionsDashboard({
             </div>
 
             {showBroadcastForm && canManageMission && (
-              <form onSubmit={handlePublishBroadcast} className="rounded-2xl border border-blue-200 bg-blue-50/40 dark:bg-stone-950 p-4 space-y-3 text-xs">
+              <form onSubmit={handlePublishBroadcast} className="rounded-2xl border border-blue-200 bg-[#F4F8FF] dark:bg-slate-950 p-4 space-y-3 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-semibold mb-1">Title</label>
@@ -755,7 +1752,7 @@ export default function EvangelismMissionsDashboard({
                       value={gTitle}
                       onChange={(e) => setGTitle(e.target.value)}
                       placeholder="e.g. Good News of Salvation"
-                      className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                      className="w-full rounded-xl border border-slate-200 bg-white dark:bg-slate-900 p-2.5"
                     />
                   </div>
                   <div>
@@ -764,7 +1761,7 @@ export default function EvangelismMissionsDashboard({
                       type="text"
                       value={gSpeaker}
                       onChange={(e) => setGSpeaker(e.target.value)}
-                      className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                      className="w-full rounded-xl border border-slate-200 bg-white dark:bg-slate-900 p-2.5"
                     />
                   </div>
                   <div>
@@ -772,7 +1769,7 @@ export default function EvangelismMissionsDashboard({
                     <select
                       value={gCategory}
                       onChange={(e) => setGCategory(e.target.value as any)}
-                      className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5 font-semibold"
+                      className="w-full rounded-xl border border-slate-200 bg-white dark:bg-slate-900 p-2.5 font-semibold"
                     >
                       <option value="Gospel Message">Gospel Message</option>
                       <option value="Sermon">Sermon</option>
@@ -789,7 +1786,7 @@ export default function EvangelismMissionsDashboard({
                     value={gScripture}
                     onChange={(e) => setGScripture(e.target.value)}
                     placeholder="e.g. John 3:16"
-                    className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                    className="w-full rounded-xl border border-slate-200 bg-white dark:bg-slate-900 p-2.5"
                   />
                 </div>
                 <div>
@@ -800,11 +1797,11 @@ export default function EvangelismMissionsDashboard({
                     value={gMessage}
                     onChange={(e) => setGMessage(e.target.value)}
                     placeholder="Share the message of the Gospel to teach and encourage all visitors..."
-                    className="w-full rounded-xl border border-stone-200 bg-white dark:bg-stone-900 p-2.5"
+                    className="w-full rounded-xl border border-slate-200 bg-white dark:bg-slate-900 p-2.5"
                   />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-dashed border-stone-300 bg-white dark:bg-stone-900 p-3 space-y-2">
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-white dark:bg-slate-900 p-3 space-y-2">
                     <label className="block font-bold">Upload Photo (PNG, JPG, WebP)</label>
                     <input
                       type="file"
@@ -817,10 +1814,10 @@ export default function EvangelismMissionsDashboard({
                       value={gImageUrl}
                       onChange={(e) => setGImageUrl(e.target.value)}
                       placeholder="Or paste photo URL..."
-                      className="w-full rounded-lg border border-stone-200 p-2 text-xs"
+                      className="w-full rounded-lg border border-slate-200 p-2 text-xs"
                     />
                   </div>
-                  <div className="rounded-xl border border-dashed border-stone-300 bg-white dark:bg-stone-900 p-3 space-y-2">
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-white dark:bg-slate-900 p-3 space-y-2">
                     <label className="block font-bold">Upload Sermon Video (MP4, WebM, MOV)</label>
                     <input
                       type="file"
@@ -833,7 +1830,7 @@ export default function EvangelismMissionsDashboard({
                       value={gVideoUrl}
                       onChange={(e) => setGVideoUrl(e.target.value)}
                       placeholder="Or paste MP4 video URL..."
-                      className="w-full rounded-lg border border-stone-200 p-2 text-xs"
+                      className="w-full rounded-lg border border-slate-200 p-2 text-xs"
                     />
                   </div>
                 </div>
@@ -859,7 +1856,7 @@ export default function EvangelismMissionsDashboard({
             {gospelBroadcasts.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {gospelBroadcasts.map((post) => (
-                  <div key={post.id} className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 overflow-hidden flex flex-col">
+                  <div key={post.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F4F8FF]/50 dark:bg-slate-950 overflow-hidden flex flex-col">
                     {post.videoUrl ? (
                       <div className="aspect-video w-full bg-black">
                         <video
@@ -878,19 +1875,19 @@ export default function EvangelismMissionsDashboard({
                     ) : null}
                     <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
                       <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[9px] font-mono font-bold uppercase text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
-                            {post.category} - Synced to Zion Connect
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                          <span className="font-semibold text-[#155EEF]">
+                            {post.category} &middot; Synced to Zion Connect
                           </span>
                           {post.scripture && (
-                            <span className="text-[10px] font-mono font-semibold text-[#155EEF]">{post.scripture}</span>
+                            <span className="font-semibold text-[#0B254D] dark:text-blue-300">{post.scripture}</span>
                           )}
                         </div>
                         <h4 className="font-bold text-sm text-[#0B254D] dark:text-white">{post.title}</h4>
-                        <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed whitespace-pre-wrap">{post.message}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">{post.message}</p>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200 dark:border-stone-800">
-                        <span className="text-[10px] text-stone-500 font-mono">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <span className="text-[10px] text-slate-500 font-mono">
                           {post.speaker || post.authorName} &middot; {String(post.createdAt || "").slice(0, 10)}
                         </span>
                         {post.videoUrl && (
@@ -925,7 +1922,7 @@ export default function EvangelismMissionsDashboard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {mediaItems.slice(0, 2).map((m) => (
-                <div key={m.id} className="rounded-xl border border-stone-200 dark:border-stone-800 overflow-hidden bg-stone-50 dark:bg-stone-950 flex flex-col">
+                <div key={m.id} className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-950 flex flex-col">
                   {m.url && /\.(mp4|webm|mov)(\?|$)/i.test(m.url) ? (
                     <div className="aspect-[16/9] w-full bg-black">
                       <video controls playsInline preload="metadata" poster={m.thumbnailUrl} src={m.url} className="w-full h-full object-contain" />
@@ -937,16 +1934,16 @@ export default function EvangelismMissionsDashboard({
                   )}
                   <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
                     <div>
-                      <span className="text-[9px] font-mono font-bold uppercase text-[#155EEF] bg-blue-50 px-2 py-0.5 rounded">
+                      <span className="text-[11px] font-mono font-bold text-[#155EEF]">
                         {m.type}
                       </span>
                       <h4 className="font-bold text-xs sm:text-sm text-[#0B254D] dark:text-white mt-1">
                         {m.title}
                       </h4>
-                      <p className="text-xs text-stone-500 line-clamp-2 mt-0.5">{m.description}</p>
+                      <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">{m.description}</p>
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="text-[10px] text-stone-400 font-mono">By {m.author} &middot; {m.date}</span>
+                      <span className="text-[10px] text-slate-400 font-mono">By {m.author} &middot; {m.date}</span>
                       {m.url && /\.(mp4|webm|mov)(\?|$)/i.test(m.url) && (
                         <a
                           href={getVideoDownloadHref(m.url)}
@@ -1050,7 +2047,7 @@ export default function EvangelismMissionsDashboard({
                 </span>
               </div>
 
-              <div className="space-y-3 font-serif text-sm sm:text-base leading-relaxed text-stone-850 dark:text-stone-200">
+              <div className="space-y-3 font-serif text-sm sm:text-base leading-relaxed text-slate-800 dark:text-slate-200">
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((verseNum) => {
                   const refStr = `${bibleBook} ${bibleChapter}:${verseNum}`;
                   const isSaved = savedBibleVerses.includes(refStr);

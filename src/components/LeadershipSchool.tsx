@@ -5,7 +5,8 @@ import {
   UserPlus, FileText, Landmark, GraduationCap, ArrowUpRight, CheckSquare, 
   Sparkle, Printer, Download, Eye, PenTool, UploadCloud, FolderOpen, 
   Plus, Trash2, LayoutDashboard, Users, Calendar, DollarSign, Clock,
-  Megaphone, ChevronRight, Bot, ClipboardList, Compass, Video
+  Megaphone, ChevronRight, Bot, ClipboardList, Compass, Video, Lock, Scale,
+  Briefcase
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -19,7 +20,16 @@ import {
   Tooltip,
 } from "recharts";
 import { User, Book } from "../types";
-import { PREBUILT_LESSONS, COMPUTER_LESSONS, BIBLE_LESSONS, Lesson, AssessmentQuestion } from "../schoolCurriculum";
+import {
+  PREBUILT_LESSONS,
+  COMPUTER_LESSONS,
+  BIBLE_LESSONS,
+  PROFESSIONAL_LESSONS,
+  INNOVATION_LESSONS,
+  PUBLISHING_LESSONS,
+  Lesson,
+  AssessmentQuestion,
+} from "../schoolCurriculum";
 import { collection, doc, setDoc } from "firebase/firestore";
 import { db, auth } from "../lib/firebase";
 import { generateAccreditedCertificatePdf } from "../utils/pdfGenerator";
@@ -49,7 +59,7 @@ interface LeadershipSchoolProps {
   onNavigate?: (view: string) => void;
   books?: Book[];
   onAddNewBookDoc?: (book: Book) => void;
-  initialSchool?: "all" | "leadership" | "computer" | "bible" | "academics";
+  initialSchool?: "all" | "leadership" | "computer" | "bible" | "professional" | "innovation" | "publishing" | "academics";
 }
 
 export default function LeadershipSchool({ 
@@ -73,9 +83,10 @@ export default function LeadershipSchool({
   const [admissionPassword, setAdmissionPassword] = useState("");
   const [admissionCountry, setAdmissionCountry] = useState("Kenya");
   const [isSubmittingAdmission, setIsSubmittingAdmission] = useState(false);
+  const [admissionError, setAdmissionError] = useState<string | null>(null);
 
   // Portals Navigation state (Dashboard Overview, Google Workspace School Hub, Student, Teacher, Academics, Campus Modules, Financial, Certificate, Library)
-  const [activePortal, setActivePortal] = useState<"overview" | "workspace" | "student" | "teacher" | "academics" | "operations" | "financial" | "certificate" | "library" | "aichat" | "campus-3d">("overview");
+  const [activePortal, setActivePortal] = useState<"overview" | "workspace" | "student" | "teacher" | "academics" | "operations" | "financial" | "certificate" | "library" | "aichat" | "campus-3d" | "instructor-portal">("overview");
   const [operationsTab, setOperationsTab] = useState<"timetable" | "discipline" | "assignments" | "communication" | "transport" | "analytics">("timetable");
   const [academicCtx, setAcademicCtx] = useState<{
     institutions: { id: string; name: string }[];
@@ -86,6 +97,12 @@ export default function LeadershipSchool({
   }>({ institutions: [], classes: [], terms: [], students: [], childIds: [] });
   const [academicMsg, setAcademicMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [aiNotice, setAiNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [libraryNotice, setLibraryNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [enrolmentError, setEnrolmentError] = useState<string | null>(null);
+  const [certPaymentError, setCertPaymentError] = useState<string | null>(null);
+  const [scheduleTopic, setScheduleTopic] = useState("");
+  const [isGeneratingSchedule, setIsGeneratingSchedule] = useState(false);
+  const [activeOutreachChannel, setActiveOutreachChannel] = useState<string | null>(null);
   const [bibleSubView, setBibleSubView] = useState<"lessons" | "seminary">("lessons");
   const [schoolMetrics, setSchoolMetrics] = useState<{
     studentsCount: number;
@@ -321,7 +338,7 @@ export default function LeadershipSchool({
   const [teacherSelectedLessonId, setTeacherSelectedLessonId] = useState<string>("");
   const [teacherLessonTopic, setTeacherLessonTopic] = useState("");
   const [teacherLessonSlogan, setTeacherLessonSlogan] = useState("");
-  const [teacherLessonTrack, setTeacherLessonTrack] = useState<"leadership" | "bible">("leadership");
+  const [teacherLessonTrack, setTeacherLessonTrack] = useState<"leadership" | "computer" | "bible" | "professional" | "innovation" | "publishing">("leadership");
   const [teacherLessonNotes, setTeacherLessonNotes] = useState("");
   const [teacherCustomQuestions, setTeacherCustomQuestions] = useState<AssessmentQuestion[]>([]);
   const [teacherDraftAnswerKeys, setTeacherDraftAnswerKeys] = useState<Record<number, { correctIndex: number; explanation?: string }>>({});
@@ -402,7 +419,7 @@ export default function LeadershipSchool({
 
   const handlePublishOrUpdateSyllabus = () => {
     if (!teacherLessonTopic.trim() || !teacherLessonNotes.trim()) {
-      alert("Please provide the topic title and detailed lecture notes.");
+      setAiNotice({ type: "err", text: "Please provide both the Topic Title and Lecture Notes before publishing." });
       return;
     }
 
@@ -421,11 +438,24 @@ export default function LeadershipSchool({
       ? teacherSelectedLessonId
       : `custom-less-${Date.now()}`;
 
+    const courseCode =
+      teacherLessonTrack === "bible"
+        ? "THEO/DIV/BIBLE"
+        : teacherLessonTrack === "computer"
+        ? "COMP/ICT/26"
+        : teacherLessonTrack === "professional"
+        ? "PRO/ENT/26"
+        : teacherLessonTrack === "innovation"
+        ? "INN/RES/26"
+        : teacherLessonTrack === "publishing"
+        ? "PUB/EDT/26"
+        : "LEAD/STRAT/GOV";
+
     const customLesson = {
       id: targetLessonId,
       topic: teacherLessonTopic,
       slogan: teacherLessonSlogan || "Official Teacher Contributed Topic",
-      courseCode: teacherLessonTrack === "bible" ? "THEO/DIV/BIBLE" : "LEAD/STRAT/GOV",
+      courseCode,
       category: teacherLessonTrack,
       points: points.length > 5 ? points.slice(0, 5) : points,
       selfAssessment: finalQuestions,
@@ -454,7 +484,10 @@ export default function LeadershipSchool({
 
     localStorage.setItem("ZION_CUSTOM_TEACHER_LESSONS", JSON.stringify(storedList));
     
-    alert(`Published "${teacherLessonTopic}" to the ${teacherLessonTrack.toUpperCase()} syllabus.`);
+    setAiNotice({
+      type: "ok",
+      text: `Published "${teacherLessonTopic}" to the ${teacherLessonTrack.toUpperCase()} syllabus.`
+    });
     
     setTeacherLessonTopic("");
     setTeacherLessonSlogan("");
@@ -465,33 +498,6 @@ export default function LeadershipSchool({
     setTeacherSelectedMode("create");
     
     window.dispatchEvent(new Event("storage"));
-  };
-
-  // Course Completion Transcript Analytics helper
-  const checkCourseCompletion = () => {
-    if (!currentUser) return { completedAll: false, completedCount: 0, totalCount: 0 };
-    
-    const userMail = currentUser.email;
-    const gradesKey = `WAFULA_STUDENT_GRADES_${userMail}`;
-    const gradesStr = localStorage.getItem(gradesKey);
-    let grades: Record<string, any> = {};
-    if (gradesStr) {
-      try { grades = JSON.parse(gradesStr); } catch (_) {}
-    }
-
-    const totalCount = activeLessonsList.length;
-    let completedCount = 0;
-    activeLessonsList.forEach(l => {
-      if (grades[l.id] && grades[l.id].passed) {
-        completedCount++;
-      }
-    });
-
-    return {
-      completedAll: completedCount === totalCount && totalCount > 0,
-      completedCount,
-      totalCount
-    };
   };
 
   // Sync state intervals for portal heads & library payment
@@ -513,10 +519,21 @@ export default function LeadershipSchool({
   }, [isLibraryPaid]);
 
   // Lesson states
-  const [activeSchool, setActiveSchool] = useState<"all" | "leadership" | "computer" | "bible" | "academics">(() => {
+  const [activeSchool, setActiveSchool] = useState<"all" | "leadership" | "computer" | "bible" | "professional" | "innovation" | "publishing" | "academics">(() => {
     if (initialSchool) return initialSchool;
     const saved = localStorage.getItem("WAFULA_ACTIVE_SCHOOL");
-    if (saved === "all" || saved === "leadership" || saved === "computer" || saved === "bible" || saved === "academics") return saved;
+    if (
+      saved === "all" ||
+      saved === "leadership" ||
+      saved === "computer" ||
+      saved === "bible" ||
+      saved === "professional" ||
+      saved === "innovation" ||
+      saved === "publishing" ||
+      saved === "academics"
+    ) {
+      return saved;
+    }
     return "leadership";
   });
 
@@ -542,28 +559,41 @@ export default function LeadershipSchool({
 
     let base: Lesson[] = [];
     if (activeSchool === "all") {
-      base = [...PREBUILT_LESSONS, ...COMPUTER_LESSONS, ...BIBLE_LESSONS];
+      base = [
+        ...PREBUILT_LESSONS,
+        ...COMPUTER_LESSONS,
+        ...BIBLE_LESSONS,
+        ...PROFESSIONAL_LESSONS,
+        ...INNOVATION_LESSONS,
+        ...PUBLISHING_LESSONS,
+      ];
     } else if (activeSchool === "computer") {
       base = [...COMPUTER_LESSONS];
     } else if (activeSchool === "bible") {
       base = [...BIBLE_LESSONS];
+    } else if (activeSchool === "professional") {
+      base = [...PROFESSIONAL_LESSONS];
+    } else if (activeSchool === "innovation") {
+      base = [...INNOVATION_LESSONS];
+    } else if (activeSchool === "publishing") {
+      base = [...PUBLISHING_LESSONS];
     } else if (activeSchool === "academics") {
       base = [...PREBUILT_LESSONS, ...COMPUTER_LESSONS];
     } else {
       base = [...PREBUILT_LESSONS];
     }
 
-    const filteredCustom = customLessons.filter((cl: any) => 
+    const filteredCustom = customLessons.filter((cl: any) =>
       activeSchool === "all" || cl.category === activeSchool
     );
 
-    const updatedCombined = base.map(bLesson => {
-      const customized = filteredCustom.find(cl => cl.id === bLesson.id);
+    const updatedCombined = base.map((bLesson) => {
+      const customized = filteredCustom.find((cl) => cl.id === bLesson.id);
       return customized ? customized : bLesson;
     });
 
     filteredCustom.forEach((cl: any) => {
-      if (!updatedCombined.some(item => item.id === cl.id)) {
+      if (!updatedCombined.some((item) => item.id === cl.id)) {
         updatedCombined.push(cl);
       }
     });
@@ -639,6 +669,19 @@ export default function LeadershipSchool({
       return [];
     }
   });
+  const [showStudentIdModal, setShowStudentIdModal] = useState(false);
+  const [showFeeStatementModal, setShowFeeStatementModal] = useState(false);
+  const [showSupportDesk, setShowSupportDesk] = useState(false);
+  const [supportTarget, setSupportTarget] = useState<"Academic Tutor" | "Finance Office" | "Registrar">("Academic Tutor");
+  const [supportSubject, setSupportSubject] = useState("");
+  const [supportBody, setSupportBody] = useState("");
+  const [supportTickets, setSupportTickets] = useState<Array<{ id: string; target: string; subject: string; body: string; status: string; createdAt: string }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("ZION_STUDENT_SUPPORT_TICKETS") || "[]");
+    } catch {
+      return [];
+    }
+  });
 
   const [instructorClasses, setInstructorClasses] = useState<any[]>(() => {
     try {
@@ -652,17 +695,16 @@ export default function LeadershipSchool({
   const [newClassDate, setNewClassDate] = useState("");
   const [newClassDesc, setNewClassDesc] = useState("");
   const [calendarCourseFilter, setCalendarCourseFilter] = useState("all");
-  const [isStudent, setIsStudent] = useState<boolean>(() => {
-    const role = (currentUser?.role || "").toLowerCase();
-    const isAuth = ["tutor", "faculty", "professor", "teacher", "main_admin", "admin", "sub_admin", "manager"].includes(role) || Boolean(currentUser?.isMainAdmin);
-    return role === "student" || !isAuth;
-  });
-
   const handleLibraryRegister = () => {
-    if (!libraryPhone) {
-      alert("Please enter your Safaricom M-Pesa phone number to receive the prompt.");
+    const cleanedPhone = libraryPhone.replace(/\s+/g, "");
+    if (!cleanedPhone || cleanedPhone.length < 9) {
+      setLibraryNotice({
+        type: "err",
+        text: "Please enter a valid Safaricom or Airtel mobile number (e.g. 0712345678)."
+      });
       return;
     }
+    setLibraryNotice(null);
     setIsProcessingLibraryPayment(true);
     setTimeout(() => {
       setIsProcessingLibraryPayment(false);
@@ -673,14 +715,16 @@ export default function LeadershipSchool({
       currentEntries.push({
         id: `lib-tx-${Date.now()}`,
         studentName: currentUser?.name || "Diligent Reader",
-        studentPhone: libraryPhone,
+        studentPhone: cleanedPhone,
         amount: 250,
         date: new Date().toLocaleString()
       });
       localStorage.setItem("ZION_LIBRARY_FEE_ENTRIES", JSON.stringify(currentEntries));
 
-      alert("🎉 TRANSACTION APPROVED! KES 250 Library Matriculation fee successfully paid. Classroom library materials of Zion Constituent Schools are now fully unlocked!");
-    }, 2000);
+      const okText = "Payment approved. KES 250 library matriculation fee cleared and classroom library manuals are now unlocked.";
+      setSuccessMessage(okText);
+      setAiNotice({ type: "ok", text: okText });
+    }, 1200);
   };
 
   // Certificate rules
@@ -799,7 +843,7 @@ export default function LeadershipSchool({
     if (pendingBooks.length === 0) return;
 
     if (!onAddNewBookDoc) {
-      alert("Error: Central library publisher callback not registered!");
+      setAiNotice({ type: "err", text: "Library publisher handler is unavailable. Refresh the page and retry." });
       return;
     }
 
@@ -870,11 +914,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
   const handleDownloadCertificatePdf = (forcedScore?: number) => {
     const isComp = activeSchool === "computer";
+    const isBible = activeSchool === "bible";
     const studentName = currentUser?.name || "The Academic Scholar";
     const studentEmail = currentUser?.email || "scholar@student.zion.ac.ke";
-    const schoolName = isComp ? "Zion School of Computer Science & IT" : "Zion School of Leadership & Public Values";
-    const courseTopic = isComp 
-      ? "School of Computer Science & IT Syllabus" 
+    const schoolName = isComp
+      ? "Zion School of Computer Science & IT"
+      : isBible
+      ? "Zion School of Bible & Theology"
+      : "Zion School of Leadership & Public Values";
+    const courseTopic = isComp
+      ? "School of Computer Science & IT Syllabus"
+      : isBible
+      ? "Bible School & Theological Ministry Syllabus"
       : "School of Leadership & Public Values Syllabus";
     
     const parsedScore = forcedScore !== undefined ? forcedScore : (assessmentResult?.score || 90);
@@ -950,33 +1001,42 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   // Handle Admission Proposal
   const handleAdmissionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!admissionName || !admissionEmail) {
-      alert("Please fill in high-integrity name and email credentials.");
+    if (!admissionName.trim() || !admissionEmail.trim()) {
+      setAdmissionError("Please provide both your full scholar name and academic email address.");
       return;
     }
+    setAdmissionError(null);
     setIsSubmittingAdmission(true);
     setTimeout(() => {
       localStorage.setItem("WAFULA_LS_ADMITTED", "true");
       setIsAdmitted(true);
       setIsSubmittingAdmission(false);
       onUnlockBadge("badge_3"); // Early Scholar badge
-    }, 1200);
+    }, 900);
   };
 
   // Handle Continuing / Repeat Course Enrolment Form 2 proposal
   const handleEnrolmentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!enrolmentStudentName || !enrolmentPhone || !enrolmentSelectedCourseId) {
-      alert("Please enter Student Name, Contact Phone, and select reference Course.");
+    if (!enrolmentStudentName.trim() || !enrolmentPhone.trim() || !enrolmentSelectedCourseId) {
+      setEnrolmentError("Please enter Student Name, Contact Phone, and select a Course track.");
       return;
     }
 
-    const selectedCourse = [...PREBUILT_LESSONS, ...COMPUTER_LESSONS, ...BIBLE_LESSONS].find(c => c.id === enrolmentSelectedCourseId);
+    const selectedCourse = [
+      ...PREBUILT_LESSONS,
+      ...COMPUTER_LESSONS,
+      ...BIBLE_LESSONS,
+      ...PROFESSIONAL_LESSONS,
+      ...INNOVATION_LESSONS,
+      ...PUBLISHING_LESSONS,
+    ].find((c) => c.id === enrolmentSelectedCourseId);
     if (!selectedCourse) {
-      alert("Selected academy course could not be located in syllabus catalog.");
+      setEnrolmentError("Selected academy course could not be located in the syllabus catalog.");
       return;
     }
 
+    setEnrolmentError(null);
     setIsSubmittingEnrolment(true);
 
     const mpesa = enrolmentMpesaCode.trim().toUpperCase() || `MPESA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -1042,8 +1102,11 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       setEnrolmentPhone("");
       setEnrolmentMpesaCode("");
 
-      alert(`🎓 CONGRATULATIONS!\n\nYour application for "${selectedCourse.topic}" has been registered in the Zion active ledger!\n\nOFFICIAL COURSE CODE: ${newEnrolment.courseCode}\nAUTOGENERATED ID: ${newEnrolment.admNo}\nTUITION COST: KES ${newEnrolment.courseFee.toLocaleString()}\nTRANSACTION CODE: ${newEnrolment.mpesaTransactionCode}\n\nYour student portal is activated for this track.`);
-    }, 1500);
+      setAiNotice({
+        type: "ok",
+        text: `Enrolment confirmed for "${selectedCourse.topic}" (${newEnrolment.courseCode}). Student Index: ${newEnrolment.admNo}, Fee: KES ${newEnrolment.courseFee.toLocaleString()}, Ref: ${newEnrolment.mpesaTransactionCode}.`
+      });
+    }, 1000);
   };
 
   const handleStartLesson = (lesson: Lesson) => {
@@ -1216,28 +1279,28 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       }
       if (trimmed.startsWith("### ")) {
         return (
-          <h3 key={index} className="text-xs font-bold text-stone-850 dark:text-stone-200 mt-4 mb-2 uppercase tracking-wide">
+          <h3 key={index} className="text-xs font-bold text-stone-800 dark:text-stone-200 mt-4 mb-2 uppercase tracking-wide">
             {trimmed.replace("### ", "")}
           </h3>
         );
       }
       if (trimmed.startsWith("- ")) {
         return (
-          <li key={index} className="ml-5 list-disc text-stone-700 dark:text-stone-305 mb-1 leading-relaxed pl-1 select-text">
+          <li key={index} className="ml-5 list-disc text-stone-700 dark:text-stone-300 mb-1 leading-relaxed pl-1 select-text">
             {trimmed.replace("- ", "")}
           </li>
         );
       }
       if (trimmed.startsWith("* ")) {
         return (
-          <li key={index} className="ml-5 list-disc text-stone-700 dark:text-stone-305 mb-1 leading-relaxed pl-1 select-text">
+          <li key={index} className="ml-5 list-disc text-stone-700 dark:text-slate-300 mb-1 leading-relaxed pl-1 select-text">
             {trimmed.replace("* ", "")}
           </li>
         );
       }
       if (trimmed.startsWith("1. ") || trimmed.startsWith("2. ") || trimmed.startsWith("3. ") || trimmed.startsWith("4. ") || trimmed.startsWith("5. ") || trimmed.startsWith("6. ") || trimmed.startsWith("7. ") || trimmed.startsWith("8. ") || trimmed.startsWith("9. ")) {
         return (
-          <div key={index} className="ml-4 text-stone-700 dark:text-stone-305 mb-1.5 leading-relaxed pl-1 font-sans select-text">
+          <div key={index} className="ml-4 text-stone-700 dark:text-slate-300 mb-1.5 leading-relaxed pl-1 font-sans select-text">
             <strong>{trimmed.substring(0, 3)}</strong>{trimmed.substring(3)}
           </div>
         );
@@ -1246,7 +1309,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         return <div key={index} className="h-2" />;
       }
       return (
-        <p key={index} className="text-stone-700 dark:text-stone-305 mb-2 leading-relaxed text-xs pl-1 select-text">
+        <p key={index} className="text-stone-700 dark:text-slate-300 mb-2 leading-relaxed text-xs pl-1 select-text">
           {trimmed}
         </p>
       );
@@ -1355,7 +1418,10 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        alert(data?.error || "Could not verify exam submission on server. Please sign in and retry.");
+        setAiNotice({
+          type: "err",
+          text: data?.error || "Could not verify exam submission on server. Please sign in and retry."
+        });
         return;
       }
 
@@ -1414,7 +1480,10 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           : `Verified score: ${scorePct}% (${correctCount}/${totalQ}). Zion Digital mandates a minimum of 80% to pass. Review the course syllabus and re-attempt.`
       });
     } catch {
-      alert("Unable to reach exam grading server. Please check your connection and retry.");
+      setAiNotice({
+        type: "err",
+        text: "Unable to reach the exam grading server. Please check your connection and retry."
+      });
     } finally {
       setIsSubmittingExam(false);
     }
@@ -1457,10 +1526,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   };
   const handleCertPaymentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!checkoutPhone) {
-      alert("Please provide valid Safaricom/Telecom mobile number.");
+    const cleaned = checkoutPhone.replace(/\s+/g, "");
+    if (!cleaned || cleaned.length < 9) {
+      setCertPaymentError("Please enter a valid Safaricom or Airtel mobile number (e.g. 0712345678).");
       return;
     }
+    setCertPaymentError(null);
     setIsPaying(true);
     setTimeout(() => {
       const userMail = currentUser?.email || "guest@wafula.com";
@@ -1472,6 +1543,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       setIsPaying(false);
       setShowPaymentModal(false);
 
+      const resolvedSchoolName =
+        activeSchool === "computer"
+          ? "Zion School of Computer Science & IT"
+          : activeSchool === "bible"
+          ? "Zion School of Bible & Theology"
+          : "Zion School of Leadership & Public Values";
+
       // Save to global admin-approver table
       const queue = JSON.parse(localStorage.getItem("WAFULA_CERT_REQUESTS") || "[]");
       const exists = queue.some((r: any) => r.email === userMail);
@@ -1480,15 +1558,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           id: "req_" + Date.now(),
           name: currentUser?.name || "Admitted Student",
           email: userMail,
-          schoolName: activeSchool === "computer" ? "Zion School of Computer Science & IT" : "Zion School of Leadership & Public Values",
+          schoolName: resolvedSchoolName,
           date: new Date().toISOString().split("T")[0],
           status: "pending"
         });
         localStorage.setItem("WAFULA_CERT_REQUESTS", JSON.stringify(queue));
       }
 
-      alert(`🎓 CONGRATULATIONS! Your filing fee of KES ${certificateFee} has been successfully authorized. Your official Diploma request has been dispatched to Chancellor Kelvin Opara Wafula's active review ledger.`);
-    }, 2000);
+      setAiNotice({
+        type: "ok",
+        text: `Filing fee of KES ${certificateFee} authorized. Your official diploma request has been submitted to Chancellor Kelvin Opara Wafula's review ledger.`
+      });
+    }, 1200);
   };
 
   const handlePrintCertificate = () => {
@@ -1499,7 +1580,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   if (!isAdmitted) {
     return (
       <div id="school_admissions_portal" className="mx-auto max-w-4xl px-4 py-12">
-        <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-850 rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row transition-colors">
+        <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row transition-colors">
           
           {/* Cover Logo & Info Panel */}
           <div className="bg-[#0B254D] text-white p-8 md:w-1/2 flex flex-col justify-between text-left relative overflow-hidden">
@@ -1619,6 +1700,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 </select>
               </div>
 
+              {admissionError && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:text-rose-200">
+                  {admissionError}
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={isSubmittingAdmission}
@@ -1646,8 +1733,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
   // ACCREDITED CERTIFICATE DOWNLOAD VIEW (FULL SCREEN PRINTER ELEMENT)
   if (showCertificateView && certStatus === "approved") {
     const isComp = activeSchool === "computer";
+    const isBible = activeSchool === "bible";
     return (
-      <div className="fixed inset-0 z-50 bg-stone-900 text-stone-905 flex flex-col overflow-y-auto p-4 sm:p-8 select-none font-sans print:bg-white print:p-0">
+      <div className="fixed inset-0 z-50 bg-stone-900 text-stone-950 flex flex-col overflow-y-auto p-4 sm:p-8 select-none font-sans print:bg-white print:p-0">
         
         {/* Certificate Actions Bar */}
         <div className="max-w-4xl w-full mx-auto bg-stone-800/90 dark:bg-stone-950/70 border border-stone-700/50 p-4 rounded-xl mb-6 flex flex-wrap justify-between items-center gap-3 print:hidden">
@@ -1665,14 +1753,14 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             </button>
             <button
               onClick={handlePrintCertificate}
-              className="bg-stone-700 hover:bg-stone-605 text-white text-xs font-bold py-2 px-4 rounded-lg flex items-center space-x-1.5 transition cursor-pointer"
+              className="bg-stone-700 hover:bg-stone-600 text-white text-xs font-bold py-2 px-4 rounded-lg flex items-center space-x-1.5 transition cursor-pointer"
             >
               <Printer className="h-4 w-4 text-stone-300" />
               <span>Print Frame</span>
             </button>
             <button
               onClick={() => setShowCertificateView(false)}
-              className="bg-stone-800 hover:bg-stone-750 text-white text-xs font-bold py-2 px-4 rounded-lg transition cursor-pointer border border-stone-700"
+              className="bg-stone-800 hover:bg-stone-700 text-white text-xs font-bold py-2 px-4 rounded-lg transition cursor-pointer border border-stone-700"
             >
               Back to Campus
             </button>
@@ -1680,7 +1768,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         </div>
 
         {/* HIGH QUALITY PRINT-READY CERTIFICATE SHEETS */}
-        <div className="max-w-4xl w-full mx-auto bg-amber-50/15 border-11 border-double border-amber-600 rounded-3xl p-6 sm:p-14 relative shadow-2xl text-stone-900 font-sans aspect-[1.414/1] flex flex-col justify-between overflow-hidden bg-white print:shadow-none print:border-amber-600 print:my-0">
+        <div className="max-w-4xl w-full mx-auto bg-white border-8 border-double border-amber-600 rounded-3xl p-6 sm:p-14 relative shadow-2xl text-stone-900 font-sans aspect-[1.414/1] flex flex-col justify-between overflow-hidden print:shadow-none print:border-amber-600 print:my-0">
           
           {/* Filigree Corner Accents */}
           <div className="absolute top-4 left-4 h-16 w-16 border-t-4 border-l-4 border-amber-600 rounded-tl-xl opacity-60" />
@@ -1703,11 +1791,11 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 referrerPolicy="no-referrer"
               />
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-amber-955 uppercase">
-              Zion Digital Leadership & Bible School
+            <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-amber-950 uppercase">
+              Zion Digital Leadership &amp; Bible School
             </h1>
             <p className="font-mono text-[9px] uppercase tracking-widest text-amber-800 font-bold">
-              ESTABLISHED IN COVENANT EXCELLENCE & SACRED STEWARDSHIP
+              ESTABLISHED IN COVENANT EXCELLENCE &amp; SACRED STEWARDSHIP
             </p>
             <div className="h-[1.5px] bg-gradient-to-r from-transparent via-amber-600 to-transparent w-2/3 mx-auto mt-4" />
           </div>
@@ -1715,10 +1803,10 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           {/* Core Body */}
           <div className="text-center space-y-6 my-8 relative z-10">
             <p className="font-serif text-xs italic text-stone-600 uppercase tracking-wider">
-              On Recommendation of the Academic Faculty & Joint Board of Examiners, Confers Upon
+              On Recommendation of the Academic Faculty &amp; Joint Board of Examiners, Confers Upon
             </p>
             
-            <h2 className="font-serif text-3xl sm:text-4xl font-black text-amber-955 underline decoration-amber-600/35 uppercase tracking-tight py-1 font-semibold italic">
+            <h2 className="font-serif text-3xl sm:text-4xl font-black text-amber-950 underline decoration-amber-600/35 uppercase tracking-tight py-1 italic">
               {currentUser?.name || "The Academic Scholar"}
             </h2>
 
@@ -1726,8 +1814,15 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               This official Graduate Diploma representing outstanding competency and mastery in our advanced, AI-evaluated syllabus study topic of
             </p>
 
-            <h3 className="font-mono text-sm sm:text-base font-extrabold text-stone-900 bg-stone-105 border border-stone-250 py-2.5 px-6 rounded-xl w-fit mx-auto shadow-xs uppercase tracking-wider">
-              🏆 {isComp ? "School of Computer Science & IT Syllabus" : "School of Leadership & Public Values Syllabus"}
+            <h3 className="font-mono text-sm sm:text-base font-extrabold text-stone-900 bg-stone-100 border border-stone-200 py-2.5 px-6 rounded-xl w-fit mx-auto shadow-xs uppercase tracking-wider inline-flex items-center gap-2">
+              <Award className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>
+                {isComp
+                  ? "School of Computer Science & IT Syllabus"
+                  : isBible
+                  ? "Bible School & Theological Ministry Syllabus"
+                  : "School of Leadership & Public Values Syllabus"}
+              </span>
             </h3>
 
             <p className="text-[10.5px] text-stone-500 max-w-xl mx-auto leading-normal select-none">
@@ -1786,8 +1881,8 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             {/* Signature 2 */}
             <div className="text-center space-y-1">
               <div className="font-serif italic text-stone-950 font-bold text-sm tracking-wide select-none min-h-[25px] flex items-baseline justify-center border-b border-stone-300 relative">
-                <span className="relative z-10 text-amber-955 opacity-90 tracking-widest text-[#111] font-semibold italic text-base">Kelvin O. Wafula</span>
-                <PenTool className="h-4 w-4 text-amber-500/30 absolute right-3 -top-2 shrink-0 pr-1 pr-1" />
+                <span className="relative z-10 text-amber-950 opacity-90 tracking-widest text-[#111] font-semibold italic text-base">Kelvin O. Wafula</span>
+                <PenTool className="h-4 w-4 text-amber-500/30 absolute right-3 -top-2 shrink-0 pr-1" />
               </div>
               <p className="text-[9px] text-stone-400 font-bold uppercase font-mono block">Chancellor & Admin</p>
             </div>
@@ -1970,10 +2065,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {([
-                { id: "all", label: "All Schools", portal: "student" },
-                { id: "leadership", label: "Leadership Academy", portal: "student" },
-                { id: "computer", label: "Computer & ICT", portal: "student" },
-                { id: "bible", label: "Bible Seminary", portal: "student" },
+                { id: "all", label: "All Academies", portal: "student" },
+                { id: "leadership", label: "Leadership Institute", portal: "student" },
+                { id: "computer", label: "Computer & Tech Academy", portal: "student" },
+                { id: "bible", label: "Bible Institute", portal: "student" },
+                { id: "professional", label: "Professional Academy", portal: "student" },
+                { id: "innovation", label: "Innovation Centre", portal: "student" },
+                { id: "publishing", label: "Publishing House", portal: "student" },
                 { id: "academics", label: "8-4-4 & CBC Academics", portal: "academics" },
               ] as const).map((sch) => {
                 const isSelected = activeSchool === sch.id;
@@ -1995,7 +2093,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     }}
                     className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                       isSelected
-                        ? "bg-[#0B254D] text-white shadow-xs"
+                        ? "bg-[#155EEF] text-white shadow-xs"
                         : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#EFF6FF] hover:text-[#155EEF]"
                     }`}
                   >
@@ -2572,51 +2670,34 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             
             {/* School selection tabs */}
             <div className="flex border-b border-slate-100 dark:border-slate-800 mb-4 text-[10.5px] font-bold text-slate-500 gap-1 overflow-x-auto scrollbar-none">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSchool("leadership");
-                  localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "leadership");
-                  setSelectedLesson(null);
-                  setShowAssessment(false);
-                  setAssessmentResult(null);
-                }}
-                className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
-                  activeSchool === "leadership" ? "text-[#155EEF] border-[#155EEF] font-black dark:text-blue-400 dark:border-blue-400" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                Leadership
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSchool("computer");
-                  localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "computer");
-                  setSelectedLesson(null);
-                  setShowAssessment(false);
-                  setAssessmentResult(null);
-                }}
-                className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
-                  activeSchool === "computer" ? "text-emerald-700 border-emerald-600 font-black dark:text-emerald-400 dark:border-emerald-400" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                Computer &amp; ICT
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSchool("bible");
-                  localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "bible");
-                  setSelectedLesson(null);
-                  setShowAssessment(false);
-                  setAssessmentResult(null);
-                }}
-                className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
-                  activeSchool === "bible" ? "text-amber-600 border-[#F5B82E] font-black dark:text-[#F5B82E] dark:border-[#F5B82E]" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                Bible School
-              </button>
+              {(
+                [
+                  { id: "leadership", label: "Leadership", activeClass: "text-[#155EEF] border-[#155EEF] dark:text-blue-400 dark:border-blue-400" },
+                  { id: "computer", label: "Computer & Tech", activeClass: "text-emerald-700 border-emerald-600 dark:text-emerald-400 dark:border-emerald-400" },
+                  { id: "bible", label: "Bible Institute", activeClass: "text-amber-600 border-[#F5B82E] dark:text-[#F5B82E] dark:border-[#F5B82E]" },
+                  { id: "professional", label: "Professional", activeClass: "text-[#155EEF] border-[#155EEF] dark:text-blue-400 dark:border-blue-400" },
+                  { id: "innovation", label: "Innovation", activeClass: "text-[#0B254D] border-[#0B254D] dark:text-blue-300 dark:border-blue-300" },
+                  { id: "publishing", label: "Publishing", activeClass: "text-[#155EEF] border-[#155EEF] dark:text-blue-400 dark:border-blue-400" },
+                  { id: "all", label: "All Academies", activeClass: "text-[#0B254D] border-[#0B254D] dark:text-blue-300 dark:border-blue-300" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveSchool(tab.id);
+                    localStorage.setItem("WAFULA_ACTIVE_SCHOOL", tab.id);
+                    setSelectedLesson(null);
+                    setShowAssessment(false);
+                    setAssessmentResult(null);
+                  }}
+                  className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
+                    activeSchool === tab.id ? `${tab.activeClass} font-black` : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={() => {
@@ -2625,25 +2706,10 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   setActivePortal("academics");
                 }}
                 className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
-                  activeSchool === "academics" ? "text-indigo-700 border-indigo-600 font-black" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
+                  activeSchool === "academics" ? "text-[#155EEF] border-[#155EEF] font-black" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
                 }`}
               >
                 8-4-4 &amp; CBC
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSchool("all");
-                  localStorage.setItem("WAFULA_ACTIVE_SCHOOL", "all");
-                  setSelectedLesson(null);
-                  setShowAssessment(false);
-                  setAssessmentResult(null);
-                }}
-                className={`pb-2.5 px-2 text-center border-b-2 transition uppercase tracking-wider cursor-pointer whitespace-nowrap ${
-                  activeSchool === "all" ? "text-[#0B254D] border-[#0B254D] font-black dark:text-blue-300 dark:border-blue-300" : "border-transparent hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                All Schools
               </button>
             </div>
 
@@ -2674,12 +2740,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               <BookCheck className={`h-4 w-4 ${activeSchool === "all" ? "text-[#0B254D] dark:text-blue-300" : activeSchool === "bible" ? "text-amber-600 dark:text-[#F5B82E]" : activeSchool === "computer" ? "text-emerald-600 dark:text-emerald-400" : "text-[#155EEF] dark:text-blue-400"}`} />
               <span>
                 {activeSchool === "all"
-                  ? "Combined Unified Syllabus (All Schools)"
+                  ? "Combined Unified Syllabus (All 6 Academies)"
                   : activeSchool === "computer"
-                  ? "Computer Science & ICT Academy"
+                  ? "Zion Computer & Technology Academy"
                   : activeSchool === "bible"
-                  ? "Bible School Theological Syllabus"
-                  : "Leadership Core Syllabus"}
+                  ? "Zion Bible Institute"
+                  : activeSchool === "professional"
+                  ? "Zion Professional Academy"
+                  : activeSchool === "innovation"
+                  ? "Zion Innovation Centre"
+                  : activeSchool === "publishing"
+                  ? "Zion Digital Publishing House"
+                  : "Zion Leadership Institute"}
               </span>
             </h3>
 
@@ -2718,11 +2790,11 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             </div>
 
             {/* Course Enrollment Portal section (Continuing & Repeat Courses) */}
-            <div className="border-t border-stone-200 dark:border-stone-850 pt-4 mt-4 space-y-3">
-              <div className="bg-stone-50 dark:bg-stone-900/55 p-3.5 rounded-2xl border border-stone-250 dark:border-stone-800">
+            <div className="border-t border-stone-200 dark:border-stone-800 pt-4 mt-4 space-y-3">
+              <div className="bg-stone-50 dark:bg-stone-900/60 p-3.5 rounded-2xl border border-stone-200 dark:border-stone-800">
                 <span className="text-[8.5px] uppercase tracking-widest font-mono font-extrabold text-stone-400 dark:text-stone-500 block mb-1">OFFICE OF THE REGISTRAR</span>
-                <h4 className="text-xs font-black text-stone-905 dark:text-stone-105 uppercase tracking-tight mb-2">Continuing & Repeat Course Enrollment</h4>
-                <p className="text-[10px] text-stone-500 dark:text-stone-400 leading-relaxed mb-3">Register officially for core, continuing, or repeat/supplementary leadership and Bible school classes with certified Zion code indices.</p>
+                <h4 className="text-xs font-black text-stone-900 dark:text-stone-100 uppercase tracking-tight mb-2">Continuing &amp; Repeat Course Enrollment</h4>
+                <p className="text-[10px] text-stone-500 dark:text-stone-400 leading-relaxed mb-3">Register officially for core, continuing, or repeat/supplementary leadership, ICT, and Bible school classes with certified Zion code indices.</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -2739,16 +2811,16 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
               {/* Student active enrollment ledger logs */}
               {enrolmentList.length > 0 && (
-                <div className="bg-white dark:bg-stone-950 p-3 shadow-xs rounded-xl border border-stone-200 dark:border-stone-850">
-                  <span className="text-[8.5px] font-mono tracking-widest text-emerald-600 dark:text-emerald-400 font-extrabold block uppercase mb-2">● Active Course Registrations ({enrolmentList.length})</span>
+                <div className="bg-white dark:bg-slate-950 p-3 shadow-xs rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[8.5px] font-mono tracking-widest text-emerald-600 dark:text-emerald-400 font-extrabold block uppercase mb-2">Active Course Registrations ({enrolmentList.length})</span>
                   <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-0.5">
                     {enrolmentList.map((enr: any) => (
-                      <div key={enr.id} className="p-2 border border-stone-150 dark:border-stone-850 bg-stone-50/50 dark:bg-stone-900/30 rounded-lg text-left text-[10px]">
-                        <div className="flex justify-between font-bold text-stone-800 dark:text-stone-200">
+                      <div key={enr.id} className="p-2 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 rounded-lg text-left text-[10px]">
+                        <div className="flex justify-between font-bold text-slate-800 dark:text-slate-200">
                           <span className="truncate max-w-[130px]">{enr.courseTopic}</span>
-                          <span className="font-mono text-stone-605 dark:text-stone-395 shrink-0">{enr.courseCode.split('/')[0]}</span>
+                          <span className="font-mono text-slate-600 dark:text-slate-400 shrink-0">{enr.courseCode.split('/')[0]}</span>
                         </div>
-                        <div className="flex justify-between items-center text-[9px] text-stone-500 dark:text-stone-400 mt-1 font-mono">
+                        <div className="flex justify-between items-center text-[9px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
                           <span>Index: {enr.admNo}</span>
                           <span className="uppercase text-emerald-600 dark:text-emerald-400 font-bold">Registered</span>
                         </div>
@@ -2757,21 +2829,122 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   </div>
                 </div>
               )}
+
+              {/* Student Self-Service Desk: Digital ID Card, Fee Statement & Support Ticket */}
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] uppercase tracking-widest font-mono font-extrabold text-[#155EEF]">
+                    Student Portal Services
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-slate-500">
+                    ID: {enrolmentList[0]?.admNo || academicCtx.students[0]?.admNo || "ZD-2026-001"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowStudentIdModal(true)}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-[#155EEF] px-2.5 py-2 text-[11px] font-bold text-[#0B254D] dark:text-white cursor-pointer transition"
+                  >
+                    Student ID Card
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFeeStatementModal(true)}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-[#155EEF] px-2.5 py-2 text-[11px] font-bold text-[#0B254D] dark:text-white cursor-pointer transition"
+                  >
+                    Fees &amp; Receipts
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSupportDesk((p) => !p)}
+                  className="w-full rounded-xl bg-[#0B254D] hover:bg-[#155EEF] text-white py-2 px-3 text-[11px] font-bold cursor-pointer transition"
+                >
+                  {showSupportDesk ? "Close Student Support Desk" : "Contact Tutor / Finance Support"}
+                </button>
+                {showSupportDesk && (
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2 text-left">
+                    <select
+                      value={supportTarget}
+                      onChange={(e) => setSupportTarget(e.target.value as any)}
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold"
+                    >
+                      <option value="Academic Tutor">Academic Tutor Desk</option>
+                      <option value="Finance Office">Finance &amp; Fee Office</option>
+                      <option value="Registrar">Registrar &amp; Admissions</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={supportSubject}
+                      onChange={(e) => setSupportSubject(e.target.value)}
+                      placeholder="Issue or inquiry subject..."
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-[11px]"
+                    />
+                    <textarea
+                      rows={2}
+                      value={supportBody}
+                      onChange={(e) => setSupportBody(e.target.value)}
+                      placeholder="Describe your academic, CAT, or fee query..."
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!supportSubject.trim() || !supportBody.trim()) {
+                          setAiNotice({ type: "err", text: "Please enter both subject and details for your support ticket." });
+                          return;
+                        }
+                        const ticket = {
+                          id: `tkt_${Date.now()}`,
+                          target: supportTarget,
+                          subject: supportSubject.trim(),
+                          body: supportBody.trim(),
+                          status: "Submitted",
+                          createdAt: new Date().toLocaleDateString(),
+                        };
+                        const next = [ticket, ...supportTickets];
+                        setSupportTickets(next);
+                        localStorage.setItem("ZION_STUDENT_SUPPORT_TICKETS", JSON.stringify(next));
+                        setSupportSubject("");
+                        setSupportBody("");
+                        setAiNotice({ type: "ok", text: `Support request sent to ${ticket.target}. Ref: ${ticket.id}` });
+                      }}
+                      className="w-full rounded-lg bg-[#155EEF] hover:bg-[#0F49C7] text-white py-1.5 text-[11px] font-bold cursor-pointer"
+                    >
+                      Submit Support Ticket
+                    </button>
+                    {supportTickets.length > 0 && (
+                      <div className="space-y-1 max-h-24 overflow-y-auto pt-1">
+                        {supportTickets.slice(0, 3).map((t) => (
+                          <div key={t.id} className="rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-2 py-1 text-[10px]">
+                            <div className="flex justify-between font-bold text-[#0B254D] dark:text-white">
+                              <span className="truncate">{t.subject}</span>
+                              <span className="text-emerald-600">{t.status}</span>
+                            </div>
+                            <span className="text-slate-400">{t.target} · {t.createdAt}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
           {/* AI Course Topic Generator (Available to Signed-In Students & Faculty) */}
-          <div className="rounded-2xl border border-stone-250 bg-gradient-to-br from-stone-50 to-white p-5 text-left space-y-4 shadow-sm transition-colors light-only">
-            <div className="flex items-center space-x-1.5 text-red-700 font-bold text-xs uppercase tracking-wider">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-[#F4F8FF] to-white dark:from-slate-900 dark:to-slate-950 p-5 text-left space-y-4 shadow-sm transition-colors">
+            <div className="flex items-center space-x-1.5 text-[#155EEF] dark:text-blue-400 font-bold text-xs uppercase tracking-wider">
               <Sparkles className="h-4 w-4" />
               <span>AI Course Generator (Gemini Hydrogen 4)</span>
             </div>
             
             {!currentUser || currentUser.role === "guest" ? (
-              <div className="p-3 bg-stone-50 border rounded-xl text-center space-y-2">
+              <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-center space-y-2">
                 <ShieldAlert className="h-5 w-5 text-[#155EEF] mx-auto" />
-                <span className="text-[10px] font-bold text-stone-700 block uppercase tracking-wide">Sign In Required</span>
-                <p className="text-[10px] text-stone-500 leading-relaxed">
+                <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 block uppercase tracking-wide">Sign In Required</span>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
                   Sign in as a student, tutor, or manager to generate custom lessons, study notes, and practice quizzes.
                 </p>
                 <button
@@ -2784,8 +2957,8 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               </div>
             ) : (
               <>
-                <p className="text-[11px] text-stone-500 leading-relaxed font-sans">
-                  Enter any leadership, computing, or theological topic. Gemini Hydrogen 4 builds full study notes and a 5-question graded assessment.
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
+                  Enter any leadership, computing, theological, or publishing topic. Gemini Hydrogen 4 builds full study notes and a 5-question graded assessment.
                 </p>
 
                 <div className="space-y-2">
@@ -2794,12 +2967,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     value={customTopic}
                     onChange={(e) => setCustomTopic(e.target.value)}
                     placeholder="e.g. serverless routing or public finance"
-                    className="w-full rounded-xl border border-stone-250 bg-white px-3.5 py-2.5 text-xs outline-none focus:ring-1 focus:ring-red-700 cursor-text text-stone-850 placeholder-stone-400"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs outline-none focus:ring-1 focus:ring-[#155EEF] cursor-text text-slate-900 dark:text-slate-100 placeholder-slate-400"
                   />
                   <button
                     onClick={handleGenerateCustom}
                     disabled={isGeneratingCustom || !customTopic.trim()}
-                    className="w-full flex items-center justify-center space-x-1 rounded-xl bg-red-700 hover:bg-red-850 py-3 text-xs font-extrabold text-white transition disabled:opacity-40 cursor-pointer shadow-xs uppercase tracking-wider"
+                    className="w-full flex items-center justify-center space-x-1 rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] py-3 text-xs font-extrabold text-white transition disabled:opacity-40 cursor-pointer shadow-xs uppercase tracking-wider"
                   >
                     {isGeneratingCustom ? (
                       <>
@@ -2824,17 +2997,17 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         <div className="lg:col-span-8 space-y-6 text-left">
           
           {/* Ask AI Teacher Solver panel */}
-          <div className="rounded-2xl border border-stone-250 bg-white p-5 shadow-xs transition-colors light-only">
-            <h3 className="font-display text-xs font-extrabold uppercase text-red-700 tracking-wider flex items-center mb-3">
-              <Sparkle className="h-4.5 w-4.5 mr-1 text-red-700 shrink-0" />
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs transition-colors">
+            <h3 className="font-display text-xs font-extrabold uppercase text-[#155EEF] dark:text-blue-400 tracking-wider flex items-center mb-3">
+              <Sparkle className="h-4 w-4 mr-1.5 text-[#155EEF] dark:text-blue-400 shrink-0" />
               <span>AI Problem Solver &amp; Classroom Tutor</span>
             </h3>
 
             {!currentUser || currentUser.role === "guest" ? (
-              <div className="p-4 bg-stone-50 border border-dashed rounded-xl text-center space-y-2">
+              <div className="p-4 bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl text-center space-y-2">
                 <ShieldAlert className="h-5 w-5 text-[#155EEF] mx-auto" />
-                <span className="text-[10.5px] font-bold text-stone-700 block uppercase">Sign In To Ask The AI Tutor</span>
-                <p className="text-[10px] text-stone-500 leading-relaxed">
+                <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 block uppercase">Sign In To Ask The AI Tutor</span>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
                   Students and faculty can ask study, theology, ICT, and leadership questions once signed in.
                 </p>
                 <button
@@ -2847,29 +3020,29 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               </div>
             ) : (
               <>
-                <p className="text-xs text-stone-500 leading-relaxed mb-4 font-sans">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-4 font-sans">
                   Solve complex coding loops, organization conflicts, biblical questions, mathematical formulations, or seek administrative guidance instantly.
                 </p>
-                <div className="flex gap-2.5">
+                <div className="flex flex-col sm:flex-row gap-2.5">
                   <input 
                     type="text"
                     placeholder="Ask AI tutor a leadership, computing, or biblical question..."
                     value={aiTeacherQuestion}
                     onChange={(e) => setAiTeacherQuestion(e.target.value)}
-                    className="flex-grow text-xs rounded-xl border border-stone-250 bg-stone-50 px-4 py-3 cursor-text text-stone-905 focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-700"
+                    className="flex-grow text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 cursor-text text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-[#155EEF]"
                   />
                   <button
                     onClick={handleAskQuestion}
                     disabled={isAskingAi || !aiTeacherQuestion.trim()}
-                    className="bg-red-700 hover:bg-red-850 text-white font-black text-xs uppercase tracking-wider rounded-xl px-4.5 shrink-0 transition cursor-pointer disabled:opacity-45 shadow-sm"
+                    className="bg-[#155EEF] hover:bg-[#0F49C7] text-white font-black text-xs uppercase tracking-wider rounded-xl px-4 py-3 shrink-0 transition cursor-pointer disabled:opacity-45 shadow-sm"
                   >
                     {isAskingAi ? "Solving..." : "Ask AI Teacher"}
                   </button>
                 </div>
 
                 {aiTeacherAnswer && (
-                  <div className="mt-4 p-4 rounded-xl bg-orange-50/40 border border-orange-200/35 text-xs text-stone-800 whitespace-pre-wrap leading-relaxed">
-                    <span className="font-bold text-orange-950 block mb-1">AI Teacher Solver:</span>
+                  <div className="mt-4 p-4 rounded-xl bg-orange-50/60 dark:bg-amber-950/20 border border-orange-200/60 dark:border-amber-800/40 text-xs text-stone-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                    <span className="font-bold text-orange-950 dark:text-amber-300 block mb-1">AI Teacher Solver:</span>
                     {aiTeacherAnswer}
                   </div>
                 )}
@@ -2886,7 +3059,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               />
             </div>
           ) : selectedLesson ? (
-            <div className="rounded-2xl border border-stone-250 dark:border-stone-805 bg-white dark:bg-stone-950 p-6 shadow-sm space-y-6 transition-colors">
+            <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 p-6 shadow-sm space-y-6 transition-colors">
               
                {/* Slogan Title banner */}
               <div className="border-b border-stone-100 dark:border-stone-900 pb-4 flex justify-between items-start gap-4">
@@ -2894,27 +3067,28 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="text-[9px] uppercase tracking-widest font-mono font-extrabold text-stone-400">LECTURE STUDY BRIEF</span>
                     {selectedLesson.courseCode && (
-                      <span className="text-[9.5px] font-mono font-black bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-350 px-2 py-0.5 rounded border border-amber-500/20">
+                      <span className="text-[9.5px] font-mono font-black bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 px-2 py-0.5 rounded border border-amber-500/20">
                         CODE: {selectedLesson.courseCode}
                       </span>
                     )}
                     {selectedLesson.courseFee !== undefined && (
-                      <span className="text-[9.5px] font-mono font-black bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-350 px-2 py-0.5 rounded border border-emerald-500/20">
+                      <span className="text-[9.5px] font-mono font-black bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/20">
                         TUITION: KES {selectedLesson.courseFee.toLocaleString()}
                       </span>
                     )}
                     {selectedLesson.duration && (
-                      <span className="text-[9.5px] font-mono font-bold bg-blue-500/10 text-blue-700 dark:bg-blue-400/15 dark:text-blue-350 px-2 py-0.5 rounded border border-blue-500/20">
+                      <span className="text-[9.5px] font-mono font-bold bg-blue-500/10 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-500/20">
                         DURATION: {selectedLesson.duration}
                       </span>
                     )}
                   </div>
-                  <h3 className="font-display text-2xl font-black text-stone-905 dark:text-stone-50">{selectedLesson.topic}</h3>
+                  <h3 className="font-display text-2xl font-black text-stone-900 dark:text-stone-50">{selectedLesson.topic}</h3>
                   <p className="text-xs font-mono font-bold text-red-700 dark:text-rose-400 uppercase tracking-widest mt-1">"{selectedLesson.slogan}"</p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setSelectedLesson(null)}
-                  className="text-[10px] font-bold text-stone-450 hover:text-stone-900 dark:hover:text-white px-2 py-1 rounded border border-stone-200 dark:border-stone-800"
+                  className="text-[10px] font-bold text-stone-500 hover:text-stone-900 dark:hover:text-white px-2.5 py-1 rounded border border-stone-200 dark:border-stone-800 cursor-pointer"
                 >
                   Close Topic
                 </button>
@@ -2943,7 +3117,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
               {/* Comprehensive Detailed Notes Presentation */}
               <div className="space-y-4">
-                <div className="text-stone-600 dark:text-stone-400 text-xs leading-relaxed italic border-l-4 border-red-700 dark:border-rose-400 pl-3.5">
+                <div className="text-stone-600 dark:text-stone-400 text-xs leading-relaxed italic border border-red-200 dark:border-rose-900/50 bg-red-50/40 dark:bg-rose-950/20 rounded-xl p-3.5">
                   {selectedLesson.intro}
                 </div>
 
@@ -2962,31 +3136,31 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                       const isBible = activeSchool === "bible";
                       const themeBtnBg = isComp 
                         ? "bg-blue-50 hover:bg-blue-100/80 text-blue-700 dark:bg-blue-950/35 dark:text-blue-300 dark:hover:bg-blue-900/40 border-blue-100 dark:border-blue-900/50" 
-                        : (isBible ? "bg-amber-50 hover:bg-amber-100/80 text-amber-700 dark:bg-amber-950/35 dark:text-amber-300 dark:hover:bg-amber-900/40 border-amber-100 dark:border-amber-900/50" : "bg-red-50 hover:bg-red-100/80 text-red-750 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-900/40 border-red-100 dark:border-red-900/50");
+                        : (isBible ? "bg-amber-50 hover:bg-amber-100/80 text-amber-700 dark:bg-amber-950/35 dark:text-amber-300 dark:hover:bg-amber-900/40 border-amber-100 dark:border-amber-900/50" : "bg-red-50 hover:bg-red-100/80 text-red-700 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-900/40 border-red-100 dark:border-red-900/50");
 
                       return (
-                        <div key={idx} className="p-4.5 rounded-xl border border-stone-150 dark:border-stone-850 bg-stone-50/50 dark:bg-stone-900/40 text-xs flex flex-col gap-3 transition hover:shadow-xs">
+                        <div key={idx} className="p-4 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/40 text-xs flex flex-col gap-3 transition hover:shadow-xs">
                           <div>
-                            <div className="font-bold text-stone-900 dark:text-stone-105 mb-1 uppercase font-mono tracking-wider flex items-center justify-between">
+                            <div className="font-bold text-stone-900 dark:text-stone-100 mb-1 uppercase font-mono tracking-wider flex items-center justify-between">
                               <span>Section {idx + 1}: {pt.split(":")[0]}</span>
                               {hasNotesForThisSec && (
-                                <span className="text-[9px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 uppercase tracking-widest animate-pulse">
+                                <span className="text-[9px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 uppercase tracking-widest">
                                   Notes Compiled
                                 </span>
                               )}
                             </div>
-                            <p className="text-stone-700 dark:text-stone-305 leading-relaxed text-justify">
+                            <p className="text-stone-700 dark:text-stone-300 leading-relaxed text-justify">
                               {pt.split(":").slice(1).join(":") || pt}
                             </p>
                           </div>
 
                           {/* Interactive Notes Interface */}
-                          <div className="border-t border-stone-200/65 dark:border-stone-800/80 pt-3 mt-1 space-y-3">
+                          <div className="border-t border-stone-200/70 dark:border-stone-800/80 pt-3 mt-1 space-y-3">
                             {hasNotesForThisSec ? (
                               <div className="space-y-2.5">
                                 <div className="flex items-center justify-between">
                                   <span className="font-mono text-[9px] uppercase font-black text-stone-400 tracking-wider flex items-center">
-                                    <Sparkles className="h-3 w-3 mr-1 text-amber-500 animate-bounce" />
+                                    <Sparkles className="h-3 w-3 mr-1 text-amber-500" />
                                     <span>Detailed Section Study-Guide</span>
                                   </span>
                                   <button
@@ -2998,18 +3172,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                         return next;
                                       });
                                     }}
-                                    className="text-[10px] font-bold text-stone-450 hover:text-red-600 uppercase tracking-tight cursor-pointer transition font-mono"
+                                    className="text-[10px] font-bold text-stone-500 hover:text-red-600 uppercase tracking-tight cursor-pointer transition font-mono"
                                   >
                                     Collapse notes [x]
                                   </button>
                                 </div>
-                                <div className="p-4 bg-white dark:bg-stone-950 rounded-xl border border-stone-150 dark:border-stone-850 space-y-2 selection:bg-red-200 dark:selection:bg-red-800 leading-relaxed font-sans text-stone-700 dark:text-stone-300 text-left border-l-4 border-l-emerald-505 max-h-[300px] overflow-y-auto shadow-xs text-justify">
+                                <div className="p-4 bg-white dark:bg-stone-950 rounded-xl border border-emerald-200 dark:border-emerald-900/60 space-y-2 selection:bg-red-200 dark:selection:bg-red-800 leading-relaxed font-sans text-stone-700 dark:text-stone-300 text-left max-h-[300px] overflow-y-auto shadow-xs text-justify">
                                   {parseMarkdownToReact(generatedSectionNotes[sectionKey])}
                                 </div>
                               </div>
                             ) : isGeneratingThisSec ? (
-                              <div className="flex items-center justify-center space-x-2 py-3.5 bg-stone-100/50 dark:bg-stone-950/30 rounded-xl border border-stone-200/40 dark:border-stone-850/40">
-                                <RefreshCw className={`h-4.5 w-4.5 animate-spin ${isComp ? "text-blue-500" : (isBible ? "text-amber-500" : "text-red-700")}`} />
+                              <div className="flex items-center justify-center space-x-2 py-3.5 bg-stone-100/50 dark:bg-stone-950/30 rounded-xl border border-stone-200/40 dark:border-stone-800/40">
+                                <RefreshCw className={`h-4 w-4 animate-spin ${isComp ? "text-blue-500" : (isBible ? "text-amber-500" : "text-red-700")}`} />
                                 <span className="font-mono font-bold text-[10.5px] text-stone-500 uppercase tracking-widest">
                                   AI Academic Compiler formulating lecture notes...
                                 </span>
@@ -3021,7 +3195,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                   onClick={() => handleGenerateSectionNotes(pt, idx)}
                                   className={`flex items-center space-x-1.5 rounded-lg border px-3 py-1.5 text-[10.5px] font-bold tracking-wide uppercase transition cursor-pointer ${themeBtnBg}`}
                                 >
-                                  <BookOpen className="h-3 w-3.5" />
+                                  <BookOpen className="h-3.5 w-3.5" />
                                   <span>Compile Exhaustive Section Notes</span>
                                 </button>
                               </div>
@@ -3037,14 +3211,14 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 <div className="border-t border-stone-200 dark:border-stone-800 pt-5 mt-6 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-stone-50 dark:bg-stone-900/60 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 mt-2">
                     <div className="space-y-1 text-left">
-                      <h4 className="font-bold text-stone-900 dark:text-stone-105 text-sm">Draft Comprehensive Course Study Notes</h4>
+                      <h4 className="font-bold text-stone-900 dark:text-stone-100 text-sm">Draft Comprehensive Course Study Notes</h4>
                       <p className="text-stone-500 dark:text-stone-400 text-[11px]">Generate high-fidelity exhaustive academic lecture volumes based on this topic's guidelines using our advanced AI scholar.</p>
                     </div>
                     <button
                       type="button"
                       disabled={isGeneratingNotes}
                       onClick={handleGenerateDetailedNotes}
-                      className="flex items-center justify-center space-x-1.5 shrink-0 rounded-xl bg-red-750 text-white font-bold py-2.5 px-4 text-xs hover:bg-stone-900 dark:hover:bg-stone-800 transition shadow-sm cursor-pointer disabled:opacity-50"
+                      className="flex items-center justify-center space-x-1.5 shrink-0 rounded-xl bg-red-700 text-white font-bold py-2.5 px-4 text-xs hover:bg-stone-900 dark:hover:bg-stone-800 transition shadow-sm cursor-pointer disabled:opacity-50"
                     >
                       {isGeneratingNotes ? (
                         <>
@@ -3062,9 +3236,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
                   {detailedStudyNotes && (
                     <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-6 shadow-xs animate-in fade-in duration-200 text-left text-xs max-h-[500px] overflow-y-auto font-sans leading-relaxed">
-                      <div className="flex justify-between items-center border-b border-stone-150 dark:border-stone-850 pb-3 mb-4">
+                      <div className="flex justify-between items-center border-b border-stone-200 dark:border-stone-800 pb-3 mb-4">
                         <span className="font-mono text-[10px] uppercase text-emerald-600 font-bold tracking-widest flex items-center">
-                          <span className="h-2 w-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
+                          <span className="h-2 w-2 rounded-full bg-emerald-500 mr-1.5" />
                           Grounded Scholar Release
                         </span>
                         <button
@@ -3112,7 +3286,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                         </>
                       ) : (
                         <>
-                          <Sparkles className="h-3 w-3 animate-pulse" />
+                          <Sparkles className="h-3 w-3" />
                           <span>Generate 10-Question Master AI Exam</span>
                         </>
                       )}
@@ -3123,17 +3297,29 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 <div className="rounded-2xl border border-red-200/40 dark:border-stone-800 bg-red-50/15 dark:bg-stone-900/20 p-5 space-y-6">
                   
                   {/* Exam Heading */}
-                  <div className="flex justify-between items-center border-b border-stone-200 dark:border-stone-800 pb-3">
-                    <div className="flex items-center space-x-1.5 text-red-750 dark:text-rose-400">
+                  <div className="flex flex-wrap justify-between items-center gap-2 border-b border-stone-200 dark:border-stone-800 pb-3">
+                    <div className="flex items-center space-x-1.5 text-red-700 dark:text-rose-400">
                       <GraduationCap className="h-5 w-5 shrink-0" />
                       <span className="font-display font-black text-xs uppercase tracking-wider">Campus Exam Desk: {selectedLesson.topic}</span>
                     </div>
-                    <button 
-                      onClick={() => setShowAssessment(false)}
-                      className="text-stone-400 hover:text-stone-700 text-xs font-bold"
-                    >
-                      Exit Exam
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {examSecondsLeft !== null && assessmentResult === null && (
+                        <span className={`inline-flex items-center gap-1 font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
+                          examSecondsLeft < 120
+                            ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-300 dark:border-red-800"
+                            : "bg-stone-100 text-stone-700 border-stone-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
+                        }`}>
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>{String(Math.floor(examSecondsLeft / 60)).padStart(2, "0")}:{String(examSecondsLeft % 60).padStart(2, "0")}</span>
+                        </span>
+                      )}
+                      <button 
+                        onClick={() => setShowAssessment(false)}
+                        className="text-stone-500 hover:text-stone-800 dark:text-slate-400 dark:hover:text-white text-xs font-bold cursor-pointer"
+                      >
+                        Exit Exam
+                      </button>
+                    </div>
                   </div>
 
                   {/* Scrolling Exam Questions Sheet */}
@@ -3152,8 +3338,8 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                               onClick={() => setStudentAnswers(prev => ({ ...prev, [qIdx]: oIdx }))}
                               className={`flex w-full items-center space-x-2.5 rounded-xl p-3.5 text-left border transition cursor-pointer ${
                                 studentAnswers[qIdx] === oIdx
-                                  ? "border-red-650 bg-red-50 dark:bg-red-950/20 text-red-950 dark:text-red-350 font-bold"
-                                  : "border-stone-200 dark:border-stone-850 bg-stone-50 dark:bg-stone-900/60 hover:bg-stone-100 dark:hover:bg-stone-900 text-stone-750 dark:text-stone-300"
+                                  ? "border-red-600 bg-red-50 dark:bg-red-950/20 text-red-950 dark:text-red-300 font-bold"
+                                  : "border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 hover:bg-stone-100 dark:hover:bg-stone-900 text-stone-700 dark:text-stone-300"
                               }`}
                             >
                               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800 text-[10px] font-mono font-bold text-neutral-800 dark:text-neutral-300">
@@ -3188,22 +3374,32 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   {/* Exam submission results */}
                   {assessmentResult ? (
                     <div className="space-y-4">
-                      <div className={`rounded-2xl p-5 border-l-4 ${
+                      <div className={`rounded-2xl p-5 border ${
                         assessmentResult.passed
-                          ? "bg-green-50 dark:bg-green-950/20 text-green-800 dark:text-green-300 border-green-600"
-                          : "bg-red-55 dark:bg-red-950/20 text-red-800 dark:text-red-300 border-red-600"
+                          ? "bg-green-50 dark:bg-green-950/20 text-green-800 dark:text-green-300 border-green-300 dark:border-green-800"
+                          : "bg-red-50 dark:bg-red-950/20 text-red-800 dark:text-red-300 border-red-300 dark:border-red-800"
                       }`}>
-                        <span className="font-black block text-sm uppercase mb-1.5Tracking-wide">
-                          {assessmentResult.passed ? "🏆 TEST MARKS GRADING: PASS / FELLOW" : "❌ MANDATE RE-STUDY: NOT SATISFIED"}
+                        <span className="font-black inline-flex items-center gap-1.5 text-sm uppercase mb-1.5 tracking-wide">
+                          {assessmentResult.passed ? (
+                            <>
+                              <Award className="h-4 w-4 text-amber-600 shrink-0" />
+                              <span>TEST MARKS GRADING: PASS / FELLOW</span>
+                            </>
+                          ) : (
+                            <>
+                              <ShieldAlert className="h-4 w-4 text-red-600 shrink-0" />
+                              <span>MANDATE RE-STUDY: NOT SATISFIED</span>
+                            </>
+                          )}
                         </span>
                         <p className="text-xs leading-relaxed font-sans">{assessmentResult.gradedFeedbackString}</p>
                         
                         {assessmentResult.passed && certStatus !== "approved" && (
-                          <div className="mt-4 pt-3.5 border-t border-green-250/20">
+                          <div className="mt-4 pt-3.5 border-t border-green-200/40">
                             <p className="text-[11px] mb-2 leading-relaxed">Your Fellow Credits have been securely backed up inside your student ledger. Request your full physical Certificate by processing the filing fee.</p>
                             <button
                               onClick={() => setShowPaymentModal(true)}
-                              className="bg-stone-900 hover:bg-stone-955 text-white dark:bg-stone-800 dark:hover:bg-stone-750 font-bold text-xs px-4.5 py-2.5 rounded-xl cursor-pointer"
+                              className="bg-stone-900 hover:bg-stone-950 text-white dark:bg-stone-800 dark:hover:bg-stone-700 font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer"
                             >
                               Authorize Filing Fee (KES {certificateFee})
                             </button>
@@ -3211,13 +3407,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                         )}
 
                         {assessmentResult.passed && certStatus === "approved" && (
-                          <div className="mt-4 pt-3.5 border-t border-green-250/20">
-                            <p className="text-[11px] mb-2 font-semibold">Your Certificate of Academic Diploma has been signed by the Chancellor!</p>
+                          <div className="mt-4 pt-3.5 border-t border-green-200/40">
+                            <p className="text-[11px] mb-2 font-semibold">Your Certificate of Academic Diploma has been signed by the Chancellor.</p>
                             <button
                               onClick={() => setShowCertificateView(true)}
-                              className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-4.5 py-2.5 rounded-xl cursor-pointer"
+                              className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer"
                             >
-                              Open & Print Certificate
+                              Open &amp; Print Certificate
                             </button>
                           </div>
                         )}
@@ -3235,7 +3431,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                         </button>
                         <button
                           onClick={() => setShowAssessment(false)}
-                          className="text-xs font-bold text-stone-450 hover:text-stone-600"
+                          className="text-xs font-bold text-stone-500 hover:text-stone-700 cursor-pointer"
                         >
                           Close Exam Panel
                         </button>
@@ -3245,7 +3441,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     <button
                       onClick={handleSubmitAssessment}
                       disabled={Object.keys(studentAnswers).length < selectedLesson.selfAssessment.length}
-                      className="w-full bg-red-750 hover:bg-red-850 dark:bg-rose-600 dark:hover:bg-rose-700 text-white py-3.5 rounded-xl font-bold uppercase text-xs tracking-wider transition cursor-pointer disabled:opacity-45"
+                      className="w-full bg-red-700 hover:bg-red-800 dark:bg-rose-600 dark:hover:bg-rose-700 text-white py-3.5 rounded-xl font-bold uppercase text-xs tracking-wider transition cursor-pointer disabled:opacity-45"
                     >
                       {Object.keys(studentAnswers).length < selectedLesson.selfAssessment.length 
                         ? `Answer All Questions First (${Object.keys(studentAnswers).length}/${selectedLesson.selfAssessment.length})`
@@ -3259,15 +3455,15 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
             </div>
           ) : (
-            <div className="rounded-3xl border-2 border-dashed border-stone-250 dark:border-stone-800 bg-white dark:bg-stone-950 p-12 text-center flex flex-col items-center justify-center space-y-4 transition-colors">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-rose-400">
-                <GraduationCap className="h-7 w-7 animate-bounce" />
+            <div className="rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-12 text-center flex flex-col items-center justify-center space-y-4 transition-colors">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EFF6FF] dark:bg-blue-950/40 text-[#155EEF] dark:text-blue-400">
+                <GraduationCap className="h-7 w-7" />
               </div>
               <div>
-                <h3 className="font-display text-base font-black text-stone-905 dark:text-stone-100 uppercase tracking-wider">
+                <h3 className="font-display text-base font-black text-stone-900 dark:text-stone-100 uppercase tracking-wider">
                   Select Study Topic or Concept
                 </h3>
-                <p className="text-xs text-stone-500 dark:text-stone-401 mt-2.5 max-w-sm mx-auto leading-relaxed">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-2.5 max-w-sm mx-auto leading-relaxed">
                   Welcome to the admitted cohorts! Click any prebuilt syllabus topic on the left sidebar, or use our customized AI Course Generator to compose notes and evaluations for any custom topic.
                 </p>
               </div>
@@ -3276,17 +3472,17 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
           {/* Dynamic Certificate Progress Banner */}
           {certStatus !== "none" && (
-            <div className={`rounded-3xl border p-6 text-left space-y-4 animate-in fade-in-25 duration-300 ${
+            <div className={`rounded-3xl border p-6 text-left space-y-4 animate-in fade-in duration-300 ${
               certStatus === "approved" 
                 ? "border-green-200 bg-green-50/40 dark:bg-green-950/15" 
                 : "border-amber-200 bg-amber-50/40 dark:bg-amber-950/10"
             }`}>
               <div className="flex items-center space-x-2">
-                <GraduationCap className={`h-6 w-6 shrink-0 ${certStatus === "approved" ? "text-green-700 dark:text-green-400" : "text-amber-600 animate-pulse"}`} />
+                <GraduationCap className={`h-6 w-6 shrink-0 ${certStatus === "approved" ? "text-green-700 dark:text-green-400" : "text-amber-600"}`} />
                 <h3 className={`font-display font-black text-base uppercase ${
-                  certStatus === "approved" ? "text-green-900 dark:text-green-350" : "text-amber-800 dark:text-amber-300"
+                  certStatus === "approved" ? "text-green-900 dark:text-green-300" : "text-amber-800 dark:text-amber-300"
                 }`}>
-                  {certStatus === "approved" ? "Accredited Graduate Diploma confimed" : "Diploma Status: Pending Chancellor Review"}
+                  {certStatus === "approved" ? "Accredited Graduate Diploma Confirmed" : "Diploma Status: Pending Chancellor Review"}
                 </h3>
               </div>
               <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed font-sans">
@@ -3297,19 +3493,20 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               </p>
               <div className="border border-stone-200/40 dark:border-stone-800 p-4 bg-white dark:bg-stone-950 rounded-xl flex flex-col sm:flex-row gap-3 items-center justify-between text-xs">
                 <div>
-                  <span className="font-bold text-stone-700 dark:text-stone-250 block uppercase">Status: {certStatus}</span>
-                  <span className="font-mono text-[10px] text-stone-405">Academic ID: CERT-${(currentUser?.name || "SCHOLAR").substring(0, 3).toUpperCase()}-94A3B8</span>
+                  <span className="font-bold text-stone-700 dark:text-stone-200 block uppercase">Status: {certStatus}</span>
+                  <span className="font-mono text-[10px] text-stone-500">Academic ID: CERT-{(currentUser?.name || "SCHOLAR").substring(0, 3).toUpperCase()}-94A3B8</span>
                 </div>
                 {certStatus === "approved" ? (
                   <button 
                     onClick={() => setShowCertificateView(true)}
-                    className="bg-green-700 hover:bg-green-850 text-white font-bold font-mono text-[10px] px-4.5 py-2.5 rounded-lg uppercase cursor-pointer transition shadow-sm"
+                    className="bg-green-700 hover:bg-green-800 text-white font-bold font-mono text-[10px] px-4 py-2.5 rounded-lg uppercase cursor-pointer transition shadow-sm"
                   >
-                    Open & Print Diploma Certificate
+                    Open &amp; Print Diploma Certificate
                   </button>
                 ) : (
-                  <div className="bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-mono text-[9px] font-bold px-3 py-1.5 rounded-lg border border-amber-200/40 uppercase tracking-widest">
-                    ⏳ Processing Signatures
+                  <div className="inline-flex items-center gap-1.5 bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-mono text-[9px] font-bold px-3 py-1.5 rounded-lg border border-amber-200/40 uppercase tracking-widest">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>Processing Signatures</span>
                   </div>
                 )}
               </div>
@@ -3324,20 +3521,20 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       {/* --- TEACHER FACULTY PORTAL --- */}
       {activePortal === "teacher" && (
         <div className="space-y-6 text-left my-4">
-          <div className="border border-stone-250 dark:border-stone-800 bg-white dark:bg-stone-950 p-6 rounded-2xl text-left space-y-6">
-            <div className="flex justify-between items-center border-b pb-4">
+          <div className="border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 p-6 rounded-2xl text-left space-y-6">
+            <div className="flex flex-wrap justify-between items-center gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
               <div>
                 <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">ACADEMIC SUPERIOR WORKSPACE</span>
-                <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white-80 shadow-2xs">Assigned Head: {headTeacher}</h3>
+                <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Assigned Head: {headTeacher}</h3>
               </div>
-              <span className="bg-red-50 text-red-700 dark:bg-red-955 dark:text-red-300 border border-red-200 dark:border-red-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase">ACTIVE FACULTY PORTAL</span>
+              <span className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300 border border-red-200 dark:border-red-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase">ACTIVE FACULTY PORTAL</span>
             </div>
 
             {!isLibraryPaid ? (
-              <div className="p-6 bg-red-50/50 dark:bg-red-950/20 rounded-2xl border border-red-200 dark:border-red-800 text-center space-y-3 font-sans">
-                <BookOpen className="h-8 w-8 text-amber-600 mx-auto animate-bounce shrink-0" />
-                <h4 className="font-extrabold text-[#7c2d12] dark:text-stone-100 uppercase text-xs">Library Matriculation Registration Pending</h4>
-                <p className="text-[11px] text-stone-500 max-w-sm mx-auto leading-relaxed">
+              <div className="p-6 bg-[#F4F8FF] dark:bg-slate-900 rounded-2xl border border-blue-200 dark:border-slate-700 text-center space-y-3 font-sans">
+                <BookOpen className="h-8 w-8 text-[#155EEF] mx-auto shrink-0" />
+                <h4 className="font-extrabold text-[#0B254D] dark:text-slate-100 uppercase text-xs">Library Matriculation Registration Pending</h4>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 max-w-sm mx-auto leading-relaxed">
                   Zion Academic Code requires that teachers, tutors, and curriculum builders must have completed the standard library enrollment registration of <strong>KES 250</strong> preceding admission into the faculty portal.
                 </p>
                 <button 
@@ -3349,19 +3546,22 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               </div>
             ) : (
               <div className="space-y-6">
-                  <div className="grid md:grid-cols-11 gap-6 bg-[#fcfcfa] dark:bg-stone-900/10 p-5 rounded-2xl border border-stone-200 dark:border-stone-850">
+                  <div className="grid md:grid-cols-11 gap-6 bg-[#fcfcfa] dark:bg-stone-900/30 p-5 rounded-2xl border border-stone-200 dark:border-stone-800">
                       <div className="md:col-span-7 space-y-4 text-left">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b pb-2.5 gap-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-stone-200 dark:border-stone-800 pb-2.5 gap-2">
                           <div>
-                            <h4 className="font-extrabold text-xs text-stone-900 dark:text-stone-100 uppercase tracking-wide">✍️ Syllabus Workshop & Exam Compiler</h4>
-                            <p className="text-[10px] text-stone-500">Employed tutors and faculty deans author courses, customize notes, and formulate test questions.</p>
+                            <h4 className="font-extrabold text-xs text-stone-900 dark:text-stone-100 uppercase tracking-wide flex items-center gap-1.5">
+                              <PenTool className="h-3.5 w-3.5 text-red-700 dark:text-rose-400" />
+                              <span>Syllabus Workshop &amp; Exam Compiler</span>
+                            </h4>
+                            <p className="text-[10px] text-stone-500 dark:text-stone-400">Employed tutors and faculty deans author courses, customize notes, and formulate test questions.</p>
                           </div>
                           <span className="text-[9px] font-mono font-bold bg-amber-50 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300 px-2 py-1 rounded shrink-0">ROLE: FACULTY COVENANT OVERSEER</span>
                         </div>
 
                         {/* MODE / SYLLABUS SELECTOR DROPDOWN */}
-                        <div className="space-y-1.5 p-3.5 bg-white dark:bg-stone-950 rounded-xl border border-stone-150 dark:border-stone-850">
-                          <label className="block text-[9.5px] font-mono uppercase font-bold text-stone-500">Select Syllabus Module to Edit/Update:</label>
+                        <div className="space-y-1.5 p-3.5 bg-white dark:bg-stone-950 rounded-xl border border-stone-200 dark:border-stone-800">
+                          <label className="block text-[9.5px] font-mono uppercase font-bold text-stone-500 dark:text-stone-400">Select Syllabus Module to Edit/Update:</label>
                           <select
                             value={teacherSelectedLessonId}
                             onChange={(e) => {
@@ -3369,12 +3569,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                               setTeacherSelectedLessonId(v);
                               handleSelectLessonToUpdate(v);
                             }}
-                            className="w-full bg-stone-50 text-stone-900 dark:bg-stone-900 dark:text-stone-100 border px-3 py-2 rounded-lg text-xs font-bold leading-relaxed focus:bg-white"
+                            className="w-full bg-stone-50 text-stone-900 dark:bg-stone-900 dark:text-stone-100 border border-stone-200 dark:border-stone-700 px-3 py-2 rounded-lg text-xs font-bold leading-relaxed focus:bg-white dark:focus:bg-stone-900"
                           >
-                            <option value="">➕ [CREATE BRAND NEW COURSE LECTURE MODULE]</option>
+                            <option value="">+ [CREATE BRAND NEW COURSE LECTURE MODULE]</option>
                             {activeLessonsList.map(item => (
                               <option key={item.id} value={item.id}>
-                                📝 {item.topic} ({item.courseCode || (item as any).category?.toUpperCase()})
+                                {item.topic} ({item.courseCode || (item as any).category?.toUpperCase()})
                               </option>
                             ))}
                           </select>
@@ -3390,7 +3590,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                  value={teacherLessonTopic}
                                  onChange={(e) => setTeacherLessonTopic(e.target.value)}
                                  placeholder="e.g. History of the Early Church" 
-                                 className="w-full bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 border px-3 py-2 rounded-lg placeholder-stone-400" 
+                                 className="w-full bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 border border-stone-200 dark:border-stone-700 px-3 py-2 rounded-lg placeholder-stone-400" 
                                  required 
                                />
                              </div>
@@ -3401,21 +3601,25 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                  value={teacherLessonSlogan}
                                  onChange={(e) => setTeacherLessonSlogan(e.target.value)}
                                  placeholder="e.g. Analyzing theological shifts in the first century" 
-                                 className="w-full bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 border px-3 py-2 rounded-lg placeholder-stone-400" 
+                                 className="w-full bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 border border-stone-200 dark:border-stone-700 px-3 py-2 rounded-lg placeholder-stone-400" 
                                />
                              </div>
                            </div>
 
                            <div className="grid sm:grid-cols-2 gap-3">
                              <div className="space-y-1">
-                               <label className="block text-[9.5px] uppercase font-bold text-stone-500 dark:text-stone-400">Curriculum Academy Track Track:</label>
+                               <label className="block text-[9.5px] uppercase font-bold text-stone-500 dark:text-stone-400">Curriculum Academy Track:</label>
                                <select 
                                  value={teacherLessonTrack}
                                  onChange={(e) => setTeacherLessonTrack(e.target.value as any)}
-                                 className="w-full bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 border px-3 py-2 rounded-lg font-bold"
+                                 className="w-full bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-lg font-bold"
                                >
-                                  <option value="leadership">Strategic Leadership School</option>
-                                  <option value="bible">Bible School Track</option>
+                                  <option value="leadership">Zion Leadership Institute</option>
+                                  <option value="computer">Zion Computer &amp; Tech Academy</option>
+                                  <option value="bible">Zion Bible Institute</option>
+                                  <option value="professional">Zion Professional Academy</option>
+                                  <option value="innovation">Zion Innovation Centre</option>
+                                  <option value="publishing">Zion Digital Publishing House</option>
                                </select>
                              </div>
                              <div className="space-y-1 flex flex-col justify-end">
@@ -3424,16 +3628,16 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                  type="button"
                                  onClick={handleCompileAILessonQuestions}
                                  disabled={isCompilingAILesson || !teacherLessonTopic.trim() || !teacherLessonNotes.trim()}
-                                 className="w-full text-center bg-stone-900 hover:bg-stone-950 text-white font-extrabold text-[11px] py-2 px-3.5 rounded-xl transition cursor-pointer flex items-center justify-center space-x-1.5 disabled:opacity-40 border border-stone-800 dark:border-stone-700"
+                                 className="w-full text-center bg-[#0B254D] hover:bg-[#155EEF] text-white font-extrabold text-[11px] py-2 px-3.5 rounded-xl transition cursor-pointer flex items-center justify-center space-x-1.5 disabled:opacity-40 border border-[#0B254D]"
                                >
                                  {isCompilingAILesson ? (
                                    <>
-                                     <RefreshCw className="h-3.5 w-3.5 animate-spin text-yellow-500" />
+                                     <RefreshCw className="h-3.5 w-3.5 animate-spin text-amber-400" />
                                      <span>Syncing with AI Model...</span>
                                    </>
                                  ) : (
                                    <>
-                                     <Sparkles className="h-3.5 w-3.5 text-yellow-500 animate-pulse" />
+                                     <Sparkles className="h-3.5 w-3.5 text-amber-400" />
                                      <span>Compile MCQ Questions with AI</span>
                                    </>
                                  )}
@@ -3447,24 +3651,27 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                rows={7} 
                                value={teacherLessonNotes}
                                onChange={(e) => setTeacherLessonNotes(e.target.value)}
-                               placeholder="Paste/write raw lecture text. Students will study this without any changes or omissions. Separate paragraphs with double-spaces." 
-                               className="w-full bg-white dark:bg-stone-900 text-stone-905 dark:text-stone-100 border px-3 py-2.5 rounded-lg text-xs leading-relaxed font-sans cursor-text focus:outline-none focus:border-red-850"
+                               placeholder="Paste or write raw lecture text. Students will study this without omissions. Separate paragraphs with double line breaks." 
+                               className="w-full bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 border border-stone-200 dark:border-stone-700 px-3 py-2.5 rounded-lg text-xs leading-relaxed font-sans cursor-text focus:outline-none focus:border-red-700"
                                required
                              />
                            </div>
 
                            {/* Generated AI questions preview */}
                            {teacherCustomQuestions.length > 0 && (
-                             <div className="p-4 bg-emerald-50/40 dark:bg-emerald-950/10 rounded-xl border border-emerald-100 dark:border-emerald-800 space-y-2 text-left">
-                               <span className="text-[10px] font-mono text-emerald-850 dark:text-emerald-400 font-extrabold block uppercase tracking-wider">✓ PROCESSED AI QUESTIONS PREVIEW ({teacherCustomQuestions.length})</span>
+                             <div className="p-4 bg-emerald-50/40 dark:bg-emerald-950/10 rounded-xl border border-emerald-200 dark:border-emerald-800 space-y-2 text-left">
+                               <span className="text-[10px] font-mono text-emerald-800 dark:text-emerald-400 font-extrabold inline-flex items-center gap-1.5 uppercase tracking-wider">
+                                 <CheckCircle2 className="h-3.5 w-3.5" />
+                                 <span>PROCESSED AI QUESTIONS PREVIEW ({teacherCustomQuestions.length})</span>
+                               </span>
                                <div className="space-y-2 text-[10.5px]">
                                  {teacherCustomQuestions.map((q, qIndex) => (
-                                   <div key={qIndex} className="p-2 border border-stone-150 dark:border-stone-850 rounded bg-white dark:bg-stone-950">
-                                     <div className="font-bold text-stone-850 dark:text-stone-200">Q{qIndex+1}: {q.question}</div>
+                                   <div key={qIndex} className="p-2 border border-stone-200 dark:border-stone-800 rounded bg-white dark:bg-stone-950">
+                                     <div className="font-bold text-stone-800 dark:text-stone-200">Q{qIndex+1}: {q.question}</div>
                                      <div className="grid grid-cols-2 gap-1.5 mt-1.5 text-[9.5px] text-stone-500 font-mono">
                                        {q.options?.map((opt: string, optIdx: number) => (
-                                         <div key={optIdx} className={optIdx === teacherDraftAnswerKeys[qIndex]?.correctIndex ? "text-emerald-650 font-bold font-sans" : ""}>
-                                           {optIdx}. {opt} {optIdx === teacherDraftAnswerKeys[qIndex]?.correctIndex && "✓"}
+                                         <div key={optIdx} className={optIdx === teacherDraftAnswerKeys[qIndex]?.correctIndex ? "text-emerald-600 dark:text-emerald-400 font-bold font-sans" : ""}>
+                                           {optIdx}. {opt} {optIdx === teacherDraftAnswerKeys[qIndex]?.correctIndex ? "(Correct)" : ""}
                                          </div>
                                        ))}
                                      </div>
@@ -3477,18 +3684,31 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                            <button 
                              type="button"
                              onClick={handlePublishOrUpdateSyllabus}
-                             className="w-full bg-red-800 hover:bg-red-850 text-white font-extrabold py-3 px-4 rounded-xl transition cursor-pointer text-xs uppercase tracking-wide"
+                             className="w-full bg-red-700 hover:bg-red-800 text-white font-extrabold py-3 px-4 rounded-xl transition cursor-pointer text-xs uppercase tracking-wide inline-flex items-center justify-center gap-2"
                            >
-                              {teacherSelectedMode === "update" ? "🔄 Publish & Propagate Syllabus Updates" : "✨ Process & Publish Syllabus Lesson"}
+                              {teacherSelectedMode === "update" ? (
+                                <>
+                                  <RefreshCw className="h-3.5 w-3.5" />
+                                  <span>Publish &amp; Propagate Syllabus Updates</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Sparkles className="h-3.5 w-3.5" />
+                                  <span>Process &amp; Publish Syllabus Lesson</span>
+                                </>
+                              )}
                            </button>
                         </div>
                       </div>
 
                       <div className="md:col-span-4 space-y-3 text-left font-sans">
-                        <h4 className="font-extrabold text-xs text-stone-900 dark:text-stone-100 uppercase tracking-wide">💼 Faculty & Employee Registry</h4>
-                        <p className="text-[11px] text-stone-550">View commissioned instructors and monthly salaries assigned by the Manager Admin.</p>
+                        <h4 className="font-extrabold text-xs text-stone-900 dark:text-stone-100 uppercase tracking-wide inline-flex items-center gap-1.5">
+                          <Briefcase className="h-3.5 w-3.5 text-stone-600 dark:text-stone-300" />
+                          <span>Faculty &amp; Employee Registry</span>
+                        </h4>
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400">View commissioned instructors and monthly salaries assigned by the Manager Admin.</p>
                         
-                        <div className="space-y-2 border rounded-xl p-3 max-h-[290px] overflow-y-auto bg-white dark:bg-stone-950">
+                        <div className="space-y-2 border border-stone-200 dark:border-stone-800 rounded-xl p-3 max-h-[290px] overflow-y-auto bg-white dark:bg-stone-950">
                            {(() => {
                               const workers = JSON.parse(localStorage.getItem("ZION_WORKERS") || "[]");
                               const defaultWorkers = [
@@ -3499,12 +3719,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                               ];
                               const list = workers.length === 0 ? defaultWorkers : workers;
                               return list.map((tc: any) => (
-                                 <div key={tc.id} className="p-2.5 border-b last:border-0 border-stone-100 dark:border-stone-850 flex justify-between items-center text-[11px] font-sans">
+                                 <div key={tc.id} className="p-2.5 border-b last:border-0 border-stone-100 dark:border-stone-800 flex justify-between items-center text-[11px] font-sans">
                                     <div>
-                                       <span className="font-bold text-stone-808 dark:text-stone-200 block">{tc.name}</span>
-                                       <span className="text-[9.5px] text-stone-500 uppercase tracking-wider block">{tc.school} • {tc.role}</span>
+                                       <span className="font-bold text-stone-800 dark:text-stone-200 block">{tc.name}</span>
+                                       <span className="text-[9.5px] text-stone-500 dark:text-stone-400 uppercase tracking-wider block">{tc.school} • {tc.role}</span>
                                     </div>
-                                    <span className="text-[10px] font-mono font-bold bg-green-50 text-green-700 px-2 py-0.5 rounded">KES {tc.salary.toLocaleString()}</span>
+                                    <span className="text-[10px] font-mono font-bold bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300 px-2 py-0.5 rounded">KES {tc.salary.toLocaleString()}</span>
                                  </div>
                               ));
                            })()}
@@ -3520,19 +3740,19 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       {/* --- FINANCIAL PORTAL --- */}
       {activePortal === "financial" && (
         <div className="space-y-6 text-left my-4">
-          <div className="border border-stone-250 dark:border-stone-800 bg-white dark:bg-stone-950 p-6 rounded-2xl text-left space-y-6">
-            <div className="flex justify-between items-center border-b pb-4">
+          <div className="border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 p-6 rounded-2xl text-left space-y-6">
+            <div className="flex flex-wrap justify-between items-center gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
               <div>
-                <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">DEPARTMENT OF STUDENT ACCOUNTS & TREASURY</span>
+                <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">DEPARTMENT OF STUDENT ACCOUNTS &amp; TREASURY</span>
                 <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Assigned Head: {headFinance}</h3>
               </div>
-              <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase">ACTIVE FINANCIAL PORTAL</span>
+              <span className="bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase">ACTIVE FINANCIAL PORTAL</span>
             </div>
 
             <div className="grid sm:grid-cols-3 gap-4 font-sans">
-              <div className="bg-stone-50 dark:bg-stone-900/60 p-4 rounded-xl border border-stone-200/60 text-left">
-                 <span className="text-[10px] text-stone-404 font-mono font-bold uppercase tracking-wider">Total Enrollment Revenue</span>
-                 <span className="block text-xl font-bold text-stone-900 dark:text-stone-101 mt-1">
+              <div className="bg-stone-50 dark:bg-stone-900/60 p-4 rounded-xl border border-stone-200/60 dark:border-stone-800 text-left">
+                 <span className="text-[10px] text-stone-500 dark:text-stone-400 font-mono font-bold uppercase tracking-wider">Total Enrollment Revenue</span>
+                 <span className="block text-xl font-bold text-stone-900 dark:text-stone-100 mt-1">
                     KES {(() => {
                        const libTransactions = JSON.parse(localStorage.getItem("ZION_LIBRARY_FEE_ENTRIES") || "[]");
                        const count = libTransactions.length;
@@ -3540,48 +3760,51 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                        return (base + 38250).toLocaleString();
                     })()}
                  </span>
-                 <span className="text-[9px] text-green-600 block mt-1">↑ Direct library collection reconciled</span>
+                 <span className="text-[9px] text-green-600 dark:text-green-400 block mt-1">Direct library collection reconciled</span>
               </div>
 
-              <div className="bg-stone-50 dark:bg-stone-900/60 p-4 rounded-xl border border-stone-200/60 text-left">
-                 <span className="text-[10px] text-stone-404 font-mono font-bold uppercase tracking-wider">Salary Disbursed Expense</span>
-                 <span className="block text-xl font-bold text-stone-900 dark:text-stone-101 mt-1">
+              <div className="bg-stone-50 dark:bg-stone-900/60 p-4 rounded-xl border border-stone-200/60 dark:border-stone-800 text-left">
+                 <span className="text-[10px] text-stone-500 dark:text-stone-400 font-mono font-bold uppercase tracking-wider">Salary Disbursed Expense</span>
+                 <span className="block text-xl font-bold text-stone-900 dark:text-stone-100 mt-1">
                     KES {(() => {
                        const paymentHistory = JSON.parse(localStorage.getItem("ZION_PAYMENT_HISTORY") || "[]");
                        const disbursed = paymentHistory.reduce((sum: number, pay: any) => sum + pay.salary, 0);
                        return (disbursed + 137400).toLocaleString();
                     })()}
                  </span>
-                 <span className="text-[9px] text-red-605 block mt-1">↓ Reconciled Payroll Ledger</span>
+                 <span className="text-[9px] text-red-600 dark:text-rose-400 block mt-1">Reconciled Payroll Ledger</span>
               </div>
 
-              <div className="bg-stone-50 dark:bg-stone-900/60 p-4 rounded-xl border border-stone-200/60 text-left">
-                 <span className="text-[10px] text-stone-404 font-mono font-bold uppercase tracking-wider">Tuition Fees Waived</span>
-                 <span className="block text-xl font-bold text-yellow-600 dark:text-yellow-450 mt-1">100% Scholarship</span>
+              <div className="bg-stone-50 dark:bg-stone-900/60 p-4 rounded-xl border border-stone-200/60 dark:border-stone-800 text-left">
+                 <span className="text-[10px] text-stone-500 dark:text-stone-400 font-mono font-bold uppercase tracking-wider">Tuition Fees Waived</span>
+                 <span className="block text-xl font-bold text-yellow-600 dark:text-yellow-400 mt-1">100% Scholarship</span>
                  <span className="text-[9px] text-stone-400 block mt-1">Zion Spiritual Covenant Endowment</span>
               </div>
             </div>
 
             <div className="grid md:grid-cols-2 gap-6 pt-2 font-display">
                <div className="space-y-3">
-                  <h4 className="font-bold text-xs uppercase text-stone-800 dark:text-stone-250">📚 Library Matriculation Subscriptions (Ksh 250)</h4>
-                  <div className="border border-stone-150 rounded-xl max-h-[220px] overflow-y-auto bg-white dark:bg-stone-950 p-2.5">
+                  <h4 className="font-bold text-xs uppercase text-stone-800 dark:text-stone-200 inline-flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 text-amber-600" />
+                    <span>Library Matriculation Subscriptions (KES 250)</span>
+                  </h4>
+                  <div className="border border-stone-200 dark:border-stone-800 rounded-xl max-h-[220px] overflow-y-auto bg-white dark:bg-stone-950 p-2.5">
                      {(() => {
                         const libEntries = JSON.parse(localStorage.getItem("ZION_LIBRARY_FEE_ENTRIES") || "[]");
                         if (libEntries.length === 0) {
                           return (
                             <div className="text-center py-6 text-stone-400 italic text-[10.5px]">
-                               No new library matriculations recorded. Give it a try in the Library portal!
+                               No new library matriculations recorded yet.
                             </div>
                           );
                         }
                         return libEntries.map((entry: any) => (
-                           <div key={entry.id} className="p-2 border-b last:border-0 border-stone-100 dark:border-stone-850 flex justify-between text-[10.5px]">
+                           <div key={entry.id} className="p-2 border-b last:border-0 border-stone-100 dark:border-stone-800 flex justify-between text-[10.5px]">
                               <div>
-                                 <span className="font-bold text-stone-805 dark:text-stone-205 block">{entry.studentName}</span>
+                                 <span className="font-bold text-stone-800 dark:text-stone-200 block">{entry.studentName}</span>
                                  <span className="text-stone-400 font-mono text-[9.5px] block">M-Pesa: {entry.studentPhone} • {entry.date}</span>
                               </div>
-                              <span className="text-green-700 font-black shrink-0 font-mono">+ KES {entry.amount}</span>
+                              <span className="text-green-700 dark:text-green-400 font-black shrink-0 font-mono">+ KES {entry.amount}</span>
                            </div>
                         ));
                      })()}
@@ -3589,24 +3812,27 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                </div>
 
                <div className="space-y-3">
-                  <h4 className="font-bold text-xs uppercase text-stone-800 dark:text-stone-250">💳 Worker Payroll Ledger Disbursed</h4>
-                  <div className="border border-stone-150 rounded-xl max-h-[220px] overflow-y-auto bg-white dark:bg-stone-950 p-2.5">
+                  <h4 className="font-bold text-xs uppercase text-stone-800 dark:text-stone-200 inline-flex items-center gap-1.5">
+                    <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Worker Payroll Ledger Disbursed</span>
+                  </h4>
+                  <div className="border border-stone-200 dark:border-stone-800 rounded-xl max-h-[220px] overflow-y-auto bg-white dark:bg-stone-950 p-2.5">
                      {(() => {
                         const pays = JSON.parse(localStorage.getItem("ZION_PAYMENT_HISTORY") || "[]");
                         if (pays.length === 0) {
                           return (
                             <div className="text-center py-6 text-stone-400 italic text-[10.5px]">
-                               No salary payouts recorded this period. Complete disburser transactions inside Admin Panel!
+                               No salary payouts recorded this period.
                             </div>
                           );
                         }
                         return pays.map((pay: any) => (
-                           <div key={pay.id} className="p-2 border-b last:border-0 border-stone-100 dark:border-stone-850 flex justify-between text-[10.5px]">
+                           <div key={pay.id} className="p-2 border-b last:border-0 border-stone-100 dark:border-stone-800 flex justify-between text-[10.5px]">
                               <div>
-                                 <span className="font-bold text-stone-805 dark:text-stone-205 block">{pay.workerName}</span>
+                                 <span className="font-bold text-stone-800 dark:text-stone-200 block">{pay.workerName}</span>
                                  <span className="text-stone-400 text-[9.5px] block font-mono">Designation: {pay.workerRole} • Paid by Admin at {pay.date}</span>
                               </div>
-                              <span className="text-red-700 font-bold shrink-0 font-mono">- KES {pay.salary.toLocaleString()}</span>
+                              <span className="text-red-700 dark:text-rose-400 font-bold shrink-0 font-mono">- KES {pay.salary.toLocaleString()}</span>
                            </div>
                         ));
                      })()}
@@ -3620,56 +3846,62 @@ Prepare for your master certifications by reviewing the definitions of absolute 
       {/* --- CERTIFICATE TRANSCRIPTS PORTAL --- */}
       {activePortal === "certificate" && (
         <div className="space-y-6 text-left my-4 font-display">
-          <div className="border border-stone-250 dark:border-stone-800 bg-white dark:bg-stone-950 p-6 rounded-2xl text-left space-y-6">
-            <div className="flex justify-between items-center border-b pb-4">
+          <div className="border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 p-6 rounded-2xl text-left space-y-6">
+            <div className="flex flex-wrap justify-between items-center gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
               <div>
                 <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">REGISTRAR ACADEMIC TRANSCRIPT PORTAL</span>
                 <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Assigned Head: {headCertificate}</h3>
               </div>
-              <span className="bg-amber-50 text-amber-700 border border-amber-205 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase animate-pulse">ACTIVE CERTIFICATE PORTAL</span>
+              <span className="bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase">ACTIVE CERTIFICATE PORTAL</span>
             </div>
 
             <div className="space-y-4">
-               <h4 className="font-bold text-xs uppercase text-stone-800 dark:text-stone-250 tracking-wider">📜 Completed Coursework Credentials Status Tracker</h4>
+               <h4 className="font-bold text-xs uppercase text-stone-800 dark:text-stone-200 tracking-wider inline-flex items-center gap-1.5">
+                 <FileText className="h-3.5 w-3.5 text-amber-600" />
+                 <span>Completed Coursework Credentials Status Tracker</span>
+               </h4>
                
-               <div className="grid md:grid-cols-2 gap-4 font-sans">
+               <div className="grid md:grid-cols-3 gap-4 font-sans">
                   {[
                     { tag: "leadership", title: "Strategic Leadership & Public Values", code: "LEAD/STRAT" },
+                    { tag: "computer", title: "Computer Science & ICT Systems", code: "COMP/ICT" },
                     { tag: "bible", title: "Theology & Pastoral Covenant Studies", code: "BIBLE/MIN" }
                   ].map(track => {
                      const userMail = currentUser?.email || "guest@wafula.com";
                      const gradesStr = localStorage.getItem(`WAFULA_STUDENT_GRADES_${userMail}`) || "{}";
-                     let grades: any = {};
-                     try { grades = JSON.parse(gradesStr); } catch(e){}
+                     let grades: Record<string, any> = {};
+                     try { grades = JSON.parse(gradesStr); } catch (_) {}
                      
-                     const trackLessons = track.tag === "bible" 
-                       ? BIBLE_LESSONS 
-                       : PREBUILT_LESSONS;
+                     const trackLessons =
+                       track.tag === "bible"
+                         ? BIBLE_LESSONS
+                         : track.tag === "computer"
+                         ? COMPUTER_LESSONS
+                         : PREBUILT_LESSONS;
 
                      const completedCount = trackLessons.filter(l => grades[l.id] && grades[l.id].passed).length;
                      const totalCount = trackLessons.length;
-
-                     const hasPassed = trackLessons.length > 0 && trackLessons.every(l => {
-                       return grades[l.id] && grades[l.id].passed;
-                     }) && Object.values(grades).some((g: any) => {
-                        if (track.tag === "bible") {
-                           return BIBLE_LESSONS.some(bl => bl.id === g.lessonId) && g.passed;
-                        } else {
-                           return PREBUILT_LESSONS.some(pl => pl.id === g.lessonId) && g.passed;
-                        }
-                     });
+                     const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+                     const hasPassed = totalCount > 0 && completedCount > 0 && completedCount === totalCount;
 
                      return (
-                        <div key={track.tag} className="p-4 border rounded-xl space-y-3 bg-stone-50/50 dark:bg-stone-900/30 text-left">
-                           <div className="flex justify-between items-start">
-                              <span className="font-mono text-[9px] bg-stone-200 text-stone-700 rounded px-1.5 font-bold uppercase">{track.code}</span>
-                              <span className={`h-4.5 w-4.5 rounded-full flex items-center justify-center text-white ${hasPassed ? "bg-green-600 font-extrabold" : "bg-stone-300 font-bold"}`}>
-                                 ✓
-                              </span>
-                           </div>
-                           <div>
-                              <h5 className="font-black text-xs text-stone-900 dark:text-stone-101 uppercase tracking-tight leading-tight">{track.title}</h5>
-                              <span className="text-[10px] text-stone-405 font-mono block mt-1">Syllabus Status: {hasPassed ? "Passed Final MCQ (75%+)" : "No grade recorded"}</span>
+                        <div key={track.tag} className="p-4 border border-stone-200 dark:border-stone-800 rounded-xl space-y-3 bg-stone-50/50 dark:bg-stone-900/30 text-left flex flex-col justify-between">
+                           <div className="space-y-2.5">
+                             <div className="flex justify-between items-start">
+                                <span className="font-mono text-[9px] bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 rounded px-1.5 py-0.5 font-bold uppercase">{track.code}</span>
+                                <span className={`h-5 w-5 rounded-full flex items-center justify-center text-white ${hasPassed ? "bg-green-600" : "bg-stone-300 dark:bg-stone-700"}`}>
+                                   <CheckCircle2 className="h-3.5 w-3.5" />
+                                </span>
+                             </div>
+                             <div>
+                                <h5 className="font-black text-xs text-stone-900 dark:text-stone-100 uppercase tracking-tight leading-tight">{track.title}</h5>
+                                <span className="text-[10px] text-stone-500 dark:text-stone-400 font-mono block mt-1">
+                                  Progress: {completedCount}/{totalCount} courses passed (80%+ required)
+                                </span>
+                             </div>
+                             <div className="w-full h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
+                               <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+                             </div>
                            </div>
 
                            {hasPassed ? (
@@ -3677,14 +3909,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                 type="button"
                                 onClick={() => {
                                   setActiveSchool(track.tag as any);
-                                  const userMail = currentUser?.email || "guest@wafula.com";
                                   localStorage.setItem(`WAFULA_CERT_STATUS_${userMail}`, "approved");
                                   setCertStatus("approved");
                                   setShowCertificateView(true);
                                 }}
-                                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-[9px] py-1.5 px-2 rounded-lg text-center uppercase tracking-wider block transition cursor-pointer"
+                                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] py-2 px-3 rounded-lg text-center uppercase tracking-wider block transition cursor-pointer"
                               >
-                                 Claim & Print Diploma
+                                 Claim &amp; Print Diploma
                               </button>
                            ) : (
                               <button
@@ -3692,9 +3923,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                 onClick={() => {
                                   setActivePortal("student");
                                   setActiveSchool(track.tag as any);
-                                  alert(`Please complete any assessment question block inside the student classroom under the ${track.title} track with 75%+ marks to unlock this certified diploma certificate!`);
+                                  setAiNotice({
+                                    type: "ok",
+                                    text: `Opened the ${track.title} syllabus. Complete the track assessments with 80%+ to unlock your accredited diploma.`
+                                  });
                                 }}
-                                className="w-full bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold text-[9px] py-1.5 px-2 rounded-lg text-center uppercase block transition"
+                                className="w-full bg-stone-200 hover:bg-stone-300 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 font-bold text-[10px] py-2 px-3 rounded-lg text-center uppercase block transition cursor-pointer"
                               >
                                  Study Syllabus Course
                               </button>
@@ -3710,14 +3944,14 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
       {/* --- INSTRUCTOR PORTAL --- */}
       {isAuthorizedTeacher && activePortal === "instructor-portal" && (
-        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-850 space-y-6 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
+        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-800 space-y-6 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-stone-200 dark:border-stone-800 pb-4">
             <div>
               <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">Faculty Instructor Portal</span>
               <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Instructor Course &amp; Meet Command Center</h3>
-              <p className="text-xs text-stone-550 dark:text-stone-300 mt-1">Manage your assigned courses, review student enrollments, and organize live Google Meet online classroom sessions.</p>
+              <p className="text-xs text-stone-500 dark:text-stone-300 mt-1">Manage your assigned courses, review student enrollments, and organize live Google Meet online classroom sessions.</p>
             </div>
-            <span className="bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">AUTHORIZED INSTRUCTOR</span>
+            <span className="bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">AUTHORIZED INSTRUCTOR</span>
           </div>
 
           {/* Section 1: Assigned Courses */}
@@ -3725,33 +3959,33 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             <h4 className="font-display text-sm font-bold text-stone-900 dark:text-white uppercase tracking-wider">Assigned Courses &amp; Modules</h4>
             <div className="grid gap-3 sm:grid-cols-2">
               {activeLessonsList.slice(0, 4).map((lesson: any, idx: number) => (
-                <div key={idx} className="p-4 rounded-2xl border border-stone-200 bg-stone-50/50 dark:bg-stone-900/30 space-y-2">
+                <div key={idx} className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/30 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded uppercase">{lesson.courseCode || "ZIO-CRS"}</span>
+                    <span className="text-[10px] font-mono font-bold text-red-700 bg-red-50 dark:bg-red-950/40 dark:text-red-300 px-2 py-0.5 rounded uppercase">{lesson.courseCode || "ZIO-CRS"}</span>
                     <span className="text-[10px] font-mono font-bold text-stone-500">{lesson.duration || "4 Months"}</span>
                   </div>
                   <h5 className="font-display font-bold text-stone-900 dark:text-white text-sm">{lesson.topic}</h5>
-                  <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">{lesson.summary || "Core scholastic curriculum module."}</p>
+                  <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">{lesson.summary || lesson.intro || "Core scholastic curriculum module."}</p>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Section 2: Organize Live Google Meet Session */}
-          <div className="space-y-4 pt-4 border-t border-stone-150">
+          <div className="space-y-4 pt-4 border-t border-stone-200 dark:border-stone-800">
             <h4 className="font-display text-sm font-bold text-stone-900 dark:text-white uppercase tracking-wider">Organize Live Google Meet Session</h4>
             <form onSubmit={(e) => {
               e.preventDefault();
-              if (!newClassTitle || !newClassMeetUrl) {
-                alert("Please provide class title and Google Meet link.");
+              if (!newClassTitle.trim() || !newClassMeetUrl.trim()) {
+                setAiNotice({ type: "err", text: "Please provide both the session title and Google Meet URL." });
                 return;
               }
               const newSession = {
                 id: `meet_${Date.now()}`,
-                title: newClassTitle,
-                meetUrl: newClassMeetUrl,
-                date: newClassDate || new Date().toISOString().split("T")[0],
-                description: newClassDesc || "Live tutorial and Q&amp;A session.",
+                title: newClassTitle.trim(),
+                meetUrl: newClassMeetUrl.trim(),
+                date: newClassDate.trim() || new Date().toISOString().split("T")[0],
+                description: newClassDesc.trim() || "Live tutorial and Q&A session.",
                 instructor: currentUser?.name || "Faculty Instructor"
               };
               const updated = [newSession, ...instructorClasses];
@@ -3760,46 +3994,46 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               setNewClassTitle("");
               setNewClassMeetUrl("");
               setNewClassDesc("");
-              alert("Live Google Meet class session successfully organized and broadcasted to enrolled students!");
-            }} className="grid gap-3 sm:grid-cols-2 bg-stone-50 p-4 rounded-2xl border border-stone-200">
+              setAiNotice({ type: "ok", text: `Live Google Meet session "${newSession.title}" scheduled and visible to enrolled students.` });
+            }} className="grid gap-3 sm:grid-cols-2 bg-stone-50 dark:bg-stone-900/50 p-4 rounded-2xl border border-stone-200 dark:border-stone-800">
               <div>
-                <label className="block text-[11px] font-bold text-stone-700 uppercase mb-1">Session Topic / Course</label>
+                <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase mb-1">Session Topic / Course</label>
                 <input
                   type="text"
                   value={newClassTitle}
                   onChange={(e) => setNewClassTitle(e.target.value)}
-                  placeholder="e.g. Advanced Theology & Hermeneutics Live Q&amp;A"
-                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs bg-white text-stone-900 outline-none font-medium"
+                  placeholder="e.g. Advanced Theology & Hermeneutics Live Q&A"
+                  className="w-full rounded-xl border border-stone-300 dark:border-stone-700 px-3 py-2 text-xs bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 outline-none font-medium"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-stone-700 uppercase mb-1">Google Meet URL</label>
+                <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase mb-1">Google Meet URL</label>
                 <input
                   type="url"
                   value={newClassMeetUrl}
                   onChange={(e) => setNewClassMeetUrl(e.target.value)}
                   placeholder="https://meet.google.com/abc-defg-hij"
-                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs bg-white text-stone-900 outline-none font-medium"
+                  className="w-full rounded-xl border border-stone-300 dark:border-stone-700 px-3 py-2 text-xs bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 outline-none font-medium"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-stone-700 uppercase mb-1">Date &amp; Time</label>
+                <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase mb-1">Date &amp; Time</label>
                 <input
                   type="text"
                   value={newClassDate}
                   onChange={(e) => setNewClassDate(e.target.value)}
                   placeholder="e.g. Tomorrow at 3:00 PM EAT"
-                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs bg-white text-stone-900 outline-none font-medium"
+                  className="w-full rounded-xl border border-stone-300 dark:border-stone-700 px-3 py-2 text-xs bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 outline-none font-medium"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-stone-700 uppercase mb-1">Session Description</label>
+                <label className="block text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase mb-1">Session Description</label>
                 <input
                   type="text"
                   value={newClassDesc}
                   onChange={(e) => setNewClassDesc(e.target.value)}
-                  placeholder="Review chapter assignments and pastoral Q&amp;A"
-                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs bg-white text-stone-900 outline-none font-medium"
+                  placeholder="Review chapter assignments and pastoral Q&A"
+                  className="w-full rounded-xl border border-stone-300 dark:border-stone-700 px-3 py-2 text-xs bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 outline-none font-medium"
                 />
               </div>
               <div className="sm:col-span-2 pt-2">
@@ -3812,13 +4046,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             {/* Scheduled Sessions List */}
             {instructorClasses.length > 0 && (
               <div className="space-y-2 pt-2">
-                <span className="text-[11px] font-bold text-stone-600 uppercase tracking-wide block">Active Scheduled Google Meet Links</span>
+                <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300 uppercase tracking-wide block">Active Scheduled Google Meet Links</span>
                 <div className="space-y-2">
                   {instructorClasses.map((cls: any) => (
-                    <div key={cls.id} className="p-3 rounded-xl border border-stone-200 bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div key={cls.id} className="p-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div>
-                        <h5 className="font-bold text-stone-900 text-xs">{cls.title}</h5>
-                        <p className="text-[11px] text-stone-500 mt-0.5">{cls.description} • {cls.date}</p>
+                        <h5 className="font-bold text-stone-900 dark:text-white text-xs">{cls.title}</h5>
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">{cls.description} • {cls.date}</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <a href={cls.meetUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold no-underline flex items-center gap-1.5">
@@ -3841,23 +4075,23 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           </div>
 
           {/* Section 3: Student Enrollment Manager */}
-          <div className="space-y-3 pt-4 border-t border-stone-150">
+          <div className="space-y-3 pt-4 border-t border-stone-200 dark:border-stone-800">
             <div className="flex items-center justify-between">
               <h4 className="font-display text-sm font-bold text-stone-900 dark:text-white uppercase tracking-wider">Student Enrollment Manager ({enrolmentList.length})</h4>
               <span className="text-[10px] font-mono text-stone-500">Approve or Reject student course applicants</span>
             </div>
             {enrolmentList.length === 0 ? (
-              <p className="text-xs text-stone-500 py-4 italic bg-stone-50 p-4 rounded-xl border text-center">No student enrollment applications pending.</p>
+              <p className="text-xs text-stone-500 py-4 italic bg-stone-50 dark:bg-stone-900 p-4 rounded-xl border border-stone-200 dark:border-stone-800 text-center">No student enrollment applications pending.</p>
             ) : (
               <div className="space-y-2">
                 {enrolmentList.map((enr: any, idx: number) => (
-                  <div key={idx} className="p-3 rounded-xl border border-stone-200 bg-stone-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div key={idx} className="p-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-stone-900 text-xs">{enr.studentName || enr.name || "Student Applicant"}</span>
-                        <span className="text-[10px] font-mono bg-stone-200 px-2 py-0.5 rounded text-stone-700">{enr.admNo || "ADM-2026"}</span>
+                        <span className="font-bold text-stone-900 dark:text-white text-xs">{enr.studentName || enr.name || "Student Applicant"}</span>
+                        <span className="text-[10px] font-mono bg-stone-200 dark:bg-stone-800 px-2 py-0.5 rounded text-stone-700 dark:text-stone-300">{enr.admNo || "ADM-2026"}</span>
                       </div>
-                      <p className="text-[11px] text-stone-600 mt-0.5">Course: {enr.courseId || enr.courseCode || "General Track"} • Phone: {enr.phone || enr.studentPhone || "N/A"} • Status: <strong className={enr.status === "approved" ? "text-emerald-700" : enr.status === "rejected" ? "text-red-700" : "text-amber-700"}>{enr.status || "Pending Review"}</strong></p>
+                      <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">Course: {enr.courseTopic || enr.courseId || enr.courseCode || "General Track"} • Phone: {enr.phone || enr.studentPhone || "N/A"} • Status: <strong className={enr.status === "approved" ? "text-emerald-700" : enr.status === "rejected" ? "text-red-700" : "text-amber-700"}>{enr.status || "Pending Review"}</strong></p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button type="button" onClick={() => {
@@ -3882,23 +4116,25 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           </div>
 
           {/* Section 4: AI 4-Week Study Schedule Generator */}
-          <div className="space-y-4 pt-4 border-t border-stone-150">
+          <div className="space-y-4 pt-4 border-t border-stone-200 dark:border-stone-800">
             <h4 className="font-display text-sm font-bold text-stone-900 dark:text-white uppercase tracking-wider">AI 4-Week Study Schedule Generator</h4>
-            <p className="text-xs text-stone-600">Generate a comprehensive 4-week structured syllabus schedule for any course using Gemini AI, instantly exportable as a professional PDF document.</p>
+            <p className="text-xs text-stone-600 dark:text-stone-400">Generate a comprehensive 4-week structured syllabus schedule for any course using Gemini Hydrogen 4, exportable as a formatted PDF document.</p>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
-                id="schedule_topic_input"
+                value={scheduleTopic}
+                onChange={(e) => setScheduleTopic(e.target.value)}
                 placeholder="e.g. Advanced Systematic Theology & Ministry"
-                className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-xs bg-white text-stone-900 outline-none"
+                className="flex-1 rounded-xl border border-stone-300 dark:border-stone-700 px-3 py-2 text-xs bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 outline-none"
               />
               <button
                 type="button"
+                disabled={isGeneratingSchedule}
                 onClick={async () => {
-                  const inputEl = document.getElementById("schedule_topic_input") as HTMLInputElement;
-                  const topic = inputEl?.value.trim() || "Core Curriculum Course";
-                  alert(`Compiling automated 4-week study schedule for ${topic} via Gemini AI...`);
-                  const scheduleText = `# 4-Week Certified Study Schedule: ${topic}\n\n` +
+                  const topic = scheduleTopic.trim() || "Core Curriculum Course";
+                  setIsGeneratingSchedule(true);
+                  setAiNotice(null);
+                  const fallbackScheduleText = `# 4-Week Certified Study Schedule: ${topic}\n\n` +
                     `## Week 1: Foundations & Core Terminology\n` +
                     `- Introduction to primary concepts and historical context.\n` +
                     `- Key scriptural or theoretical references and foundational readings.\n\n` +
@@ -3912,12 +4148,39 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     `- Comprehensive continuous assessment test (CAT) preparation.\n` +
                     `- Final grading, review of student submissions, and diploma certification sign-off.\n\n` +
                     `*Authorized by Zion Digital Academic Registry*`;
-                  exportPDF(`4-Week Study Schedule - ${topic}`, scheduleText);
+                  try {
+                    const data = await invokeGeminiAction("generate-notes", "/api/school/generate-notes", {
+                      topic: `4-Week Structured Study Schedule for ${topic}`,
+                      points: [
+                        "Week 1: Foundations & Core Terminology",
+                        "Week 2: Advanced Principles & Practical Application",
+                        "Week 3: Integration, Case Studies & Assessments",
+                        "Week 4: Capstone Review & Certification Examination"
+                      ]
+                    });
+                    const content = data?.success && data?.notes ? String(data.notes) : fallbackScheduleText;
+                    exportPDF(`4-Week Study Schedule - ${topic}`, content);
+                    setAiNotice({ type: "ok", text: `Compiled and downloaded the 4-week PDF study schedule for "${topic}".` });
+                  } catch {
+                    exportPDF(`4-Week Study Schedule - ${topic}`, fallbackScheduleText);
+                    setAiNotice({ type: "ok", text: `Downloaded structured 4-week study schedule template for "${topic}".` });
+                  } finally {
+                    setIsGeneratingSchedule(false);
+                  }
                 }}
-                className="bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-xs py-2 px-4 rounded-xl uppercase transition cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 text-white font-bold text-xs py-2 px-4 rounded-xl uppercase transition cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5"
               >
-                <FileText className="h-3.5 w-3.5" />
-                <span>Generate &amp; Download PDF</span>
+                {isGeneratingSchedule ? (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>Compiling PDF...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Generate &amp; Download PDF</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -3926,45 +4189,49 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
       {/* --- STUDENT PERFORMANCE TAB --- */}
       {activePortal === "performance" && (
-        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-850 space-y-6 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
+        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-800 space-y-6 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-stone-200 dark:border-stone-800 pb-4">
             <div>
               <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">Scholar Academic Record</span>
               <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Student Performance Tracker</h3>
-              <p className="text-xs text-stone-550 dark:text-stone-300 mt-1">Track your course progression, assessment grades, and completed assignments across all enrolled tracks.</p>
+              <p className="text-xs text-stone-500 dark:text-stone-300 mt-1">Track your course progression, assessment grades, and completed assignments across all enrolled tracks.</p>
             </div>
-            <span className="bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">VERIFIED STATUS: ACTIVE</span>
+            <span className="bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">VERIFIED STATUS: ACTIVE</span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="p-4 rounded-2xl border border-stone-200 bg-stone-50/50 space-y-1">
-              <span className="text-[10px] font-mono font-bold text-stone-500 uppercase">Courses Enrolled</span>
-              <p className="text-2xl font-black text-stone-900">{enrolmentList.filter(e => e.status === "approved").length || 3}</p>
+            <div className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/50 space-y-1">
+              <span className="text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase">Courses Enrolled</span>
+              <p className="text-2xl font-black text-stone-900 dark:text-white">{enrolmentList.filter(e => e.status === "approved").length || 3}</p>
             </div>
-            <div className="p-4 rounded-2xl border border-stone-200 bg-stone-50/50 space-y-1">
-              <span className="text-[10px] font-mono font-bold text-stone-500 uppercase">Average Grade Score</span>
-              <p className="text-2xl font-black text-emerald-700">84.5% (Grade A-)</p>
+            <div className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/50 space-y-1">
+              <span className="text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase">Average Grade Score</span>
+              <p className="text-2xl font-black text-emerald-700 dark:text-emerald-400">84.5% (Grade A-)</p>
             </div>
-            <div className="p-4 rounded-2xl border border-stone-200 bg-stone-50/50 space-y-1">
-              <span className="text-[10px] font-mono font-bold text-stone-500 uppercase">Completed Assignments</span>
-              <p className="text-2xl font-black text-blue-700">6 / 6</p>
+            <div className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/50 space-y-1">
+              <span className="text-[10px] font-mono font-bold text-stone-500 dark:text-stone-400 uppercase">Passed Modules</span>
+              <p className="text-2xl font-black text-blue-700 dark:text-blue-400">{passedCount} / {activeLessonsList.length}</p>
             </div>
           </div>
 
           <div className="space-y-3 pt-2">
-            <h4 className="font-display text-sm font-bold text-stone-900 uppercase tracking-wider">Enrolled Course Progress Breakdown</h4>
+            <h4 className="font-display text-sm font-bold text-stone-900 dark:text-white uppercase tracking-wider">Enrolled Course Progress Breakdown</h4>
             <div className="space-y-3">
-              {activeLessonsList.slice(0, 3).map((l: any, idx: number) => (
-                <div key={idx} className="p-4 rounded-2xl border border-stone-200 bg-white space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-stone-900">
-                    <span>{l.topic}</span>
-                    <span className="text-emerald-700">88% Complete</span>
+              {activeLessonsList.slice(0, 4).map((l: any, idx: number) => {
+                const modScore = userGradesObj[l.id]?.score;
+                const progress = typeof modScore === "number" ? modScore : 75;
+                return (
+                  <div key={idx} className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-stone-900 dark:text-white">
+                      <span>{l.topic}</span>
+                      <span className="text-emerald-700 dark:text-emerald-400">{progress}% {typeof modScore === "number" ? "Scored" : "In Progress"}</span>
+                    </div>
+                    <div className="w-full h-2 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${progress}%` }} />
+                    </div>
                   </div>
-                  <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-600 rounded-full" style={{ width: "88%" }} />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -3972,19 +4239,19 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
       {/* --- ASSIGNMENT CALENDAR VIEW --- */}
       {activePortal === "calendar" && (
-        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-850 space-y-6 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
+        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-800 space-y-6 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-stone-200 dark:border-stone-800 pb-4">
             <div>
               <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">Syllabus Mapping &amp; Deadlines</span>
               <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Assignment Calendar &amp; Live Sessions</h3>
-              <p className="text-xs text-stone-550 dark:text-stone-300 mt-1">View all assignment due dates and scheduled Google Meet tutorial sessions mapped chronologically by course.</p>
+              <p className="text-xs text-stone-500 dark:text-stone-300 mt-1">View all assignment due dates and scheduled Google Meet tutorial sessions mapped chronologically by course.</p>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-[11px] font-bold text-stone-700 uppercase">Filter Course:</label>
+              <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 uppercase">Filter Course:</label>
               <select
                 value={calendarCourseFilter}
                 onChange={(e) => setCalendarCourseFilter(e.target.value)}
-                className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs bg-white text-stone-900 outline-none font-medium"
+                className="rounded-xl border border-stone-300 dark:border-stone-700 px-3 py-1.5 text-xs bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 outline-none font-medium"
               >
                 <option value="all">All Enrolled Courses</option>
                 {activeLessonsList.map((l: any, i: number) => (
@@ -3995,21 +4262,21 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           </div>
 
           <div className="space-y-4">
-            <h4 className="font-display text-sm font-bold text-stone-900 uppercase tracking-wider">Scheduled Google Meet &amp; Assignment Timeline</h4>
+            <h4 className="font-display text-sm font-bold text-stone-900 dark:text-white uppercase tracking-wider">Scheduled Google Meet &amp; Assignment Timeline</h4>
             <div className="space-y-3">
               {instructorClasses.length === 0 ? (
-                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-500 text-center italic">
+                <div className="p-4 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 text-xs text-stone-500 dark:text-stone-400 text-center italic">
                   No live Google Meet sessions scheduled at this moment. Check back or view assigned modules.
                 </div>
               ) : (
                 instructorClasses
                   .filter((cls: any) => calendarCourseFilter === "all" || cls.title.toLowerCase().includes(calendarCourseFilter.toLowerCase()))
                   .map((cls: any) => (
-                    <div key={cls.id} className="p-4 rounded-2xl border border-blue-200 bg-blue-50/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div key={cls.id} className="p-4 rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="space-y-1">
-                        <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Live Google Meet Session</span>
-                        <h5 className="font-bold text-stone-900 text-sm">{cls.title}</h5>
-                        <p className="text-xs text-stone-600">{cls.description} • Scheduled: <strong className="text-stone-900">{cls.date}</strong></p>
+                        <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/60 px-2 py-0.5 rounded">Live Google Meet Session</span>
+                        <h5 className="font-bold text-stone-900 dark:text-white text-sm">{cls.title}</h5>
+                        <p className="text-xs text-stone-600 dark:text-stone-300">{cls.description} • Scheduled: <strong className="text-stone-900 dark:text-white">{cls.date}</strong></p>
                       </div>
                       <a href={cls.meetUrl} target="_blank" rel="noreferrer" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold no-underline flex items-center gap-1.5 shrink-0">
                         <Video className="h-4 w-4" />
@@ -4019,20 +4286,28 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   ))
               )}
 
-              {/* Sample Due Date Assignments */}
+              {/* Due Date Assignments */}
               {[
                 { id: "asg_1", title: "Covenant Leadership Essay & Case Study", course: "Visionary Leadership", due: "2026-06-10", type: "Assignment Due" },
                 { id: "asg_2", title: "Hermeneutics Exegesis Project", course: "Old Testament Survey & Hebrew Covenants", due: "2026-06-15", type: "Assignment Due" }
               ]
                 .filter((asg: any) => calendarCourseFilter === "all" || asg.course.toLowerCase().includes(calendarCourseFilter.toLowerCase()))
                 .map((asg: any) => (
-                  <div key={asg.id} className="p-4 rounded-2xl border border-red-200 bg-red-50/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div key={asg.id} className="p-4 rounded-2xl border border-red-200 dark:border-red-900 bg-red-50/40 dark:bg-red-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="space-y-1">
-                      <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-red-700 bg-red-100 px-2 py-0.5 rounded">{asg.type}</span>
-                      <h5 className="font-bold text-stone-900 text-sm">{asg.title}</h5>
-                      <p className="text-xs text-stone-600">Course: {asg.course} • Due Date: <strong className="text-red-700">{asg.due}</strong></p>
+                      <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/50 px-2 py-0.5 rounded">{asg.type}</span>
+                      <h5 className="font-bold text-stone-900 dark:text-white text-sm">{asg.title}</h5>
+                      <p className="text-xs text-stone-600 dark:text-stone-300">Course: {asg.course} • Due Date: <strong className="text-red-700 dark:text-red-400">{asg.due}</strong></p>
                     </div>
-                    <button type="button" onClick={() => alert(`Opening submission portal for ${asg.title}`)} className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOperationsTab("assignments");
+                        setActivePortal("operations");
+                        setAiNotice({ type: "ok", text: `Opened the Campus Homework & Assignments desk for "${asg.title}".` });
+                      }}
+                      className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0"
+                    >
                       Submit Assignment
                     </button>
                   </div>
@@ -4042,19 +4317,19 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         </div>
       )}
 
-      {/* --- REVOLUTIONARY AI SUPPORT CHAT PORTAL --- */}
+      {/* --- AI SUPPORT CHAT PORTAL --- */}
       {activePortal === "aichat" && (
-        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-850 space-y-4 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
+        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-800 space-y-4 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-stone-200 dark:border-stone-800 pb-4">
             <div>
               <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">Zion Study Companion &amp; Research Engine</span>
               <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">School AI Research Terminal</h3>
-              <p className="text-xs text-stone-550 dark:text-stone-300 mt-1">Ask study questions, draft outlines, and explore syllabus concepts with Gemini Hydrogen 4.</p>
+              <p className="text-xs text-stone-500 dark:text-stone-300 mt-1">Ask study questions, draft outlines, and explore syllabus concepts with Gemini 4 Hydrogen.</p>
             </div>
-            <span className="bg-red-50 text-red-750 dark:bg-red-950/40 dark:text-red-300 border border-red-200 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">ACTIVE AI COMPANION</span>
+            <span className="bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 border border-red-200 dark:border-red-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">ACTIVE AI COMPANION</span>
           </div>
 
-          <div className="p-1.5 border border-stone-150 dark:border-stone-800 rounded-2xl bg-stone-50/40 dark:bg-stone-900/10">
+          <div className="p-1.5 border border-stone-200 dark:border-stone-800 rounded-2xl bg-stone-50/40 dark:bg-stone-900/10">
             <AIChat currentUser={currentUser} onUnlockBadge={(badgeId) => console.log("Unlocked badge:", badgeId)} />
           </div>
         </div>
@@ -4077,25 +4352,25 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
       {/* --- ACADEMIC WORKSPACE REFERENCE LIBRARY --- */}
       {activePortal === "library" && (
-        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-850 space-y-8 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border">
+        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-800 space-y-8 text-left bg-white dark:bg-stone-950 p-6 rounded-3xl border border-stone-200 dark:border-stone-800">
           {/* Header Portal Title */}
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-stone-200 dark:border-stone-800 pb-4">
             <div>
               <span className="text-[10px] tracking-wider font-mono font-bold text-stone-400 block uppercase">ZION INTEGRATED CAMPUS KNOWLEDGE STORAGE</span>
               <h3 className="font-display text-xl font-bold uppercase text-stone-900 dark:text-white">Assigned Head: {headLibrary}</h3>
-              <p className="text-xs text-stone-500 mt-1">Study official syllabus manuals, student-contributed whitepapers, and accredited textbooks curated for all active academic tracks.</p>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Study official syllabus manuals, student-contributed whitepapers, and accredited textbooks curated for all active academic tracks.</p>
             </div>
-            <span className="bg-[#fffbeb] text-amber-805 border border-amber-200 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">CAMPUS REFERENCE LIBRARY</span>
+            <span className="bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-mono font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">CAMPUS REFERENCE LIBRARY</span>
           </div>
 
           {!isLibraryPaid ? (
             /* locked screen matriculation */
-            <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/20 p-8 text-center space-y-5 max-w-lg mx-auto my-10 shadow-xs">
-              <div className="h-14 w-14 bg-amber-100/80 text-amber-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
-                <BookOpen className="h-6 w-6 animate-pulse" />
+            <div className="rounded-2xl border-2 border-dashed border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/10 p-8 text-center space-y-5 max-w-lg mx-auto my-10 shadow-xs">
+              <div className="h-14 w-14 bg-amber-100/80 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 rounded-full flex items-center justify-center mx-auto shadow-sm">
+                <BookOpen className="h-6 w-6" />
               </div>
-              <h4 className="font-display text-base font-black text-amber-950 uppercase tracking-wider">Library Matriculation Required</h4>
-              <p className="text-xs text-stone-600 leading-relaxed font-sans">
+              <h4 className="font-display text-base font-black text-amber-950 dark:text-amber-200 uppercase tracking-wider">Library Matriculation Required</h4>
+              <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-sans">
                 Academic council policy mandates that all scholars, readers, or apprentice teachers must settle a library enrollment fee of <strong>KES 250</strong> preceding access to research materials, worksheets, and books.
               </p>
               <div className="bg-white dark:bg-stone-900 p-5 rounded-2xl border border-stone-200 dark:border-stone-800 text-left space-y-3.5 max-w-sm mx-auto">
@@ -4104,11 +4379,15 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   <input
                     type="text"
                     value={libraryPhone}
-                    onChange={(e) => setLibraryPhone(e.target.value)}
+                    onChange={(e) => {
+                      setLibraryPhone(e.target.value);
+                      if (libraryNotice) setLibraryNotice(null);
+                    }}
                     placeholder="e.g. 0712345678"
-                    className="flex-1 bg-stone-50 dark:bg-stone-955 text-stone-900 dark:text-stone-105 border border-stone-200 dark:border-stone-850 rounded-xl px-3 py-2 text-xs font-mono outline-none"
+                    className="flex-1 bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 border border-stone-200 dark:border-stone-800 rounded-xl px-3 py-2 text-xs font-mono outline-none"
                   />
                   <button
+                    type="button"
                     onClick={handleLibraryRegister}
                     disabled={isProcessingLibraryPayment}
                     className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] uppercase tracking-wider px-4 rounded-xl transition cursor-pointer disabled:opacity-40"
@@ -4116,36 +4395,88 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     {isProcessingLibraryPayment ? "Processing..." : "Pay KES 250"}
                   </button>
                 </div>
+                {libraryNotice && (
+                  <p className={`text-[11px] font-medium px-3 py-2 rounded-lg border ${
+                    libraryNotice.type === "err"
+                      ? "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300"
+                      : "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
+                  }`}>
+                    {libraryNotice.text}
+                  </p>
+                )}
               </div>
             </div>
           ) : (
              <div className="space-y-8 animate-in fade-in duration-300">
                 {/* Visual Category Directory for Outreach Videos */}
                 <div className="space-y-3.5 font-sans">
-                   <h4 className="font-bold text-xs uppercase tracking-widest text-[#7c2d12] dark:text-amber-500 flex items-center gap-1.5 pb-2 border-b">
-                      📺 OUTREACH MEDIA & VIDEO PLAYLIST DIRECTORY
+                   <h4 className="font-bold text-xs uppercase tracking-widest text-amber-900 dark:text-amber-500 flex items-center gap-1.5 pb-2 border-b border-stone-200 dark:border-stone-800">
+                      <Video className="h-4 w-4 shrink-0" />
+                      <span>Outreach Media &amp; Video Playlist Directory</span>
                    </h4>
-                   <p className="text-[11.5px] text-stone-550 leading-relaxed font-sans">
-                      Watch instructional sermon archives, advanced computer engineering laboratories, and leadership panel podcasts filtered by student interest:
+                   <p className="text-[11.5px] text-stone-500 dark:text-stone-400 leading-relaxed font-sans">
+                      Select an outreach category below to inspect curated lecture recordings or switch straight to the full Sermons &amp; Outreach video gallery.
                    </p>
                    
                    <div className="grid sm:grid-cols-4 gap-4 pb-2">
                       {[
                         { id: "rel", label: "Religion & Ministerial Outreach", desc: "Theological lectures, devotionals, and church administration forums.", views: "Religion", fileCount: 4 },
                         { id: "lead", label: "Strategic Leadership", desc: "Ethics in management, strategic decisions, and civic coordination.", views: "Leadership", fileCount: 3 },
-                        { id: "fun", label: "Enjoyment & Creative Artistry", desc: "Sermonic poetry, sacred acoustics, and creative design.", views: "Enjoyment/Fun", fileCount: 2 },
+                        { id: "fun", label: "Enjoyment & Creative Artistry", desc: "Sermonic poetry, sacred acoustics, and creative design.", views: "Arts", fileCount: 2 },
                         { id: "tech", label: "Technology Labs", desc: "Database structures, terminal compilations, and React hooks.", views: "Technology", fileCount: 5 }
-                      ].map(ch => (
-                         <div key={ch.id} className="p-4 border border-stone-150 dark:border-stone-850 rounded-xl bg-[#fafbfc] dark:bg-stone-900/10 hover:bg-stone-50 dark:hover:bg-stone-900 hover:shadow-2xs transition text-left cursor-pointer" onClick={() => {
-                           alert(`Streaming dynamic, continuous lecture recordings in the outreach section for: ${ch.label}. Keep studying!`);
-                         }}>
+                      ].map(ch => {
+                        const isSelected = activeOutreachChannel === ch.id;
+                        return (
+                         <button
+                           type="button"
+                           key={ch.id}
+                           onClick={() => setActiveOutreachChannel(isSelected ? null : ch.id)}
+                           className={`p-4 border rounded-xl transition text-left cursor-pointer ${
+                             isSelected
+                               ? "border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 shadow-sm"
+                               : "border-stone-200 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-900/30 hover:bg-stone-50 dark:hover:bg-stone-900"
+                           }`}
+                         >
                             <span className="text-[8px] font-mono font-bold bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 px-2 py-0.5 rounded uppercase tracking-wider">{ch.views}</span>
                             <h5 className="font-extrabold text-xs text-stone-900 dark:text-white mt-2 uppercase leading-snug">{ch.label}</h5>
-                            <p className="text-[10px] text-stone-500 mt-1 lines-clamp-2 leading-relaxed">{ch.desc}</p>
-                            <span className="text-[9px] text-amber-700 dark:text-amber-400 block mt-2.5 font-bold font-mono"> ▶ PLAY VIDEO CHANNELS ({ch.fileCount} clips)</span>
-                         </div>
-                      ))}
+                            <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-1 line-clamp-2 leading-relaxed">{ch.desc}</p>
+                            <span className="text-[9px] text-amber-700 dark:text-amber-400 inline-flex items-center gap-1 mt-2.5 font-bold font-mono uppercase">
+                              <Play className="h-3 w-3 shrink-0" />
+                              <span>{isSelected ? "Channel Selected" : `Open Channel (${ch.fileCount} clips)`}</span>
+                            </span>
+                         </button>
+                        );
+                      })}
                    </div>
+
+                   {activeOutreachChannel && (
+                     <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                       <div className="space-y-0.5">
+                         <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-amber-800 dark:text-amber-300">Selected Outreach Playlist</span>
+                         <p className="text-stone-700 dark:text-stone-300 font-medium">
+                           Full lecture recordings, sermon media, and devotional clips for this channel are hosted in the Zion Sermons &amp; Outreach Portal.
+                         </p>
+                       </div>
+                       <div className="flex items-center gap-2 shrink-0">
+                         {onNavigate && (
+                           <button
+                             type="button"
+                             onClick={() => onNavigate("sermons")}
+                             className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] uppercase tracking-wider transition cursor-pointer"
+                           >
+                             Open Video Portal
+                           </button>
+                         )}
+                         <button
+                           type="button"
+                           onClick={() => setActiveOutreachChannel(null)}
+                           className="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-[11px] font-semibold cursor-pointer hover:bg-white dark:hover:bg-stone-900"
+                         >
+                           Close
+                         </button>
+                       </div>
+                     </div>
+                   )}
                 </div>
 
         {/* Success Message Banner */}
@@ -4169,9 +4500,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           <button
             type="button"
             onClick={handleSimulateBatchBooks}
-            className="bg-stone-100 hover:bg-stone-200 dark:bg-stone-850 dark:hover:bg-stone-800 text-stone-900 dark:text-stone-100 font-extrabold text-[11px] uppercase tracking-wide px-4 py-2.5 rounded-xl border border-stone-205 dark:border-stone-750 shrink-0 transition cursor-pointer flex items-center space-x-1 shadow-2xs"
+            className="bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-900 dark:text-stone-100 font-extrabold text-[11px] uppercase tracking-wide px-4 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 shrink-0 transition cursor-pointer flex items-center space-x-1 shadow-2xs"
           >
-            <Sparkles className="h-3.5 w-3.5 text-yellow-500 shrink-0 animate-pulse" />
+            <Sparkles className="h-3.5 w-3.5 text-yellow-500 shrink-0" />
             <span>Simulate 3 Reference eBooks</span>
           </button>
         </div>
@@ -4181,18 +4512,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
           
           {/* Uploader Desk Column: Multi-File Selection & Categorization Form */}
           <div className="lg:col-span-4 space-y-4">
-            <div className="rounded-2xl border border-stone-200 dark:border-stone-850 bg-stone-50/55 dark:bg-stone-900/40 p-5 space-y-4">
+            <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/40 p-5 space-y-4">
               <div className="flex items-center space-x-1.5 text-stone-900 dark:text-stone-100 font-black text-xs uppercase tracking-wider">
-                <UploadCloud className="h-4.5 w-4.5 text-red-750 dark:text-rose-400" />
+                <UploadCloud className="h-4 w-4 text-red-700 dark:text-rose-400" />
                 <span>Batch Book Uploader</span>
               </div>
               
-              <p className="text-[11px] text-stone-500 leading-relaxed">
-                Select multiple books, reports, or research sheets. Give each ebook its specific division focus (Ethical Leadership or Computer Tech) for correct placement.
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+                Select multiple books, reports, or research sheets. Assign each eBook to Leadership, Technology, or Theology &amp; Bible Studies for clean placement.
               </p>
 
               {/* HTML5 Drag-and-Drop Batch File selector */}
-              <div className="border border-dashed border-stone-300 dark:border-stone-750 bg-white dark:bg-stone-950 p-6 rounded-xl text-center space-y-2 relative focus-within:ring-2 focus-within:ring-red-700">
+              <div className="border border-dashed border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 p-6 rounded-xl text-center space-y-2 relative focus-within:ring-2 focus-within:ring-red-700">
                 <input
                   type="file"
                   multiple
@@ -4202,9 +4533,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                 />
                 <div className="flex flex-col items-center justify-center pointer-events-none">
-                  <UploadCloud className="h-8 w-8 text-stone-400 animate-pulse mb-1" />
+                  <UploadCloud className="h-8 w-8 text-stone-400 mb-1" />
                   <span className="text-[11px] font-bold text-stone-700 dark:text-stone-300 block">Click or Drop Multiple Files</span>
-                  <span className="text-[9px] text-stone-450 block">supporting PDF, TXT, DOCX</span>
+                  <span className="text-[9px] text-stone-400 block">supporting PDF, TXT, DOCX</span>
                 </div>
               </div>
 
@@ -4214,8 +4545,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   <div className="flex justify-between items-center border-b border-stone-200 dark:border-stone-800 pb-1.5">
                     <span className="text-[10px] uppercase font-mono tracking-widest font-black text-stone-400">{pendingBooks.length} Books to Publish</span>
                     <button 
+                      type="button"
                       onClick={() => setPendingBooks([])} 
-                      className="text-[9px] text-stone-400 hover:text-red-650 uppercase font-mono font-bold cursor-pointer"
+                      className="text-[9px] text-stone-400 hover:text-red-600 uppercase font-mono font-bold cursor-pointer"
                     >
                       Clear [x]
                     </button>
@@ -4228,14 +4560,14 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                         <button
                           type="button"
                           onClick={() => handleRemovePendingBook(pb.tempId)}
-                          className="absolute top-2.5 right-2.5 text-stone-405 hover:text-red-600 cursor-pointer p-0.5"
+                          className="absolute top-2.5 right-2.5 text-stone-400 hover:text-red-600 cursor-pointer p-0.5"
                           title="Remove book"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
                         
                         <div className="pr-5">
-                          <span className="text-[9px] font-mono font-extrabold text-stone-400 block uppercase">Ebook {index+1} • {pb.fileSize}</span>
+                          <span className="text-[9px] font-mono font-extrabold text-stone-400 block uppercase">Ebook {index+1} - {pb.fileSize}</span>
                           <input
                             type="text"
                             value={pb.title}
@@ -4244,7 +4576,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                               setPendingBooks(prev => prev.map(x => x.tempId === pb.tempId ? { ...x, title: t } : x));
                             }}
                             placeholder="Book Title"
-                            className="w-full font-bold bg-transparent text-stone-900 dark:text-white border-b border-dashed border-stone-200 hover:border-stone-450 focus:border-red-700 focus:outline-none py-0.5 text-xs text-ellipsis placeholder-stone-400"
+                            className="w-full font-bold bg-transparent text-stone-900 dark:text-white border-b border-dashed border-stone-200 hover:border-stone-400 focus:border-red-700 focus:outline-none py-0.5 text-xs text-ellipsis placeholder-stone-400"
                           />
                         </div>
 
@@ -4259,7 +4591,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                                 setPendingBooks(prev => prev.map(x => x.tempId === pb.tempId ? { ...x, author: a } : x));
                               }}
                               placeholder="Author Name"
-                              className="w-full bg-transparent border-b border-dashed border-stone-200 hover:border-stone-450 focus:border-red-700 text-stone-800 dark:text-stone-200 focus:outline-none py-0.5 text-[10px]"
+                              className="w-full bg-transparent border-b border-dashed border-stone-200 hover:border-stone-400 focus:border-red-700 text-stone-800 dark:text-stone-200 focus:outline-none py-0.5 text-[10px]"
                             />
                           </div>
                           
@@ -4273,8 +4605,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                               }}
                               className="w-full bg-transparent border-b border-dashed border-stone-200 focus:border-red-700 text-stone-800 dark:text-stone-200 focus:outline-none py-0.5 text-[10px] cursor-pointer"
                             >
-                              <option value="Leadership" className="dark:bg-stone-950 text-xs text-stone-900 dark:text-stone-100">🎓 Leadership</option>
-                              <option value="Technology" className="dark:bg-stone-950 text-xs text-stone-900 dark:text-stone-100">💻 Technology</option>
+                              <option value="Leadership" className="dark:bg-stone-950 text-xs text-stone-900 dark:text-stone-100">Leadership</option>
+                              <option value="Technology" className="dark:bg-stone-950 text-xs text-stone-900 dark:text-stone-100">Technology</option>
+                              <option value="Religion" className="dark:bg-stone-950 text-xs text-stone-900 dark:text-stone-100">Theology &amp; Bible Studies</option>
                             </select>
                           </div>
                         </div>
@@ -4299,9 +4632,9 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   <button
                     type="button"
                     onClick={handlePublishBatchBooks}
-                    className="w-full bg-red-750 hover:bg-red-850 dark:bg-rose-600 dark:hover:bg-rose-700 text-white py-3.5 rounded-xl text-xs font-extrabold uppercase tracking-wide transition shadow-sm cursor-pointer block"
+                    className="w-full bg-red-700 hover:bg-red-800 dark:bg-rose-600 dark:hover:bg-rose-700 text-white py-3.5 rounded-xl text-xs font-extrabold uppercase tracking-wide transition shadow-sm cursor-pointer block"
                   >
-                    Verify & Publish {pendingBooks.length} Reference Books
+                    Verify &amp; Publish {pendingBooks.length} Reference Books
                   </button>
                 </div>
               ) : (
@@ -4323,12 +4656,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 value={librarySearch}
                 onChange={(e) => setLibrarySearch(e.target.value)}
                 placeholder="Search syllabus books or student whitepapers..."
-                className="text-xs bg-white dark:bg-stone-950 px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-850 focus:outline-none focus:ring-1 focus:ring-red-700 w-full sm:max-w-xs cursor-text text-stone-905 focus:bg-white dark:focus:bg-stone-950 dark:text-stone-100"
+                className="text-xs bg-white dark:bg-stone-950 px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-800 focus:outline-none focus:ring-1 focus:ring-red-700 w-full sm:max-w-xs cursor-text text-stone-900 focus:bg-white dark:focus:bg-stone-950 dark:text-stone-100"
               />
 
               <div className="flex items-center space-x-2 text-[11px]">
                 <span className="font-mono text-stone-400 font-bold uppercase tracking-wider hidden sm:inline">Active Track Filter:</span>
-                <span className="font-bold text-stone-700 dark:text-stone-300 font-mono text-[10.5px] bg-stone-200/50 dark:bg-stone-800 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-750">
+                <span className="font-bold text-stone-700 dark:text-stone-300 font-mono text-[10.5px] bg-stone-200/50 dark:bg-stone-800 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700">
                   {activeSchool === "all" ? "All Schools Library" : activeSchool === "computer" ? "Computer IT Library" : activeSchool === "bible" ? "Bible School Library" : "Leadership Library"}
                 </span>
               </div>
@@ -4343,22 +4676,26 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   return false;
                 }
                 
-                // If we're on computerized school track, default we filter and elevate Technology / Science books
+                // Computer & ICT school track
                 if (activeSchool === "computer") {
                   return b.category === "Technology" || b.category === "Science" || b.category === "Business";
                 }
-                // If we're on leadership track, elevate Leadership / Non-Fiction / Self-Help / Education
+                // Bible Seminary school track
+                if (activeSchool === "bible") {
+                  return b.category === "Religion" || b.category === "Christian Books" || b.category === "Theology" || b.category === "Education" || b.category === "Leadership";
+                }
+                // Leadership school track
                 if (activeSchool === "leadership") {
                   return b.category === "Leadership" || b.category === "Business" || b.category === "Self-Help" || b.category === "Education" || b.category === "Non-Fiction";
                 }
-                // Both tracks shown
+                // All tracks shown
                 return true;
               });
 
               if (filtered.length === 0) {
                 return (
-                  <div className="rounded-2xl border border-stone-200 dark:border-stone-850 bg-white dark:bg-stone-950 p-10 text-center text-stone-450 text-xs italic">
-                    No specialized reference books match your active division filter or search keyword in this layout view. Publish custom chapters using the Batch Uploader on the left!
+                  <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 p-10 text-center text-stone-400 text-xs italic">
+                    No specialized reference books match your active division filter or search keyword in this layout view. Publish custom chapters using the Batch Uploader on the left.
                   </div>
                 );
               }
@@ -4366,18 +4703,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               return (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {filtered.map(b => (
-                    <div key={b.id} className="rounded-2xl border border-stone-200 dark:border-stone-850 bg-white dark:bg-stone-950 p-4 flex gap-4 transition-all hover:bg-stone-50/20 dark:hover:bg-stone-900/40 text-xs">
+                    <div key={b.id} className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-950 p-4 flex gap-4 transition-all hover:bg-stone-50/40 dark:hover:bg-stone-900/40 text-xs">
                       <div className="h-28 w-20 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
                         <img src={b.coverImage} className="w-full h-full object-contain" referrerPolicy="no-referrer" alt={b.title} />
                       </div>
                       
                       <div className="flex flex-col justify-between min-w-0 flex-1 text-left">
                         <div>
-                          <span className="text-[9px] font-mono uppercase bg-stone-105 dark:bg-stone-900 border border-stone-200/65 dark:border-stone-800 text-stone-500 dark:text-stone-400 rounded px-1.5 py-0.5 font-bold w-fit block mb-1">
-                            {b.pages} Pages • {b.fileSize || "1.2MB"}
+                          <span className="text-[9px] font-mono uppercase bg-stone-100 dark:bg-stone-900 border border-stone-200/70 dark:border-stone-800 text-stone-500 dark:text-stone-400 rounded px-1.5 py-0.5 font-bold w-fit block mb-1">
+                            {b.pages} Pages - {b.fileSize || "1.2MB"}
                           </span>
                           <h4 className="font-extrabold text-stone-900 dark:text-stone-100 line-clamp-1 text-[13px]">{b.title}</h4>
-                          <span className="text-[10.5px] text-stone-550 italic block mb-1">by {b.author}</span>
+                          <span className="text-[10.5px] text-stone-500 italic block mb-1">by {b.author}</span>
                           <p className="text-[10.5px] text-stone-500 dark:text-stone-400 leading-normal line-clamp-2">{b.description}</p>
                         </div>
 
@@ -4385,7 +4722,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                           <button
                             type="button"
                             onClick={() => setActiveReadingBook(b)}
-                            className="w-full flex items-center justify-center space-x-1.5 rounded-lg bg-stone-900 hover:bg-red-750 text-white dark:bg-stone-850 dark:hover:bg-rose-700 font-bold py-1.5 px-3 text-[10.5px] transition cursor-pointer"
+                            className="w-full flex items-center justify-center space-x-1.5 rounded-lg bg-stone-900 hover:bg-red-700 text-white dark:bg-stone-800 dark:hover:bg-rose-700 font-bold py-1.5 px-3 text-[10.5px] transition cursor-pointer"
                           >
                             <BookOpen className="h-3.5 w-3.5 shrink-0" />
                             <span>Open Reference Text</span>
@@ -4410,7 +4747,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               {/* Reader Header */}
               <div className="bg-stone-900 text-white p-5 flex items-center justify-between border-b border-stone-800 text-xs">
                 <div className="flex items-center space-x-3.5 min-w-0 text-left">
-                  <div className="h-10 w-7 shrink-0 rounded bg-stone-850 overflow-hidden flex items-center justify-center">
+                  <div className="h-10 w-7 shrink-0 rounded bg-stone-800 overflow-hidden flex items-center justify-center">
                     <img src={activeReadingBook.coverImage} className="w-full h-full object-contain" alt="" />
                   </div>
                   <div className="min-w-0">
@@ -4418,7 +4755,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                       {activeReadingBook.category} reference book
                     </span>
                     <h4 className="font-extrabold text-white truncate text-xs sm:text-sm mt-0.5">{activeReadingBook.title}</h4>
-                    <p className="text-[10px] text-stone-400">Authored by {activeReadingBook.author} • Curated Free Access</p>
+                    <p className="text-[10px] text-stone-400">Authored by {activeReadingBook.author} - Curated Free Access</p>
                   </div>
                 </div>
                 
@@ -4440,13 +4777,13 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 ) : (
                   <div className="space-y-4">
                     <h3 className="font-display font-black text-sm uppercase border-b border-stone-100 dark:border-stone-800 pb-2 text-stone-900 dark:text-white">
-                      {activeReadingBook.title.toUpperCase()} — SYLLABUS DISCOURSE
+                      {activeReadingBook.title.toUpperCase()} - SYLLABUS DISCOURSE
                     </h3>
                     <p className="font-bold italic">Reference Companion Study Materials | Registered Archive {activeReadingBook.id}</p>
                     <p>
-                      You are currently viewing a verified, free-access academic publication registered inside the digital school's library ledger. This textbook features direct, complete, page-by-page guidelines on {activeReadingBook.category === "Leadership" ? "ethical governance structures, political organization theory, and the implementation guidelines of servant statesmanship" : "computer server-side routing, high-performance runtime optimization, sandboxed interpreters, and decentralized informatics systems in rural regions like Bungoma, Kenya"}.
+                      You are currently viewing a verified, free-access academic publication registered inside the digital school library ledger. This textbook features direct, complete guidelines on {activeReadingBook.category === "Leadership" ? "ethical governance structures, political organization theory, and servant leadership" : activeReadingBook.category === "Religion" || activeReadingBook.category === "Christian Books" || activeReadingBook.category === "Theology" ? "scriptural interpretation, biblical theology, and practical ministry service" : "computer server-side routing, runtime optimization, and information systems"}.
                     </p>
-                    <h3 className="font-bold text-stone-900 dark:text-white pt-2 text-xs uppercase font-mono">Chapter 1: Foundational Paradigm & System Dynamics</h3>
+                    <h3 className="font-bold text-stone-900 dark:text-white pt-2 text-xs uppercase font-mono">Chapter 1: Foundational Paradigm &amp; System Dynamics</h3>
                     <p>
                       Curated materials suggest that modern administrative paradigms must integrate technological speed with solid, transparent ethics. High-concurrency operations require robust sandbox testing processes, ensuring all container ports and networks bind only under authorized security scopes. Offline capabilities serve as a crucial resilience strategy, guaranteeing that local libraries function autonomously during internet disruptions.
                     </p>
@@ -4459,7 +4796,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               </div>
 
               {/* Reading footer */}
-              <div className="bg-stone-55 dark:bg-stone-850 p-4 border-t border-stone-200 dark:border-stone-800 flex justify-between items-center text-[10.5px] text-stone-400 font-mono">
+              <div className="bg-stone-50 dark:bg-stone-800 p-4 border-t border-stone-200 dark:border-stone-800 flex justify-between items-center text-[10.5px] text-stone-400 font-mono">
                 <span>PAGES: 1 - {activeReadingBook.pages || 150} INCLUSIVE</span>
                 <span>VERIFICATION STATE: APPROVED SCHOLASTIC MANUAL</span>
               </div>
@@ -4477,30 +4814,30 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
       {/* SAFARICOM M-PESA STK MODAL */}
       {showPaymentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none p-4">
           <div className="bg-white dark:bg-stone-950 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl p-6 max-w-md w-full text-left space-y-4 animate-in zoom-in-95">
             <div className="flex justify-between items-center border-b border-stone-100 dark:border-stone-900 pb-3">
-              <div className="flex items-center space-x-1.5 text-stone-905 dark:text-stone-105">
+              <div className="flex items-center space-x-1.5 text-stone-900 dark:text-stone-100">
                 <Landmark className="h-5 w-5 text-emerald-600" />
                 <span className="font-display font-black text-xs uppercase tracking-wider">M-Pesa Web STK Gateway</span>
               </div>
-              <button onClick={() => setShowPaymentModal(false)} className="text-stone-450 hover:text-stone-600">
+              <button type="button" onClick={() => setShowPaymentModal(false)} className="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="text-xs text-stone-500 dark:text-stone-401 leading-relaxed font-sans">
+            <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed font-sans">
               Tuition and lectures are completely free on Zion Digital Academy. To award collegiate credits, verify academic assessments, and unlock your printed credential assets, submit the standard filing fee.
             </p>
 
             <div className="bg-stone-50 dark:bg-stone-900 rounded-xl p-3.5 border border-stone-200 dark:border-stone-800 flex items-center justify-between text-xs transition-colors">
               <div>
-                <span className="font-bold text-stone-550 block text-[10px] uppercase font-mono tracking-wider">Credential Plan:</span>
-                <span className="font-extrabold text-[#111] dark:text-[#eee]">Graduate Scholar Fellowship Diploma</span>
+                <span className="font-bold text-stone-500 block text-[10px] uppercase font-mono tracking-wider">Credential Plan:</span>
+                <span className="font-extrabold text-stone-900 dark:text-stone-100">Graduate Scholar Fellowship Diploma</span>
               </div>
               <div className="text-right">
-                <span className="font-bold text-stone-550 block text-[10px] uppercase font-mono tracking-wider">Filing cost:</span>
-                <span className="font-bold text-emerald-605 text-sm">KES {certificateFee}</span>
+                <span className="font-bold text-stone-500 block text-[10px] uppercase font-mono tracking-wider">Filing cost:</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">KES {certificateFee}</span>
               </div>
             </div>
 
@@ -4514,10 +4851,20 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   required
                   placeholder="0712345678"
                   value={checkoutPhone}
-                  onChange={(e) => setCheckoutPhone(e.target.value)}
-                  className="w-full text-xs p-3.5 border border-stone-250 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 rounded-xl text-stone-900 dark:text-stone-105 focus:outline-none"
+                  onChange={(e) => {
+                    setCheckoutPhone(e.target.value);
+                    if (certPaymentError) setCertPaymentError(null);
+                  }}
+                  className="w-full text-xs p-3.5 border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 rounded-xl text-stone-900 dark:text-stone-100 focus:outline-none"
                 />
               </div>
+
+              {certPaymentError && (
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>{certPaymentError}</span>
+                </div>
+              )}
 
               <button
                 type="submit"
@@ -4530,9 +4877,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     <span>Processing Secure Gateway STK...</span>
                   </>
                 ) : (
-                  <>
-                    <span>Submit Payment of KES {certificateFee}</span>
-                  </>
+                  <span>Submit Payment of KES {certificateFee}</span>
                 )}
               </button>
             </form>
@@ -4540,51 +4885,54 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         </div>
       )}
 
-      {/* ⚖️ Zion Constituent Schools Compliance & Legal Policy Footer */}
-      <div id="zion_legal_compliance_footer" className="mt-16 pt-8 border-t border-stone-200 dark:border-stone-850 text-center space-y-4 font-sans select-none pb-8">
-        <div className="flex flex-wrap justify-center gap-6 text-[10.5px] font-bold text-stone-600 dark:text-stone-400 font-display uppercase tracking-widest">
+      {/* Zion Constituent Schools Compliance & Legal Policy Footer */}
+      <div id="zion_legal_compliance_footer" className="mt-16 pt-8 border-t border-stone-200 dark:border-stone-800 text-center space-y-4 font-sans select-none pb-8">
+        <div className="flex flex-wrap justify-center items-center gap-6 text-[10.5px] font-bold text-stone-600 dark:text-stone-400 font-display uppercase tracking-widest">
           <button 
             type="button" 
             onClick={() => setShowComplianceModal("terms")} 
-            className="hover:text-red-750 dark:hover:text-amber-500 hover:scale-[1.01] cursor-pointer transition underline decoration-dotted decoration-stone-400 decoration-1"
+            className="inline-flex items-center gap-1.5 hover:text-red-700 dark:hover:text-amber-500 cursor-pointer transition underline decoration-dotted decoration-stone-400 decoration-1"
           >
-            📜 Terms & Academic Integrity Policy
+            <FileText className="h-3.5 w-3.5 shrink-0" />
+            <span>Terms &amp; Academic Integrity Policy</span>
           </button>
-          <span className="text-stone-300 dark:text-stone-800">•</span>
+          <span className="text-stone-300 dark:text-stone-700">|</span>
           <button 
             type="button" 
             onClick={() => setShowComplianceModal("privacy")} 
-            className="hover:text-red-750 dark:hover:text-amber-500 hover:scale-[1.01] cursor-pointer transition underline decoration-dotted decoration-stone-400 decoration-1"
+            className="inline-flex items-center gap-1.5 hover:text-red-700 dark:hover:text-amber-500 cursor-pointer transition underline decoration-dotted decoration-stone-400 decoration-1"
           >
-            🔒 Privacy & Personal Data protection
+            <Lock className="h-3.5 w-3.5 shrink-0" />
+            <span>Privacy &amp; Personal Data Protection</span>
           </button>
-          <span className="text-stone-300 dark:text-stone-800">•</span>
+          <span className="text-stone-300 dark:text-stone-700">|</span>
           <button 
             type="button" 
             onClick={() => setShowComplianceModal("accreditation")} 
-            className="hover:text-red-750 dark:hover:text-amber-500 hover:scale-[1.01] cursor-pointer transition underline decoration-dotted decoration-stone-400 decoration-1"
+            className="inline-flex items-center gap-1.5 hover:text-red-700 dark:hover:text-amber-500 cursor-pointer transition underline decoration-dotted decoration-stone-400 decoration-1"
           >
-            🛡️ Accreditation & Compliance Charter
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>Accreditation &amp; Compliance Charter</span>
           </button>
         </div>
         <p className="text-[10px] text-stone-500 dark:text-stone-400 leading-relaxed max-w-2xl mx-auto font-sans">
-          Zion Constituent Schools operates under the sacred character-driven "Character, Truth & Utility" covenant framework. Dedicated to scalable Web3 and AI-driven vocational training in East Africa. Reconciled and audited with Safaricom M-Pesa academic ledger endpoints.
+          Zion Constituent Schools operates under the character-driven "Character, Truth &amp; Utility" framework. Dedicated to practical digital, theological, and leadership training in East Africa. Reconciled and audited with Safaricom M-Pesa academic ledger endpoints.
         </p>
       </div>
 
       {/* Stateful Legal and Compliance Modal Overlay */}
       {showComplianceModal && (
         <div id="compliance_legal_overlay" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
-          <div className="w-full max-w-xl bg-white dark:bg-stone-950 border border-stone-250 dark:border-stone-850 rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col my-8 animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-xl bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col my-8 animate-in zoom-in-95 duration-200">
             
             {/* Modal Header */}
             <div className={`p-6 text-white relative ${
-              showComplianceModal === "terms" ? "bg-red-850" : (showComplianceModal === "privacy" ? "bg-stone-900" : "bg-blue-900")
+              showComplianceModal === "terms" ? "bg-red-800" : (showComplianceModal === "privacy" ? "bg-stone-900" : "bg-blue-900")
             }`}>
               <button 
                 type="button" 
                 onClick={() => setShowComplianceModal(null)} 
-                className="absolute top-4 right-4 text-white/80 hover:text-white hover:scale-110 p-2 rounded-full hover:bg-white/10 transition cursor-pointer"
+                className="absolute top-4 right-4 text-white/80 hover:text-white p-2 rounded-full hover:bg-white/10 transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -4596,12 +4944,12 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 
                 <h3 className="font-display font-black text-sm uppercase tracking-widest">
                   {showComplianceModal === "terms" && "Terms & Conditions & Academic Integrity License"}
-                  {showComplianceModal === "privacy" && "Personal Data protection & Privacy Policy Guidelines"}
+                  {showComplianceModal === "privacy" && "Personal Data Protection & Privacy Policy Guidelines"}
                   {showComplianceModal === "accreditation" && "Zion Constituent School Accreditation Charter"}
                 </h3>
               </div>
               <p className="text-[10px] text-stone-200 mt-1 font-mono uppercase tracking-widest">
-                Official Document No: {showComplianceModal === "terms" ? "ZIO-TERM-2026-V1" : (showComplianceModal === "privacy" ? "ZIO-PRIV-2026-V1" : "ZIO-ACCR-2026-V1")} • Status: ACTIVE/RELEASED
+                Official Document No: {showComplianceModal === "terms" ? "ZIO-TERM-2026-V1" : (showComplianceModal === "privacy" ? "ZIO-PRIV-2026-V1" : "ZIO-ACCR-2026-V1")} - Status: ACTIVE/RELEASED
               </p>
             </div>
 
@@ -4610,7 +4958,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
               
               {showComplianceModal === "terms" && (
                 <div className="space-y-4">
-                  <div className="p-3 bg-red-100/30 dark:bg-red-950/10 border-l-4 border-red-700 rounded-r-lg">
+                  <div className="p-3 bg-red-100/30 dark:bg-red-950/10 border border-red-200 dark:border-red-900/40 rounded-lg">
                     <strong className="block text-red-900 dark:text-red-400 uppercase tracking-wider text-[10px] font-mono font-bold mb-1">Academic Integrity Undertaking</strong>
                     All students matriculating into Zion Constituent Schools pledge to uphold strict honesty, character, and scholastic rigor.
                   </div>
@@ -4621,17 +4969,17 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                       Scholars are expected to complete the designated 12-Week course tracks (incorporating Character, Truth, and Utility principles). Regular engagement with the online student portal, quizzes, exams, and community forums is required to complete assignments.
                     </p>
 
-                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">2. Course Fees & Financial Stewardship</h4>
+                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">2. Course Fees &amp; Financial Stewardship</h4>
                     <p>
                       Academic sustainability requires a flat enrollment/tuition fee of <strong>KES 2,500</strong> for certified course tracks. This is non-refundable and directly supports the continuous operations of local server-side grading nodes, custom AI tutor processing bounds, sandbox terminal setups, and certified digital transcript storage.
                     </p>
 
-                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">3. Plagiarism & Generative Integrity Policy</h4>
+                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">3. Plagiarism &amp; Generative Integrity Policy</h4>
                     <p>
-                      While Zion Integrates direct AI Teaching Assistants as personalized 24/7 tutors, students must do their own work. AI solutions must guide study, not replace active research. Exclusively copy-pasting unedited AI essays or source scripts in exams triggers automatic audit and invalidates progress records.
+                      While Zion integrates direct AI Teaching Assistants as personalized 24/7 tutors, students must do their own work. AI solutions must guide study, not replace active research. Exclusively copy-pasting unedited AI essays or source scripts in exams triggers automatic audit and invalidates progress records.
                     </p>
 
-                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">4. Pass Metric & Certificate Authority</h4>
+                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">4. Pass Metric &amp; Certificate Authority</h4>
                     <p>
                       To qualify for the certified digital diploma and PDF download, scholars must achieve an average final score of <strong>80% or greater</strong> across modular exams and assignments. Failed attempts may be retaken after a minimum cooling period of 2 hours.
                     </p>
@@ -4641,7 +4989,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
               {showComplianceModal === "privacy" && (
                 <div className="space-y-4">
-                  <div className="p-3 bg-emerald-100/30 dark:bg-emerald-950/10 border-l-4 border-emerald-600 rounded-r-lg">
+                  <div className="p-3 bg-emerald-100/30 dark:bg-emerald-950/10 border border-emerald-200 dark:border-emerald-900/40 rounded-lg">
                     <strong className="block text-emerald-900 dark:text-emerald-400 uppercase tracking-wider text-[10px] font-mono font-bold mb-1">Personal Data Protection Notice</strong>
                     Zion Schools adheres to the strict legal boundaries and student privileges detailed in the Kenya Data Protection Act.
                   </div>
@@ -4652,7 +5000,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                       For secure matriculation, Zion registers student names, contact email addresses, mobile numbers (specifically Safaricom/Airtel lines for billing M-Pesa interactions), and academic performance logs (quiz inputs, raw scores, and essay drafts).
                     </p>
 
-                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">2. Secure Ledger Processing & Payment Safeguards</h4>
+                    <h4 className="font-bold text-stone-900 dark:text-white uppercase tracking-wider text-[10.5px]">2. Secure Ledger Processing &amp; Payment Safeguards</h4>
                     <p>
                       All payment records, Safaricom M-Pesa transaction reference strings, and certificate IDs are compiled in an isolated, secure state model. We never store credit card data directly, and transaction details are reconciled with the Safaricom instant ledger to ensure maximum cyber hygiene.
                     </p>
@@ -4672,7 +5020,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
               {showComplianceModal === "accreditation" && (
                 <div className="space-y-4">
-                  <div className="p-3 bg-blue-105/35 dark:bg-blue-950/10 border-l-4 border-blue-700 rounded-r-lg">
+                  <div className="p-3 bg-blue-100/40 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-lg">
                     <strong className="block text-blue-900 dark:text-blue-400 uppercase tracking-wider text-[10px] font-mono font-bold mb-1">Dual-Key Validation Charter</strong>
                     Zion Constituent Schools operates as an independent post-secondary technical institute, implementing certified vocational education frameworks.
                   </div>
@@ -4699,19 +5047,16 @@ Prepare for your master certifications by reviewing the definitions of absolute 
             </div>
 
             {/* Modal Actions */}
-            <div className="p-5 border-t border-stone-200 dark:border-stone-850 bg-stone-50 dark:bg-stone-901 flex items-center justify-between">
-              <span className="text-[10px] font-mono text-stone-400">© 2026 Zion Constituent Schools</span>
+            <div className="p-5 border-t border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 flex items-center justify-between">
+              <span className="text-[10px] font-mono text-stone-400">2026 Zion Constituent Schools</span>
               <button 
                 type="button" 
-                onClick={() => {
-                  alert("Thank you for reviewing our compliance policies. These guidelines maintain the high academic values and data security of the Zion academic network.");
-                  setShowComplianceModal(null);
-                }}
+                onClick={() => setShowComplianceModal(null)}
                 className={`px-5 py-2 rounded-xl text-white font-extrabold text-[11px] uppercase tracking-wider cursor-pointer font-sans transition ${
-                  showComplianceModal === "terms" ? "bg-red-700 hover:bg-red-850" : (showComplianceModal === "privacy" ? "bg-stone-900 hover:bg-black" : "bg-blue-700 hover:bg-blue-800")
+                  showComplianceModal === "terms" ? "bg-red-700 hover:bg-red-800" : (showComplianceModal === "privacy" ? "bg-stone-900 hover:bg-black" : "bg-blue-700 hover:bg-blue-800")
                 }`}
               >
-                Acknowledge & Close Policy
+                Acknowledge &amp; Close Policy
               </button>
             </div>
 
@@ -4719,39 +5064,49 @@ Prepare for your master certifications by reviewing the definitions of absolute 
         </div>
       )}
 
-      {/* CONGRATULATIONS CONGRATS EXAM MODAL */}
+      {/* CONGRATULATIONS EXAM MODAL */}
       {showCongratsModal && (
         <div id="exam_congrats_modal" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs select-none">
-          <div className="w-full max-w-md bg-white dark:bg-stone-901 border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 text-center">
+          <div className="w-full max-w-md bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 text-center">
             
-            {/* Celebration Sparkles Graphics Banner */}
+            {/* Celebration Graphics Banner */}
             <div className="bg-red-700 p-8 text-white relative overflow-hidden flex flex-col items-center justify-center">
               <div className="absolute inset-0 bg-radial-gradient from-white/10 to-transparent pointer-events-none" />
               <div className="rounded-full bg-white/10 p-4 mb-3 shrink-0">
-                <Award className="h-12 w-12 text-amber-300 animate-bounce" />
+                <Award className="h-12 w-12 text-amber-300" />
               </div>
-              <h3 className="font-display font-black text-lg uppercase tracking-wider font-sans">Congratulations Scholar!</h3>
-              <p className="text-xs text-red-101 mt-1 font-mono">Exam successfully finalized & graded!</p>
+              <h3 className="font-display font-black text-lg uppercase tracking-wider font-sans">Assessment Recorded</h3>
+              <p className="text-xs text-red-100 mt-1 font-mono">Exam successfully finalized and graded</p>
             </div>
 
             <div className="p-6 space-y-5 text-center">
               <div>
                 <span className="text-[10px] font-mono uppercase font-bold text-stone-400 block tracking-widest mb-1">YOUR EXAM GRADE ACHIEVEMENT</span>
                 <strong className="text-4xl font-black font-mono text-zinc-950 dark:text-white">{congratsScore}%</strong>
-                <span className={`text-xs font-bold block mt-1.5 ${congratsScore >= 80 ? "text-green-600" : "text-amber-600"}`}>
-                  {congratsScore >= 80 ? "🎉 RIGOROUS PASS (80%+ SECURED)" : "⚠️ NOT SATISFIED (REQUIRES 80%+ TO ACCREDIT)"}
+                <span className={`text-xs font-bold flex items-center justify-center gap-1.5 mt-1.5 ${congratsScore >= 80 ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}>
+                  {congratsScore >= 80 ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>PASS SECURED (80%+ ACHIEVED)</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldAlert className="h-4 w-4 shrink-0" />
+                      <span>BELOW THRESHOLD (REQUIRES 80%+ TO ACCREDIT)</span>
+                    </>
+                  )}
                 </span>
               </div>
 
-              <p className="text-xs text-stone-605 leading-relaxed font-sans px-2">
+              <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-sans px-2">
                 {congratsScore >= 80 
-                  ? "You have demonstrated high academic excellence matching Zion Digital's premium specifications. Your scores are securely written to your official profile ledger."
-                  : "Excellent effort. While your credentials have been recorded, standard guidelines require a minimum of 80% to authorize accredited downloads. Study notes and re-test again!"
+                  ? "You have demonstrated strong academic performance matching Zion Digital specifications. Your scores are written to your official profile ledger."
+                  : "Good effort. While your result has been recorded, academy standards require at least 80% to authorize accredited certificates. Review study notes and re-test."
                 }
               </p>
             </div>
 
-            <div className="bg-stone-50 dark:bg-stone-850 p-4 border-t border-stone-200 dark:border-stone-805 flex flex-col gap-2">
+            <div className="bg-stone-50 dark:bg-stone-800 p-4 border-t border-stone-200 dark:border-stone-700 flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -4760,14 +5115,14 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     onNavigate("dashboard");
                   }
                 }}
-                className="w-full rounded-xl bg-red-700 hover:bg-red-850 py-3 text-xs font-extrabold text-white transition cursor-pointer shadow-sm uppercase tracking-wide font-display"
+                className="w-full rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] py-3 text-xs font-extrabold text-white transition cursor-pointer shadow-sm uppercase tracking-wide font-display"
               >
-                View My Learning Progress & Charts
+                View My Learning Progress &amp; Charts
               </button>
               <button
                 type="button"
                 onClick={() => setShowCongratsModal(false)}
-                className="w-full rounded-xl bg-white hover:bg-stone-100 py-2 text-xs font-bold text-stone-600 border border-stone-205 transition cursor-pointer font-sans"
+                className="w-full rounded-xl bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-700 py-2 text-xs font-bold text-stone-600 dark:text-stone-200 border border-stone-200 dark:border-stone-700 transition cursor-pointer font-sans"
               >
                 Continue in Classroom Desk
               </button>
@@ -4779,11 +5134,11 @@ Prepare for your master certifications by reviewing the definitions of absolute 
 
       {/* CONTINUING / REPEAT COURSE ENROLMENT FORM Modal */}
       {showEnrolmentModal && (
-        <div id="zion_enrolment_modal" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-955/75 backdrop-blur-xs overflow-y-auto">
-          <div className="w-full max-w-lg bg-stone-50 dark:bg-stone-901 border border-stone-300 dark:border-stone-800 rounded-2xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+        <div id="zion_enrolment_modal" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-lg bg-stone-50 dark:bg-stone-900 border border-stone-300 dark:border-stone-800 rounded-2xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
             
             {/* Form Paper Header */}
-            <div className="bg-white dark:bg-stone-950 border-b border-stone-200 dark:border-stone-850 p-6 text-center space-y-3 relative">
+            <div className="bg-white dark:bg-stone-950 border-b border-stone-200 dark:border-stone-800 p-6 text-center space-y-3 relative">
               <div className="flex justify-center">
                 <img 
                   src={zionLogo} 
@@ -4793,17 +5148,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                 />
               </div>
               <div className="space-y-1">
-                <span className="text-[10px] font-mono tracking-widest font-black text-amber-600 dark:text-amber-450 block uppercase">ZION DIGITAL APP & ACADEMY</span>
-                <h3 className="font-display font-black text-lg text-stone-900 dark:text-stone-100 uppercase tracking-tight">CONTINUING / REPEAT COURSE ENROLMENT FORM 2</h3>
-                <p className="text-[10px] text-stone-500 dark:text-stone-400 font-mono">OFFICE OF THE REGISTRAR • REGISTRATION LEDGER ENTRY</p>
+                <span className="text-[10px] font-mono tracking-widest font-black text-amber-600 dark:text-amber-400 block uppercase">ZION DIGITAL APP &amp; ACADEMY</span>
+                <h3 className="font-display font-black text-lg text-stone-900 dark:text-stone-100 uppercase tracking-tight">CONTINUING / REPEAT COURSE ENROLMENT FORM</h3>
+                <p className="text-[10px] text-stone-500 dark:text-stone-400 font-mono">OFFICE OF THE REGISTRAR - REGISTRATION LEDGER ENTRY</p>
               </div>
               
               <button 
                 type="button"
                 onClick={() => setShowEnrolmentModal(false)}
-                className="absolute top-2 right-4 text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 font-bold text-lg p-1 cursor-pointer"
+                className="absolute top-3 right-4 text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 p-1 cursor-pointer"
+                aria-label="Close enrolment modal"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             </div>
 
@@ -4821,15 +5177,18 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     required
                     placeholder="Enter full name"
                     value={enrolmentStudentName}
-                    onChange={(e) => setEnrolmentStudentName(e.target.value)}
+                    onChange={(e) => {
+                      setEnrolmentStudentName(e.target.value);
+                      if (enrolmentError) setEnrolmentError(null);
+                    }}
                     className="w-full text-xs p-3 border border-stone-300 dark:border-stone-800 bg-white dark:bg-stone-950 rounded-xl text-stone-900 dark:text-stone-100 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
 
-                {/* Patient/Student ID / Acc No */}
+                {/* Student ID / Acc No */}
                 <div className="space-y-1">
                   <label className="text-[9.5px] uppercase font-mono text-stone-500 dark:text-stone-400 tracking-wider font-bold block">
-                    Student Admission / ID *
+                    Student Admission / ID
                   </label>
                   <input 
                     type="text"
@@ -4838,7 +5197,7 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     onChange={(e) => setEnrolmentAdmNo(e.target.value)}
                     className="w-full text-xs p-3 border border-stone-300 dark:border-stone-800 bg-white dark:bg-stone-950 rounded-xl text-stone-900 dark:text-stone-100 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                   />
-                  <p className="text-[8.5px] text-stone-450 dark:text-stone-500 font-mono leading-none">Leave blank for automatic ZIO indexing sequence.</p>
+                  <p className="text-[8.5px] text-stone-400 dark:text-stone-500 font-mono leading-none">Leave blank for automatic ZIO indexing sequence.</p>
                 </div>
               </div>
 
@@ -4853,7 +5212,10 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     required
                     placeholder="e.g. 07XXXXXXXX"
                     value={enrolmentPhone}
-                    onChange={(e) => setEnrolmentPhone(e.target.value)}
+                    onChange={(e) => {
+                      setEnrolmentPhone(e.target.value);
+                      if (enrolmentError) setEnrolmentError(null);
+                    }}
                     className="w-full text-xs p-3 border border-stone-300 dark:border-stone-800 bg-white dark:bg-stone-950 rounded-xl text-stone-900 dark:text-stone-100 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
@@ -4884,7 +5246,14 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                   onChange={(e) => setEnrolmentSelectedCourseId(e.target.value)}
                   className="w-full text-xs p-3 border border-stone-300 dark:border-stone-800 bg-white dark:bg-stone-950 rounded-xl text-stone-900 dark:text-stone-100 focus:ring-1 focus:ring-blue-500 focus:outline-none cursor-pointer"
                 >
-                  {[...PREBUILT_LESSONS, ...BIBLE_LESSONS].map((c) => (
+                  {[
+                    ...PREBUILT_LESSONS,
+                    ...COMPUTER_LESSONS,
+                    ...BIBLE_LESSONS,
+                    ...PROFESSIONAL_LESSONS,
+                    ...INNOVATION_LESSONS,
+                    ...PUBLISHING_LESSONS,
+                  ].map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.courseCode ? `[${c.courseCode.split('/')[0]}] ` : ""}{c.topic} (KES {c.courseFee?.toLocaleString()} - {c.duration || "4 Months"})
                     </option>
@@ -4903,11 +5272,11 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     onClick={() => setEnrolmentType("new")}
                     className={`p-2.5 rounded-xl border text-center text-[10px] font-bold transition cursor-pointer ${
                       enrolmentType === "new"
-                        ? "bg-blue-650 text-white border-blue-600"
-                        : "bg-white dark:bg-stone-950 text-stone-700 dark:text-stone-300 border-stone-250 dark:border-stone-800 hover:bg-stone-100"
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "bg-white dark:bg-stone-950 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-900"
                     }`}
                   >
-                    🌱 New Student
+                    New Student
                   </button>
                   <button
                     type="button"
@@ -4915,10 +5284,10 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     className={`p-2.5 rounded-xl border text-center text-[10px] font-bold transition cursor-pointer ${
                       enrolmentType === "continuing"
                         ? "bg-amber-600 text-white border-amber-600"
-                        : "bg-white dark:bg-stone-950 text-stone-700 dark:text-stone-300 border-stone-250 dark:border-stone-800 hover:bg-stone-100"
+                        : "bg-white dark:bg-stone-950 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-900"
                     }`}
                   >
-                    🔄 Continuing Status
+                    Continuing Status
                   </button>
                   <button
                     type="button"
@@ -4926,18 +5295,21 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     className={`p-2.5 rounded-xl border text-center text-[10px] font-bold transition cursor-pointer ${
                       enrolmentType === "repeat"
                         ? "bg-red-700 text-white border-red-700"
-                        : "bg-white dark:bg-stone-950 text-stone-700 dark:text-stone-300 border-stone-250 dark:border-stone-800 hover:bg-stone-100"
+                        : "bg-white dark:bg-stone-950 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-900"
                     }`}
                   >
-                    🔁 Repeat / Supp
+                    Repeat / Supp
                   </button>
                 </div>
               </div>
 
               {/* Secure Safaricom M-Pesa Integration Details */}
               <div className="bg-amber-500/10 dark:bg-amber-400/5 p-4 rounded-xl border border-amber-500/15 space-y-2 text-xs">
-                <div className="flex justify-between font-bold text-amber-900 dark:text-amber-450 text-[10.5px]">
-                  <span>🔐 SECURE TUITION PAYMENT CLEARANCE</span>
+                <div className="flex justify-between items-center font-bold text-amber-900 dark:text-amber-400 text-[10.5px]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="h-3.5 w-3.5 shrink-0" />
+                    <span>SECURE TUITION PAYMENT CLEARANCE</span>
+                  </span>
                   <span className="font-mono">PAYBILL: 542542</span>
                 </div>
                 <p className="text-[10px] text-stone-600 dark:text-stone-400 leading-relaxed font-sans">
@@ -4952,38 +5324,55 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                     required
                     placeholder="e.g. RJ73HS937H"
                     value={enrolmentMpesaCode}
-                    onChange={(e) => setEnrolmentMpesaCode(e.target.value)}
+                    onChange={(e) => {
+                      setEnrolmentMpesaCode(e.target.value);
+                      if (enrolmentError) setEnrolmentError(null);
+                    }}
                     className="w-full text-xs font-mono p-2.5 border border-amber-500/20 bg-white dark:bg-stone-950 rounded-lg text-stone-900 dark:text-stone-100 focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Dynamic Live Admission Code Generation Preview */}
-              <div className="bg-stone-100 dark:bg-stone-950 p-3 rounded-xl border border-stone-250 dark:border-stone-800 text-center text-xs">
-                <span className="text-[9px] uppercase tracking-widest font-mono font-bold text-stone-450 block">EXPECTED ADMISSION LEDGER CODE</span>
-                <span className="font-mono text-sm font-black text-amber-600 dark:text-amber-450 tracking-wider">
+              <div className="bg-stone-100 dark:bg-stone-950 p-3 rounded-xl border border-stone-200 dark:border-stone-800 text-center text-xs">
+                <span className="text-[9px] uppercase tracking-widest font-mono font-bold text-stone-400 block">EXPECTED ADMISSION LEDGER CODE</span>
+                <span className="font-mono text-sm font-black text-amber-600 dark:text-amber-400 tracking-wider">
                   {enrolmentAdmNo.trim() || `${
-                    [...PREBUILT_LESSONS, ...BIBLE_LESSONS].find(c => c.id === enrolmentSelectedCourseId)?.courseCode?.split('/')[0] || "ZIO01"
+                    [
+                      ...PREBUILT_LESSONS,
+                      ...COMPUTER_LESSONS,
+                      ...BIBLE_LESSONS,
+                      ...PROFESSIONAL_LESSONS,
+                      ...INNOVATION_LESSONS,
+                      ...PUBLISHING_LESSONS,
+                    ].find((c) => c.id === enrolmentSelectedCourseId)?.courseCode?.split('/')[0] || "ZIO01"
                   }/015/26`}
                 </span>
               </div>
 
               {/* Signature / Certification check */}
-              <label className="flex items-start space-x-2 text-[10px] text-stone-605 dark:text-stone-400 cursor-pointer">
+              <label className="flex items-start space-x-2 text-[10px] text-stone-600 dark:text-stone-400 cursor-pointer">
                 <input 
                   type="checkbox" 
                   required 
-                  className="mt-0.5 rounded border-stone-300 dark:border-stone-850" 
+                  className="mt-0.5 rounded border-stone-300 dark:border-stone-800" 
                 />
                 <span>I confirm that I am registering for the specified Zion track. I acknowledge that all terms align with active course codes and academic integrity frameworks.</span>
               </label>
+
+              {enrolmentError && (
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>{enrolmentError}</span>
+                </div>
+              )}
 
               {/* Footer action buttons */}
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowEnrolmentModal(false)}
-                  className="w-1/3 py-3 bg-white hover:bg-stone-100 text-stone-630 border border-stone-200 dark:border-stone-800 rounded-xl font-bold text-xs uppercase cursor-pointer text-center tracking-wider transition"
+                  className="w-1/3 py-3 bg-white dark:bg-stone-950 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800 rounded-xl font-bold text-xs uppercase cursor-pointer text-center tracking-wider transition"
                 >
                   Cancel
                 </button>
@@ -4998,15 +5387,183 @@ Prepare for your master certifications by reviewing the definitions of absolute 
                       <span>Verifying Application Ledger...</span>
                     </>
                   ) : (
-                    <>
-                      <span>Submit Enrolment Form</span>
-                    </>
+                    <span>Submit Enrolment Form</span>
                   )}
                 </button>
               </div>
 
             </form>
 
+          </div>
+        </div>
+      )}
+
+      {/* STUDENT DIGITAL IDENTITY CARD MODAL */}
+      {showStudentIdModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-2xl text-left">
+            <div className="bg-gradient-to-r from-[#0B254D] to-[#155EEF] p-5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <img src={zionLogo} alt="Zion Crest" className="h-10 w-10 rounded-full bg-slate-950 border border-[#F5B82E] object-contain" />
+                <div>
+                  <p className="text-[10px] font-mono uppercase tracking-widest text-blue-200">Zion Digital Ecosystem</p>
+                  <h3 className="font-display text-sm font-bold">Official Student Identity Card</h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowStudentIdModal(false)}
+                className="rounded-lg bg-white/10 hover:bg-white/20 p-1.5 text-white cursor-pointer"
+                aria-label="Close Student ID"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div>
+                  <p className="text-[10px] uppercase font-bold text-slate-400">Student Name</p>
+                  <p className="text-base font-bold text-[#0B254D] dark:text-white">
+                    {enrolmentList[0]?.studentName || currentUser?.name || "Registered Scholar"}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{currentUser?.email || "student@ziondigital.ac.ke"}</p>
+                </div>
+                <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 text-[10px] font-bold uppercase">
+                  Active
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-[11px]">
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3">
+                  <p className="text-slate-400 uppercase font-bold text-[9.5px]">Student ID Index</p>
+                  <p className="font-mono font-bold text-[#0B254D] dark:text-white mt-0.5">
+                    {enrolmentList[0]?.admNo || academicCtx.students[0]?.admNo || "ZD-2026-001"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3">
+                  <p className="text-slate-400 uppercase font-bold text-[9.5px]">Primary Campus</p>
+                  <p className="font-bold text-[#0B254D] dark:text-white mt-0.5">Bungoma Sanctuary</p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3 col-span-2">
+                  <p className="text-slate-400 uppercase font-bold text-[9.5px]">Active Academy Track</p>
+                  <p className="font-bold text-[#155EEF] dark:text-blue-400 mt-0.5 capitalize">
+                    {activeSchool === "all" ? "Unified All-Academies Track" : `${activeSchool} Division`} · {enrolmentList.length} Course Registration(s)
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#0B254D] dark:text-white hover:border-[#155EEF] cursor-pointer"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print ID Badge</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowStudentIdModal(false)}
+                  className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white px-4 py-2 text-xs font-bold cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STUDENT FEE STATEMENT & RECEIPTS MODAL */}
+      {showFeeStatementModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-2xl text-left">
+            <div className="bg-[#0B254D] p-5 text-white flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-widest text-blue-200">Zion Student Finance Ledger</p>
+                <h3 className="font-display text-base font-bold">Fee Statement &amp; Official Receipts</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFeeStatementModal(false)}
+                className="rounded-lg bg-white/10 hover:bg-white/20 p-1.5 text-white cursor-pointer"
+                aria-label="Close Fee Statement"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs max-h-[70vh] overflow-y-auto">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl bg-[#F4F8FF] dark:bg-slate-800/60 p-3">
+                  <p className="text-[10px] text-slate-500 uppercase font-bold">Enrolments</p>
+                  <p className="text-base font-bold text-[#0B254D] dark:text-white tabular-nums">{enrolmentList.length}</p>
+                </div>
+                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3">
+                  <p className="text-[10px] text-emerald-700 dark:text-emerald-300 uppercase font-bold">Library Pass</p>
+                  <p className="text-base font-bold text-emerald-700 dark:text-emerald-300">
+                    {isLibraryPaid ? "Paid (KES 250)" : "Due (KES 250)"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3">
+                  <p className="text-[10px] text-amber-800 dark:text-amber-300 uppercase font-bold">Diploma Filing</p>
+                  <p className="text-base font-bold text-amber-800 dark:text-amber-300">
+                    {isCertificatePaid ? "Cleared" : `KES ${certificateFee}`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="font-bold text-[#0B254D] dark:text-white uppercase tracking-wider text-[11px]">
+                  Course &amp; Receipt History
+                </h4>
+                {enrolmentList.length === 0 && !isLibraryPaid ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-4 text-center text-slate-500">
+                    No tuition receipts recorded yet. Register for a certified course or library pass to view official receipts here.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {isLibraryPaid && (
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between">
+                        <div>
+                          <p className="font-bold text-[#0B254D] dark:text-white">Campus Library Matriculation</p>
+                          <p className="text-[11px] text-slate-500">Official Digital Study Receipt</p>
+                        </div>
+                        <span className="font-mono font-bold text-emerald-600 tabular-nums">KES 250 · PAID</span>
+                      </div>
+                    )}
+                    {enrolmentList.map((enr: any) => (
+                      <div key={enr.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#0B254D] dark:text-white truncate">{enr.courseTopic}</p>
+                          <p className="text-[11px] font-mono text-slate-500">
+                            {enr.admNo} · Ref: {enr.mpesaTransactionCode || "MPESA"}
+                          </p>
+                        </div>
+                        <span className="font-mono font-bold text-[#155EEF] shrink-0 tabular-nums">
+                          KES {Number(enr.courseFee || 0).toLocaleString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#0B254D] dark:text-white cursor-pointer"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print Statement</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFeeStatementModal(false)}
+                  className="rounded-xl bg-[#155EEF] hover:bg-[#0F49C7] text-white px-4 py-2 text-xs font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

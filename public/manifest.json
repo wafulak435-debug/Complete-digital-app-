@@ -1,21 +1,26 @@
 {
-  "name": "Zion Digital",
-  "short_name": "Zion",
-  "description": "Premium African digital books, leader training resources, media hub, community discussions, and advanced document conversion tools.",
+  "id": "/",
+  "name": "ZION DIGITAL",
+  "short_name": "Zion Digital",
+  "description": "A Christian Digital Ecosystem for Bookstore, Leadership & Bible School, Evangelism, Media, AI Learning, and Christian Fellowship.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F8FF",
+  "theme_color": "#155EEF",
   "icons": [
     {
       "src": "/logo.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "/logo.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

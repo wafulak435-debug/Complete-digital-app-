@@ -26,7 +26,7 @@ export function ZionButton({
   } else if (variant === "outline") {
     variantStyles = "bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100";
   } else if (variant === "danger") {
-    variantStyles = "bg-red-650 hover:bg-red-750 text-white shadow-xs";
+    variantStyles = "bg-red-600 hover:bg-red-700 text-white shadow-xs";
   }
 
   return (
@@ -93,7 +93,7 @@ export function ZionCard({ children, className = "", title, subtitle }: ZionCard
   return (
     <div className={`bg-white dark:bg-stone-900 p-6 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs space-y-4 text-left ${className}`}>
       {(title || subtitle) && (
-        <div className="border-b border-stone-150 dark:border-stone-800 pb-3">
+        <div className="border-b border-stone-200 dark:border-stone-800 pb-3">
           {title && <h4 className="font-display font-bold text-base text-stone-900 dark:text-white uppercase">{title}</h4>}
           {subtitle && <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{subtitle}</p>}
         </div>

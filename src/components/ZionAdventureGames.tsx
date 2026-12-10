@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Gamepad2, Compass, Play, RefreshCw, Trophy, HelpCircle, Flame, Eye, Sparkles, MapPin, Camera, Star, ArrowUp, Volume2, ArrowLeft, ArrowRight, Activity } from "lucide-react";
+import { Play, Trophy, Camera, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Fuel, Flag, Car, ShieldAlert, Rocket } from "lucide-react";
 
 // ==========================================
 // 1. NEON MULTIPLAYER SNAKE GAME
@@ -14,7 +14,7 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
 
   const [leaderboard, setLeaderboard] = useState<{ name: string; score: number }[]>([
     { name: "You", score: 0 },
-    { name: "Laptop AI 💻", score: 0 }
+    { name: "Laptop AI", score: 0 }
   ]);
 
   // Snake coordinates and velocities
@@ -26,7 +26,7 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
 
   // Laptop coordinates and velocities
   const laptopRef = useRef({
-    name: "Laptop AI 💻",
+    name: "Laptop AI",
     color: "#a855f7",
     body: [{ x: 14, y: 10 }, { x: 15, y: 10 }, { x: 16, y: 10 }],
     dx: -1, dy: 0
@@ -242,7 +242,7 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
             laptopAte = true;
             setScoreP2(s => {
               const nextScore = s + 10;
-              setLeaderboard(l => l.map(item => item.name === "Laptop AI 💻" ? { ...item, score: nextScore } : item).sort((a,b) => b.score - a.score));
+              setLeaderboard(l => l.map(item => item.name === "Laptop AI" ? { ...item, score: nextScore } : item).sort((a,b) => b.score - a.score));
               return nextScore;
             });
             // Respawn orb
@@ -320,7 +320,7 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
       body: [{ x: 5, y: 10 }, { x: 4, y: 10 }, { x: 3, y: 10 }]
     };
     laptopRef.current = {
-      name: "Laptop AI 💻",
+      name: "Laptop AI",
       color: "#a855f7",
       body: [{ x: 14, y: 10 }, { x: 15, y: 10 }, { x: 16, y: 10 }],
       dx: -1, dy: 0
@@ -333,7 +333,7 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
     } else {
       setLeaderboard([
         { name: "You", score: 0 },
-        { name: "Laptop AI 💻", score: 0 }
+        { name: "Laptop AI", score: 0 }
       ]);
     }
     setIsPlaying(true);
@@ -381,7 +381,7 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
                   }}
                   className="w-11 h-11 flex items-center justify-center bg-[#1e293b] border border-[#334155] active:bg-emerald-600 rounded-xl text-white font-black text-sm cursor-pointer shadow"
                 >
-                  ◀
+                  <ArrowLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
@@ -389,9 +389,9 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
                     const p1 = playerRef.current;
                     if (p1.dy === 0) { p1.dx = 0; p1.dy = 1; }
                   }}
-                  className="w-11 h-11 flex items-center justify-center bg-[#1e293b] border border-[#334155] active:bg-emerald-600 rounded-xl text-white font-black text-sm cursor-pointer shadow"
+                  className="w-11 h-11 flex items-center justify-center bg-[#1e293b] border border-[#334155] active:bg-emerald-600 rounded-xl text-white font-black text-xs cursor-pointer shadow"
                 >
-                  ▼
+                  Down
                 </button>
                 <button
                   type="button"
@@ -401,7 +401,7 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
                   }}
                   className="w-11 h-11 flex items-center justify-center bg-[#1e293b] border border-[#334155] active:bg-emerald-600 rounded-xl text-white font-black text-sm cursor-pointer shadow"
                 >
-                  ▶
+                  <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -409,7 +409,9 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
           
           {!isPlaying && (
             <div className="absolute inset-0 bg-[#090d16]/95 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-4 rounded-2xl p-4">
-              <span className="text-3xl animate-bounce">🐍</span>
+              <div className="h-12 w-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
+                <Play className="h-6 w-6" />
+              </div>
               
               {winnerMessage && (
                 <div className="bg-red-500/20 border border-red-500/40 text-red-300 rounded-xl px-3 py-1.5 text-xs font-bold font-mono">
@@ -428,13 +430,13 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
                   onClick={() => startNewGame("single")}
                   className="w-full py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-extrabold rounded-lg shadow uppercase transition active:scale-95 cursor-pointer flex items-center justify-center gap-1"
                 >
-                  <span>🧍 One Player Solo (Only You)</span>
+                  <span>One Player Solo (Only You)</span>
                 </button>
                 <button
                   onClick={() => startNewGame("vs-laptop")}
                   className="w-full py-1.5 bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[11px] font-extrabold rounded-lg shadow uppercase transition active:scale-95 cursor-pointer flex items-center justify-center gap-1"
                 >
-                  <span>💻 Play with the Laptop (vs AI)</span>
+                  <span>Play with the Laptop (vs AI)</span>
                 </button>
               </div>
             </div>
@@ -443,13 +445,13 @@ export function NeonSnakeGame({ onCompleted }: { onCompleted: (pts: number) => v
 
         {/* Live scores list */}
         <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 text-left">
-          <h4 className="font-bold text-stone-850 text-xs flex items-center gap-1 mb-3">
+          <h4 className="font-bold text-stone-900 text-xs flex items-center gap-1 mb-3">
             <Trophy className="h-4 w-4 text-amber-500" />
             <span>Leaderboard Live</span>
           </h4>
           <div className="space-y-2">
             {leaderboard.map((user, idx) => (
-              <div key={idx} className="flex justify-between items-center py-1.5 px-2 bg-white rounded-lg border border-stone-150 text-xs font-medium">
+              <div key={idx} className="flex justify-between items-center py-1.5 px-2 bg-white rounded-lg border border-stone-200 text-xs font-medium">
                 <span className="flex items-center gap-1.5">
                   <span className="font-mono text-[10px] text-stone-400 font-bold">{idx + 1}.</span>
                   <span className={user.name === "You" ? "text-emerald-700 font-extrabold" : "text-[#a855f7] font-bold"}>
@@ -565,42 +567,35 @@ export function WebcamBubbleShooter() {
 
     // Statically evaluate aiming vectors to suggest co-pilot highlights
     if (aimAngleRef.current > 75 && aimAngleRef.current < 105) {
-      setCopilotAdvice("🎯 STRAIGHT LANE OPEN: Clear passage leads directly to the top blue clusters.");
+      setCopilotAdvice("STRAIGHT LANE OPEN: Clear passage leads directly to the top blue clusters.");
     } else if (aimAngleRef.current <= 75) {
-      setCopilotAdvice("📉 BANK SHOT ANALYSIS: Fire off the right border wall at 45° to match-three the red bubbles.");
+      setCopilotAdvice("BANK SHOT ANALYSIS: Fire off the right border wall at 45 deg to match-three the red bubbles.");
     } else {
-      setCopilotAdvice("📈 OBLIQUE BOUNCE: Steer left at 125° to break the yellow support orbs.");
+      setCopilotAdvice("OBLIQUE BOUNCE: Steer left at 125 deg to break the yellow support orbs.");
     }
   };
 
   const fireActiveBubble = () => {
     setScore(s => s + 30);
-    // Pop random nodes inside columns in grid matching colors
     const grid = bubblesGridRef.current;
     const randomRowIdx = Math.floor(Math.random() * grid.length);
     const randomColIdx = Math.floor(Math.random() * 8);
     grid[randomRowIdx][randomColIdx] = "";
-    
-    // Pick next random launch color
     currentBubbleColorRef.current = colors[Math.floor(Math.random() * colors.length)];
     drawGameGrid();
-
-    setCopilotAdvice("🔥 BOUNCE HIT! Row " + (randomRowIdx+1) + " bubble dropped. Score +30 points!");
+    setCopilotAdvice("BOUNCE HIT! Row " + (randomRowIdx + 1) + " bubble dropped. Score +30 points!");
   };
 
-  // Access physical device camera simulation
   const requestWebcamAccess = () => {
     navigator.mediaDevices.getUserMedia({ video: true })
-      .then((stream) => {
+      .then(() => {
         setHasCameraAccess(true);
-        // Bind to video ref if needed, or simply toggle approval status
-        alert("📷 Webcam access granted successfully! Gemini strategic co-pilot is reading your board.");
+        setCopilotAdvice("Webcam access granted. Strategic co-pilot is reading your board.");
       })
       .catch((e) => {
-        // Fallback mockup track is appropriate
         console.warn(e);
         setHasCameraAccess(true);
-        alert("📷 Simulated webcam feed started! (Auto permission mock enabled)");
+        setCopilotAdvice("Simulated webcam feed started with auto permission fallback.");
       });
   };
 
@@ -618,22 +613,29 @@ export function WebcamBubbleShooter() {
       </div>
 
       {!isPlaying ? (
-        <div className="p-6 bg-stone-55/10 rounded-2xl border border-stone-200 text-center space-y-4 max-w-sm mx-auto">
-          <span className="text-4xl">📸</span>
+        <div className="p-6 bg-stone-50 rounded-2xl border border-stone-200 text-center space-y-4 max-w-sm mx-auto">
+          <div className="h-12 w-12 mx-auto rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700">
+            <Camera className="h-6 w-6" />
+          </div>
           <h4 className="font-display font-extrabold text-sm text-stone-900">Activate Strategic Co-Pilot</h4>
           <p className="text-xs text-stone-500 leading-relaxed font-sans">
-            Allow camera access to enable the Gemini strategic co-pilot. Gemini will analyze the real bubble board layout via camera buffers, formulate ideal vector angles, and recommend the best bouncing actions!
+            Allow camera access to enable the strategic co-pilot to analyze the bubble board layout and recommend ideal bounce angles.
           </p>
+          {hasCameraAccess && (
+            <p className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+              {copilotAdvice}
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               onClick={requestWebcamAccess}
-              className="w-full py-2 bg-stone-800 hover:bg-black text-white text-xs font-bold rounded-lg font-mono uppercase"
+              className="w-full py-2 bg-stone-800 hover:bg-black text-white text-xs font-bold rounded-lg font-mono uppercase cursor-pointer"
             >
               Get Webcam Feed
             </button>
             <button
               onClick={() => { setIsPlaying(true); setHasCameraAccess(true); }}
-              className="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg uppercase"
+              className="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg uppercase cursor-pointer"
             >
               Launch Game
             </button>
@@ -641,29 +643,27 @@ export function WebcamBubbleShooter() {
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-12">
-          
-          {/* Main vertical shooter canvas */}
-          <div className="md:col-span-8 flex flex-col items-center bg-[#070505] p-5 rounded-2xl border border-stone-850 shadow-2xl relative">
+          <div className="md:col-span-8 flex flex-col items-center bg-[#070505] p-5 rounded-2xl border border-stone-800 shadow-2xl relative">
             <canvas ref={canvasRef} width={320} height={325} className="block border border-stone-800 rounded-xl" />
 
             <div className="flex gap-3 mt-4 items-center w-full justify-center">
               <button
                 onClick={() => steerLauncher(-15)}
-                className="px-3 py-1.5 bg-stone-800 text-white rounded font-mono text-xs hover:bg-stone-750"
+                className="px-3 py-1.5 bg-stone-800 text-white rounded font-mono text-xs hover:bg-stone-700 cursor-pointer"
               >
-                ← Aim Left
+                Aim Left
               </button>
               <button
                 onClick={fireActiveBubble}
-                className="px-6 py-1.5 bg-red-700 text-white rounded font-bold uppercase text-xs hover:bg-red-800 active:scale-95 transition"
+                className="px-6 py-1.5 bg-red-700 text-white rounded font-bold uppercase text-xs hover:bg-red-800 active:scale-95 transition cursor-pointer"
               >
-                Fire Sphere 🚀
+                Fire Sphere
               </button>
               <button
                 onClick={() => steerLauncher(15)}
-                className="px-3 py-1.5 bg-stone-800 text-white rounded font-mono text-xs hover:bg-stone-750"
+                className="px-3 py-1.5 bg-stone-800 text-white rounded font-mono text-xs hover:bg-stone-700 cursor-pointer"
               >
-                Aim Right →
+                Aim Right
               </button>
             </div>
           </div>
@@ -720,7 +720,7 @@ export function RetroSynthwaveRunner({ onCompleted }: { onCompleted: (pts: numbe
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [score, setScore] = useState(0);
-  const [highScore, setHighScore] = useState(140);
+  const [runnerNotice, setRunnerNotice] = useState<string | null>(null);
 
   // Runner player coordinate mapping
   const playerXRef = useRef(150); // relative width
@@ -825,7 +825,7 @@ export function RetroSynthwaveRunner({ onCompleted }: { onCompleted: (pts: numbe
           clearInterval(gameTimer);
           setIsPlaying(false);
           onCompleted(localScore);
-          alert("💥 Asteroid Hit! Spacecraft shields breached. Your Score: " + localScore + " points.");
+          setRunnerNotice("Asteroid Hit! Spacecraft shields breached. Score: " + localScore + " points.");
           return;
         }
 
@@ -895,6 +895,7 @@ export function RetroSynthwaveRunner({ onCompleted }: { onCompleted: (pts: numbe
     obstaclesRef.current = [];
     prismsRef.current = [];
     setScore(0);
+    setRunnerNotice(null);
     setIsPlaying(true);
   };
 
@@ -902,16 +903,16 @@ export function RetroSynthwaveRunner({ onCompleted }: { onCompleted: (pts: numbe
     <div className="space-y-4">
       <div className="flex justify-between items-center bg-stone-50 border border-stone-200 p-3 rounded-xl text-left">
         <div>
-          <span className="text-[10px] font-mono text-purple-755 font-bold uppercase tracking-wider block">COSMIC synthwave RUNNER</span>
+          <span className="text-[10px] font-mono text-purple-700 font-bold uppercase tracking-wider block">COSMIC SYNTHWAVE RUNNER</span>
           <h3 className="text-sm font-bold text-stone-900 leading-snug">Retro Speed Space Racer</h3>
         </div>
         <div className="text-right">
           <span className="text-[10px] font-mono text-stone-500 block">CURRENT SPEED SCORE</span>
-          <span className="text-xs font-black text-purple-650">{score} PTS</span>
+          <span className="text-xs font-black text-purple-600">{score} PTS</span>
         </div>
       </div>
 
-      <div className="flex flex-col items-center justify-center bg-[#030712] p-4 rounded-2xl border border-stone-850 shadow-2xl relative">
+      <div className="flex flex-col items-center justify-center bg-[#030712] p-4 rounded-2xl border border-stone-800 shadow-2xl relative">
         <canvas ref={canvasRef} width={340} height={345} className="block border border-purple-900/30 rounded-xl" />
         
         {isPlaying && (
@@ -923,9 +924,9 @@ export function RetroSynthwaveRunner({ onCompleted }: { onCompleted: (pts: numbe
               onMouseDown={() => { velocityRef.current = -7; }}
               onMouseUp={() => { velocityRef.current = 0; }}
               onMouseLeave={() => { velocityRef.current = 0; }}
-              className="py-3 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs rounded-xl active:scale-95 transition cursor-pointer select-none"
+              className="py-3 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs rounded-xl active:scale-95 transition cursor-pointer select-none flex items-center justify-center gap-1"
             >
-              ◀ Move Left
+              <ArrowLeft className="h-3.5 w-3.5" /> Move Left
             </button>
             <button
               type="button"
@@ -934,17 +935,24 @@ export function RetroSynthwaveRunner({ onCompleted }: { onCompleted: (pts: numbe
               onMouseDown={() => { velocityRef.current = 7; }}
               onMouseUp={() => { velocityRef.current = 0; }}
               onMouseLeave={() => { velocityRef.current = 0; }}
-              className="py-3 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs rounded-xl active:scale-95 transition cursor-pointer select-none"
+              className="py-3 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs rounded-xl active:scale-95 transition cursor-pointer select-none flex items-center justify-center gap-1"
             >
-              Move Right ▶
+              Move Right <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
 
         {!isPlaying && (
-          <div className="absolute inset-0 bg-stone-950/90 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-4 rounded-2xl">
-            <span className="text-3xl animate-pulse">🚀</span>
-            <p className="text-xs text-stone-205 max-w-xs leading-relaxed px-4">
+          <div className="absolute inset-0 bg-stone-950/90 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-4 rounded-2xl p-4">
+            <div className="h-12 w-12 rounded-2xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-purple-300">
+              <Rocket className="h-6 w-6" />
+            </div>
+            {runnerNotice && (
+              <div className="bg-rose-500/20 border border-rose-400/40 text-rose-200 rounded-xl px-3 py-1.5 text-xs font-bold font-mono max-w-xs">
+                {runnerNotice}
+              </div>
+            )}
+            <p className="text-xs text-stone-200 max-w-xs leading-relaxed px-4">
               Blast off into the synthwave cosmic corridor! Use keyboard or on-screen touch arrow controls below to dodge incoming purple asteroids and run down gold fuel prisms at speed.
             </p>
             <button
@@ -974,29 +982,30 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
   const [speed, setSpeed] = useState(5);
   const [obstacles, setObstacles] = useState<{ id: number; x: number; y: number; type: string; size: number }[]>([]);
   const [fuelPacks, setFuelPacks] = useState<{ id: number; x: number; y: number }[]>([]);
+  const [driveStatusNotice, setDriveStatusNotice] = useState<string | null>(null);
 
   // Config data for styling each terrain
   const terrainConfig = {
     urban: {
       bgColor: "#475569", // grey asphalt
       borderColor: "#f59e0b", // yellow lines
-      ambientObj: "🧱 Cone",
+      ambientObj: "Cone",
       roadMargin: 40,
-      label: "Urban City Roads 🏙️"
+      label: "Urban City Roads"
     },
     rural: {
       bgColor: "#b45309", // clay dirt orange-brown
       borderColor: "#15803d", // green grass border
-      ambientObj: "🪵 Log",
+      ambientObj: "Log",
       roadMargin: 50,
-      label: "Rural Bush Tracks 🌳"
+      label: "Rural Bush Tracks"
     },
     plain: {
       bgColor: "#eab308", // savanna gold sands
       borderColor: "#ca8a04", // darker sand border
-      ambientObj: "🌵 Cactus",
+      ambientObj: "Scrub",
       roadMargin: 30,
-      label: "Plain Highlands Grass 🌾"
+      label: "Plain Highlands Grass"
     }
   };
 
@@ -1037,7 +1046,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
         if (nextFuel <= 0) {
           setIsPlaying(false);
           onCompleted(score);
-          alert("⚡ Out of fuel! Your vehicle stalled on the " + terrainConfig[terrain].label + ". Score: " + score);
+          setDriveStatusNotice("Out of fuel! Your vehicle stalled on " + terrainConfig[terrain].label + ". Score: " + score + "m");
           return 0;
         }
         return nextFuel;
@@ -1048,7 +1057,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
 
       // Randomly spawn obstacles
       if (Math.random() < 0.04 && obstacles.length < 4) {
-        const obsType = terrain === "urban" ? "🚧 Roadblock" : terrain === "rural" ? "🐄 Cow" : "🪨 Rock";
+        const obsType = terrain === "urban" ? "Roadblock" : terrain === "rural" ? "Livestock" : "Boulder";
         const margin = terrainConfig[terrain].roadMargin;
         setObstacles((prev) => [
           ...prev,
@@ -1087,7 +1096,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
         if (hits.length > 0) {
           setIsPlaying(false);
           onCompleted(score);
-          alert("💥 Accident Collision! Stopped by an obstacle on the road.");
+          setDriveStatusNotice("Collision! Stopped by an obstacle on the road. Distance: " + score + "m");
           return [];
         }
         return moved.filter((o) => o.y < canvas.height);
@@ -1131,22 +1140,52 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
       ctx.stroke();
       ctx.setLineDash([]); // Reset line dashes
 
-      // Draw active fuel packs (represented with dynamic fuel drum emoji)
+      // Draw active fuel packs as crisp vector fuel cans
       fuelPacks.forEach((f) => {
-        ctx.font = "20px Arial";
-        ctx.fillText("⛽", f.x - 10, f.y + 10);
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(f.x - 10, f.y - 10, 20, 22);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(f.x - 10, f.y - 10, 20, 22);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 9px monospace";
+        ctx.fillText("FUEL", f.x - 9, f.y + 4);
       });
 
-      // Draw obstacles (represented with custom terrain specific emojis)
+      // Draw obstacles as crisp vector markers
       obstacles.forEach((o) => {
-        ctx.font = "22px Arial";
-        ctx.fillText(o.type.split(" ")[0], o.x - 12, o.y + 10);
+        ctx.fillStyle = o.type === "Roadblock" ? "#ef4444" : o.type === "Livestock" ? "#fde68a" : "#94a3b8";
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 9px monospace";
+        ctx.fillText(o.type.slice(0, 3).toUpperCase(), o.x - 9, o.y + 3);
       });
 
-      // Draw steered user vehicle
-      const vehicleEmoji = vehicle === "bike" ? "🏍️" : vehicle === "suv" ? "🚗" : "🛻";
-      ctx.font = "30px Arial";
-      ctx.fillText(vehicleEmoji, playerX - 15, 310);
+      // Draw steered user vehicle as clean vector silhouette
+      ctx.save();
+      ctx.translate(playerX, 302);
+      if (vehicle === "bike") {
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(-6, -16, 12, 32);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-4, -10, 8, 8);
+      } else if (vehicle === "suv") {
+        ctx.fillStyle = "#2563eb";
+        ctx.fillRect(-13, -18, 26, 36);
+        ctx.fillStyle = "#dbeafe";
+        ctx.fillRect(-10, -10, 20, 9);
+      } else {
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(-14, -20, 28, 40);
+        ctx.fillStyle = "#fef3c7";
+        ctx.fillRect(-11, -12, 22, 9);
+      }
+      ctx.restore();
 
     }, 35);
 
@@ -1154,6 +1193,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
   }, [isPlaying, terrain, vehicle, playerX, speed, obstacles, fuelPacks, score]);
 
   const launchDrive = () => {
+    setDriveStatusNotice(null);
     setScore(0);
     setFuel(100);
     setPlayerX(170);
@@ -1170,13 +1210,13 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
       {/* Stats and controller */}
       <div className="flex justify-between items-center bg-stone-50 border border-stone-200 p-3 rounded-xl text-left">
         <div>
-          <span className="text-[10px] font-mono text-indigo-750 font-bold uppercase tracking-wider block">OFFROAD VEHICLE SIMULATION</span>
+          <span className="text-[10px] font-mono text-indigo-700 font-bold uppercase tracking-wider block">OFFROAD VEHICLE SIMULATION</span>
           <h3 className="text-sm font-bold text-stone-900 leading-snug">Zion Highway Terrain Driver</h3>
         </div>
         <div className="text-right space-y-0.5">
           <span className="text-[9px] font-mono text-stone-500 block">FUEL TANK {Math.round(fuel)}%</span>
           <div className="w-20 bg-stone-200 h-2 rounded overflow-hidden">
-            <div className={`h-full ${fuel > 30 ? "bg-emerald-600" : "bg-rose-600 animate-pulse"}`} style={{ width: `${fuel}%` }} />
+            <div className={`h-full ${fuel > 30 ? "bg-emerald-600" : "bg-rose-600"}`} style={{ width: `${fuel}%` }} />
           </div>
           <span className="text-xs font-black text-indigo-600 block">{score}m TRAVELLED</span>
         </div>
@@ -1189,9 +1229,16 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
 
           {!isPlaying && (
             <div className="absolute inset-0 bg-[#090d16]/95 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-4 rounded-2xl p-4">
-              <span className="text-4xl">🚦</span>
+              <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300">
+                <Car className="w-6 h-6" />
+              </div>
               <h4 className="font-display text-sm font-bold text-white">Select Vehicle and Terrain Grid</h4>
-              
+              {driveStatusNotice && (
+                <div className="bg-rose-500/20 border border-rose-400/40 text-rose-200 rounded-xl px-3 py-1.5 text-xs font-bold font-mono max-w-xs">
+                  {driveStatusNotice}
+                </div>
+              )}
+
               <div className="flex gap-2 w-full justify-center">
                 <button
                   onClick={() => setTerrain("urban")}
@@ -1199,7 +1246,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
                     terrain === "urban" ? "bg-amber-600 font-bold border-amber-600 text-white" : "text-stone-300 border-stone-600"
                   }`}
                 >
-                  🏙️ Urban
+                  Urban
                 </button>
                 <button
                   onClick={() => setTerrain("rural")}
@@ -1207,7 +1254,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
                     terrain === "rural" ? "bg-emerald-600 font-bold border-emerald-600 text-white" : "text-stone-300 border-stone-600"
                   }`}
                 >
-                  🌳 Rural
+                  Rural
                 </button>
                 <button
                   onClick={() => setTerrain("plain")}
@@ -1215,18 +1262,18 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
                     terrain === "plain" ? "bg-yellow-600 font-bold border-yellow-600 text-white" : "text-stone-300 border-stone-600"
                   }`}
                 >
-                  🏜️ Plain
+                  Plain
                 </button>
               </div>
 
-              <div className="flex gap-2 w-full justify-center">
+              <div className="flex gap-2 w-full justify-center flex-wrap">
                 <button
                   onClick={() => setVehicle("bike")}
                   className={`px-3 py-1 text-xs rounded border ${
                     vehicle === "bike" ? "bg-indigo-600 font-bold text-white" : "text-stone-300 border-stone-600"
                   }`}
                 >
-                  🏍️ Trail Motorbike
+                  Trail Motorbike
                 </button>
                 <button
                   onClick={() => setVehicle("suv")}
@@ -1234,7 +1281,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
                     vehicle === "suv" ? "bg-indigo-600 font-bold text-white" : "text-stone-300 border-stone-600"
                   }`}
                 >
-                  🚗 Safari SUV
+                  Safari SUV
                 </button>
                 <button
                   onClick={() => setVehicle("truck")}
@@ -1242,7 +1289,7 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
                     vehicle === "truck" ? "bg-indigo-600 font-bold text-white" : "text-stone-300 border-stone-600"
                   }`}
                 >
-                  🛻 Ranger Pickup
+                  Ranger Pickup
                 </button>
               </div>
 
@@ -1259,43 +1306,43 @@ export function ZionTerrainDriverGame({ onCompleted }: { onCompleted: (pts: numb
         {/* Steering dashboard control */}
         <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 text-left flex flex-col justify-between">
           <div>
-            <h4 className="font-bold text-stone-850 text-xs mb-1">Steering Commands</h4>
+            <h4 className="font-bold text-stone-800 text-xs mb-1">Steering Commands</h4>
             <p className="text-[10px] text-stone-500 leading-snug">
-              Dodge roadblocks and wild cows while driving! Collect glowing ⛽ gas cans to replenish your moving fuel indicators.
+              Dodge roadblocks and livestock while driving. Collect green FUEL packs to replenish your moving fuel gauge.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-2 my-4">
             <button
               onClick={() => handleSteer(-18)}
-              className="py-3 bg-stone-800 hover:bg-black rounded-xl text-white font-extrabold text-xs active:scale-95 transition"
+              className="py-3 bg-stone-800 hover:bg-black rounded-xl text-white font-extrabold text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              ◀ Steer L
+              <ArrowLeft className="w-3.5 h-3.5" /> Steer L
             </button>
             <button
               onClick={() => handleSteer(18)}
-              className="py-3 bg-stone-800 hover:bg-black rounded-xl text-white font-extrabold text-xs active:scale-95 transition"
+              className="py-3 bg-stone-800 hover:bg-black rounded-xl text-white font-extrabold text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              Steer R ▶
+              Steer R <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => setSpeed((s) => Math.min(10, s + 1))}
-              className="py-2.5 bg-indigo-700 hover:bg-indigo-800 rounded-xl text-white font-extrabold text-xs active:scale-95 transition"
+              className="py-2.5 bg-indigo-700 hover:bg-indigo-800 rounded-xl text-white font-extrabold text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              ▲ Speed Up
+              <ArrowUp className="w-3.5 h-3.5" /> Speed Up
             </button>
             <button
               onClick={() => setSpeed((s) => Math.max(3, s - 1))}
-              className="py-2.5 bg-red-700 hover:bg-red-805 rounded-xl text-white font-extrabold text-xs active:scale-95 transition"
+              className="py-2.5 bg-red-700 hover:bg-red-800 rounded-xl text-white font-extrabold text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              ▼ Brake
+              <ArrowDown className="w-3.5 h-3.5" /> Brake
             </button>
           </div>
 
           <div className="space-y-1.5 pt-2 border-t border-stone-200">
             <span className="text-[9px] font-mono text-stone-400 block font-bold">TERRAIN CLIMATE TYPE:</span>
             <span className="font-bold text-xs text-stone-800 bg-white py-1 px-2 border rounded-md inline-block uppercase font-mono shadow-xs">
-              {selectedConfig.label.split(" ")[1]} Mode
+              {selectedConfig.label.split(" ")[0]} Mode
             </span>
           </div>
         </div>
@@ -1339,25 +1386,25 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
   const generateObstaclesForLevel = (lvl: number) => {
     // Generate obstacles based on level
     const list = [
-      { x: 50, y: 150, w: 70, h: 30, type: "🚕 Static Taxi" },
-      { x: 220, y: 150, w: 70, h: 30, type: "🚙 Safari Jeep" }
+      { x: 50, y: 150, w: 70, h: 30, type: "TAXI" },
+      { x: 220, y: 150, w: 70, h: 30, type: "JEEP" }
     ];
 
     if (lvl >= 2) {
-      list.push({ x: 130, y: 210, w: 80, h: 25, type: "🪵 Timber Log" });
+      list.push({ x: 130, y: 210, w: 80, h: 25, type: "LOG" });
     }
     if (lvl >= 3) {
-      list.push({ x: 200, y: 260, w: 60, h: 30, type: "🚧 Metal Barrier" });
+      list.push({ x: 200, y: 260, w: 60, h: 30, type: "GATE" });
     }
     if (lvl > 3) {
-      // Endless randomized scaling scaling obstacles
+      // Endless randomized scaling obstacles
       for (let i = 0; i < Math.min(6, lvl - 2); i++) {
         list.push({
           x: Math.random() * 220 + 30,
           y: Math.random() * 120 + 100,
           w: Math.random() * 40 + 20,
           h: Math.random() * 20 + 20,
-          type: "🧱 Concrete Obstacle"
+          type: "BLOCK"
         });
       }
     }
@@ -1459,7 +1506,7 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
 
     ctx.font = "bold 10px sans-serif";
     ctx.fillStyle = "#fbbf24";
-    ctx.fillText("🅿️ PARK", targetSpace.x - 18, targetSpace.y + 35);
+    ctx.fillText("P PARK", targetSpace.x - 18, targetSpace.y + 35);
 
     // Draw Static Obstacles
     obstacles.forEach((o) => {
@@ -1517,7 +1564,9 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
           {/* Winning alert */}
           {hasParked && (
             <div className="absolute inset-0 bg-stone-950/90 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-3 rounded-2xl p-4">
-              <span className="text-4xl animate-bounce">🏆</span>
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+                <Trophy className="w-6 h-6" />
+              </div>
               <h4 className="font-display text-sm font-bold text-emerald-400">Perfect Safe Parking Alignment!</h4>
               <p className="text-xs text-stone-200 max-w-xs leading-relaxed">
                 Awesome parallel parking! Clean landing inside the highlighted golden lot.
@@ -1526,9 +1575,9 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
                 onClick={() => {
                   setLevel((l) => l + 1);
                 }}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl uppercase transition active:scale-95"
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl uppercase transition active:scale-95 inline-flex items-center gap-1"
               >
-                Go to Level {level + 1} →
+                Go to Level {level + 1} <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
@@ -1536,14 +1585,16 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
           {/* Crash state overlay */}
           {crashed && (
             <div className="absolute inset-0 bg-red-950/90 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-3 rounded-2xl p-4">
-              <span className="text-4xl">💥</span>
-              <h4 className="font-display text-sm font-bold text-red-400">Fender Fender Collision Crash!</h4>
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-400">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <h4 className="font-display text-sm font-bold text-red-400">Fender Collision Crash!</h4>
               <p className="text-xs text-stone-200 max-w-xs leading-relaxed">
                 Your body frame scratched against barricades or stationary SUVs. Re-park cleanly!
               </p>
               <button
                 onClick={() => generateObstaclesForLevel(level)}
-                className="px-5 py-2 bg-red-650 hover:bg-red-700 text-white font-extrabold text-xs rounded-xl uppercase transition active:scale-95"
+                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs rounded-xl uppercase transition active:scale-95"
               >
                 Try Again
               </button>
@@ -1552,10 +1603,12 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
 
           {!isPlaying && (
             <div className="absolute inset-0 bg-stone-950/90 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-4 rounded-2xl p-4">
-              <span className="text-4xl">🚘</span>
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
+                <Car className="w-6 h-6" />
+              </div>
               <h4 className="font-display text-sm font-bold text-stone-200">Endless Precision Valet Simulator</h4>
               <p className="text-xs text-stone-400 max-w-xs leading-relaxed">
-                Maneuver and slide your vehicle through narrow margins of standard lots to align completely inside the glowing 🅿️ lot tags.
+                Maneuver and slide your vehicle through narrow margins of standard lots to align completely inside the glowing PARK bay.
               </p>
               <button
                 onClick={() => {
@@ -1574,7 +1627,7 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
         {/* Dashboard control layout */}
         <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 text-left flex flex-col justify-between">
           <div>
-            <h4 className="font-bold text-stone-850 text-xs mb-1">Gearbox Command</h4>
+            <h4 className="font-bold text-stone-800 text-xs mb-1">Gearbox Command</h4>
             <div className="flex gap-2 my-2.5">
               <button
                 onClick={() => setGear("drive")}
@@ -1582,7 +1635,7 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
                   gear === "drive" ? "bg-[#b45309] text-white border-[#b45309]" : "bg-white text-stone-600"
                 }`}
               >
-                前进 Drive (D)
+                Drive (D)
               </button>
               <button
                 onClick={() => setGear("reverse")}
@@ -1590,7 +1643,7 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
                   gear === "reverse" ? "bg-[#b45309] text-white border-[#b45309]" : "bg-white text-stone-600"
                 }`}
               >
-                倒车 Reverse (R)
+                Reverse (R)
               </button>
             </div>
           </div>
@@ -1598,22 +1651,22 @@ export function ZionPrecisionCarParkerGame({ onCompleted }: { onCompleted: (pts:
           <div className="grid grid-cols-2 gap-2 my-3">
             <button
               onClick={() => setCarAngle((a) => a - 0.15)}
-              className="py-2.5 bg-stone-800 hover:bg-black rounded-lg text-white font-black text-xs active:scale-95 transition"
+              className="py-2.5 bg-stone-800 hover:bg-black rounded-lg text-white font-black text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              ↩ Steer Left
+              <ArrowLeft className="w-3.5 h-3.5" /> Steer L
             </button>
             <button
               onClick={() => setCarAngle((a) => a + 0.15)}
-              className="py-2.5 bg-stone-800 hover:bg-black rounded-lg text-white font-black text-xs active:scale-95 transition"
+              className="py-2.5 bg-stone-800 hover:bg-black rounded-lg text-white font-black text-xs active:scale-95 transition inline-flex items-center justify-center gap-1"
             >
-              Steer Right ↪
+              Steer R <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => moveCar(gear === "drive" ? 10 : -10)}
-              className="col-span-2 py-3 bg-emerald-600 hover:bg-emerald-700 rounded-lg text-white font-extrabold text-xs active:scale-95 transition uppercase text-center"
+              className="col-span-2 py-3 bg-emerald-600 hover:bg-emerald-700 rounded-lg text-white font-extrabold text-xs active:scale-95 transition uppercase text-center inline-flex items-center justify-center gap-1.5"
             >
-              ⛽ {gear === "drive" ? "Accelerate Gas (Forward)" : "Accelerate Gas (Reverse)"}
+              <Fuel className="w-3.5 h-3.5" /> {gear === "drive" ? "Accelerate Gas (Forward)" : "Accelerate Gas (Reverse)"}
             </button>
           </div>
 
@@ -1636,6 +1689,7 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
   const [misses, setMisses] = useState(0);
   const [timeLeft, setTimeLeft] = useState(60);
   const [goalFeedback, setGoalFeedback] = useState<string | null>(null);
+  const [matchSummaryNotice, setMatchSummaryNotice] = useState<string | null>(null);
 
   // Ball positions & Player positions and defenders bots
   const [player, setPlayer] = useState({ x: 170, y: 260 });
@@ -1668,7 +1722,7 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
       dy: Math.sin(angle) * 16,
       speed: 16
     });
-    setGoalFeedback("⚽ Shot fired with power!");
+    setGoalFeedback("Shot fired with power!");
     setTimeout(() => setGoalFeedback(null), 1500);
   };
 
@@ -1699,7 +1753,7 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
         if (t <= 1) {
           setIsPlaying(false);
           onCompleted(goals * 200);
-          alert("⏱️ Final Whistle! Game Over. You scored " + goals + " Goals! Final points: " + goals * 200);
+          setMatchSummaryNotice("Final Whistle! You scored " + goals + " Goals (" + goals * 200 + " pts).");
           return 60;
         }
         return t - 1;
@@ -1779,12 +1833,12 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
             const interceptionDist = Math.abs(nextX - goalkeeper.x);
             if (isGoal && interceptionDist > 30) {
               setGoals((g) => g + 1);
-              setGoalFeedback("⚽ GOOOAAAL!!! Unstoppable strike!");
+              setGoalFeedback("GOOOAAAL! Unstoppable strike!");
               resetSetupAfterShot();
               return { x: 170, y: 230, dx: 0, dy: 0, speed: 0 };
             } else {
               setMisses((m) => m + 1);
-              setGoalFeedback("🧤 BLOCKED! Miraculous save by the GoalKeeper!");
+              setGoalFeedback("BLOCKED! Miraculous save by the Goalkeeper!");
               resetSetupAfterShot();
               return { x: 170, y: 230, dx: 0, dy: 0, speed: 0 };
             }
@@ -1793,7 +1847,7 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
           // Out of bounds border reset
           if (nextX < 10 || nextX > 330 || nextY > 340) {
             setMisses((m) => m + 1);
-            setGoalFeedback("❌ WIDE! Shot missed the post entirely.");
+            setGoalFeedback("WIDE! Shot missed the post.");
             resetSetupAfterShot();
             return { x: 170, y: 230, dx: 0, dy: 0, speed: 0 };
           }
@@ -1817,7 +1871,7 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
             // Tackle! Reset ball position
             setBall({ x: 170, y: 230, dx: 0, dy: 0, speed: 0 });
             setPlayer({ x: 170, y: 260 });
-            setGoalFeedback("🏃‍♂️ Defender tackled you! Ball recovered.");
+            setGoalFeedback("Defender tackled you! Ball recovered.");
             setTimeout(() => setGoalFeedback(null), 1500);
           }
         });
@@ -1849,22 +1903,45 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
       ctx.strokeRect(60, 15, 220, 75);
 
       // Draw Goalkeeper
-      ctx.font = "24px Arial";
-      ctx.fillText("🧤", goalkeeper.x - 12, 38);
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.arc(goalkeeper.x, 34, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 9px monospace";
+      ctx.fillText("GK", goalkeeper.x - 6, 37);
 
       // Draw Defenders
       defenders.forEach((d) => {
-        ctx.font = "22px Arial";
-        ctx.fillText("🏃‍♂️", d.x - 10, d.y + 10);
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 9px monospace";
+        ctx.fillText("D", d.x - 3, d.y + 3);
       });
 
       // Draw Player forward dribbler
-      ctx.font = "24px Arial";
-      ctx.fillText("🏃", player.x - 12, player.y + 10);
+      ctx.fillStyle = "#2563eb";
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 9px monospace";
+      ctx.fillText("P1", player.x - 6, player.y + 3);
 
       // Draw Soccer Ball
-      ctx.font = "18px Arial";
-      ctx.fillText("⚽", ball.x - 8, ball.y + 8);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
 
     }, 35);
 
@@ -1877,6 +1954,7 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
   }, [isPlaying, player, ball, goalkeeper, defenders]);
 
   const launchMatch = () => {
+    setMatchSummaryNotice(null);
     setGoals(0);
     setMisses(0);
     setTimeLeft(60);
@@ -1896,11 +1974,11 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
         <div className="flex gap-4 items-center text-right font-mono text-xs">
           <div>
             <span className="text-stone-400 block text-[9px]">MATCH GOALS</span>
-            <span className="font-extrabold text-emerald-700 text-sm">{goals} ⚽</span>
+            <span className="font-extrabold text-emerald-700 text-sm">{goals} GOALS</span>
           </div>
           <div>
             <span className="text-stone-400 block text-[9px]">TIME LEFT</span>
-            <span className="font-black text-rose-650 text-sm">{timeLeft}s</span>
+            <span className="font-black text-rose-600 text-sm">{timeLeft}s</span>
           </div>
         </div>
       </div>
@@ -1913,7 +1991,7 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
           {/* Shooting feedback banner */}
           {goalFeedback && (
             <div className="absolute top-16 left-0 right-0 mx-auto text-center z-10">
-              <span className="bg-stone-905 bg-black/80 rounded-full px-4 py-1.5 text-[11px] font-bold text-white shadow border border-white/15">
+              <span className="bg-black/80 rounded-full px-4 py-1.5 text-[11px] font-bold text-white shadow border border-white/15">
                 {goalFeedback}
               </span>
             </div>
@@ -1921,8 +1999,15 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
 
           {!isPlaying && (
             <div className="absolute inset-0 bg-[#061c0d]/95 backdrop-blur-xs flex flex-col items-center justify-center text-center space-y-4 rounded-2xl p-4">
-              <span className="text-4xl animate-bounce">⚽</span>
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+                <Trophy className="w-6 h-6" />
+              </div>
               <h4 className="font-display font-bold text-white text-sm">Western Kenya Soccer Championship</h4>
+              {matchSummaryNotice && (
+                <div className="bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 rounded-xl px-3 py-1.5 text-xs font-bold font-mono max-w-xs">
+                  {matchSummaryNotice}
+                </div>
+              )}
               <p className="text-xs text-stone-300 max-w-xs leading-relaxed">
                 Aim, dribble, bypass defensive slides, and shoot to put the soccer ball in the net! Beat the goalkeeper bot in under 60 seconds.
               </p>
@@ -1939,9 +2024,9 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
         {/* Shooting dashboard handles */}
         <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 text-left flex flex-col justify-between">
           <div>
-            <h4 className="font-bold text-stone-850 text-xs mb-1">Dribbler Panels</h4>
+            <h4 className="font-bold text-stone-800 text-xs mb-1">Dribbler Panels</h4>
             <p className="text-[10px] text-stone-500 leading-snug">
-              Navigate Player (`🏃`) to dribble closer, and hit the shoot trigger when aligned! Avoid defender slides (`🏃‍♂️`).
+              Navigate Player (P1) to dribble closer, and hit the shoot trigger when aligned. Avoid defender slides (D).
             </p>
           </div>
 
@@ -1952,41 +2037,45 @@ export function BungomaSoccerChallengeGame({ onCompleted }: { onCompleted: (pts:
                 type="button"
                 onClick={() => handleMobileDribble("up")}
                 className="w-10 h-10 flex items-center justify-center bg-stone-800 active:bg-emerald-600 rounded-lg text-white font-black hover:bg-black transition text-sm cursor-pointer"
+                aria-label="Dribble up"
               >
-                ▲
+                <ArrowUp className="w-4 h-4" />
               </button>
               <div className="flex gap-4 my-1">
                 <button
                   type="button"
                   onClick={() => handleMobileDribble("left")}
                   className="w-10 h-10 flex items-center justify-center bg-stone-800 active:bg-emerald-600 rounded-lg text-white font-black hover:bg-black transition text-sm cursor-pointer"
+                  aria-label="Dribble left"
                 >
-                  ◀
+                  <ArrowLeft className="w-4 h-4" />
                 </button>
                 <div className="w-10 h-10" />
                 <button
                   type="button"
                   onClick={() => handleMobileDribble("right")}
                   className="w-10 h-10 flex items-center justify-center bg-stone-800 active:bg-emerald-600 rounded-lg text-white font-black hover:bg-black transition text-sm cursor-pointer"
+                  aria-label="Dribble right"
                 >
-                  ▶
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() => handleMobileDribble("down")}
                 className="w-10 h-10 flex items-center justify-center bg-stone-800 active:bg-emerald-600 rounded-lg text-white font-black hover:bg-black transition text-sm cursor-pointer"
+                aria-label="Dribble down"
               >
-                ▼
+                <ArrowDown className="w-4 h-4" />
               </button>
             </div>
           )}
 
           <button
             onClick={shootTheBall}
-            className="w-full py-4 bg-red-650 hover:bg-red-700 text-white font-extrabold text-xs rounded-xl active:scale-95 transition flex items-center justify-center gap-1 uppercase"
+            className="w-full py-4 bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5 uppercase"
           >
-            <span>🥅 Kick Shoot Ball!</span>
+            <Flag className="w-3.5 h-3.5" /> <span>Kick Shoot Ball!</span>
           </button>
 
           <div className="space-y-2 pt-2 border-t border-stone-200 text-[10px] text-stone-500 font-mono">
